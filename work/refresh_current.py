@@ -185,6 +185,9 @@ def fetch_html(url: str, timeout: float = 30.0, ssl_context: ssl.SSLContext | No
 def is_yas_tournament(t: dict[str, Any]) -> bool:
     """Keep 8-14 yaş individual tournaments; drop 7 yaş, 15+ yaş, and doubles."""
     text = f"{t.get('turnuvaAdi', '')} {t.get('kategori', '')}".lower()
+    # "Milli Takım Belirleme" (MTB) is an individual singles event — don't let the
+    # "takım" team-event filter below drop it.
+    text = re.sub(r"milli\s+tak[ıi]m", "milli", text)
     if re.search(r"(çift|cift|double|takım|takim)", text):
         return False
     m = re.search(r"(\d+)[- \d]*\s*ya[sş]", text)
