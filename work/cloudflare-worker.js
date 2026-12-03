@@ -16,6 +16,59 @@ const ALLOWED = new Set([
 ]);
 const MODEL = "llama-3.3-70b-versatile";
 
+// ---- ikort entry lists (Analiz screen) ----
+// Best-effort per-isolate cache: the Cache API is a no-op on *.workers.dev, so keep
+// fetched ikort pages in memory for CACHE_TTL to avoid re-hitting ikort on repeat runs.
+const CACHE_TTL = 10 * 60 * 1000;
+const pageCache = new Map();
+const IKORT_HDRS = { "User-Agent": "Mozilla/5.0", "Accept-Language": "tr" };
+const strip = s => s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+
+async function ikortPage(url) {
+  const hit = pageCache.get(url);
+  if (hit && Date.now() - hit.ts < CACHE_TTL) return hit.html;
+  const resp = await fetch(url, { headers: IKORT_HDRS });
+  if (!resp.ok) throw new Error("ikort " + resp.status);
+  const html = await resp.text();
+  if (pageCache.size > 200) pageCache.clear();
+  pageCache.set(url, { ts: Date.now(), html });
+  return html;
+}
+
+// Singles groups of a tournament: [{groupId, name, count}]. Doubles lists
+// (turnuvaya-katilanlar-listesi-ciftler) are skipped.
+async function tournamentGroups(tid) {
+  const html = await ikortPage(`https://www.ikort.com.tr/turnuva-detay/${tid}`);
+  const groups = [], seen = new Set();
+  for (const [, row] of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const link = row.match(/turnuvaya-katilanlar-listesi\/(\d+)/);
+    if (!link || seen.has(link[1])) continue;
+    seen.add(link[1]);
+    const cells = [...row.matchAll(/<(?:th|td)\b[^>]*>([\s\S]*?)<\/(?:th|td)>/gi)].map(m => strip(m[1]));
+    const count = parseInt(cells[2], 10);
+    groups.push({ groupId: +link[1], name: cells[0] || "", count: Number.isFinite(count) ? count : null });
+  }
+  return { tournamentId: +tid, groups };
+}
+
+// Entry list of one group. Columns: KS, Puan, Durum, Ad Soyad, Kulüp, Şehir, Cinsiyet, Doğum.
+async function participants(gid) {
+  const html = await ikortPage(`https://www.ikort.com.tr/turnuvaya-katilanlar-listesi/${gid}`);
+  const out = [];
+  for (const [, row] of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const pid = row.match(/oyuncu-profil\/(\d+)/);
+    if (!pid) continue;
+    const c = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m => strip(m[1]));
+    if (c.length < 8) continue;
+    const int = s => { const n = parseInt(s, 10); return Number.isFinite(n) ? n : null; };
+    out.push({
+      playerId: +pid[1], ks: int(c[0]), puan: int(c[1]), durum: c[2], name: c[3],
+      club: c[4], city: c[5], gender: c[6], birthYear: int((c[7].match(/\d{4}/) || [])[0]),
+    });
+  }
+  return { groupId: +gid, participants: out };
+}
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
@@ -30,6 +83,23 @@ export default {
 
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (!ALLOWED.has(origin)) return json({ error: { message: "origin not allowed" } }, 403);
+
+    // GET /ikort/tournament/{id} and /ikort/participants/{groupId} — live entry lists
+    // for the Analiz screen (ikort sends no CORS headers, so the browser can't fetch
+    // them directly).
+    if (req.method === "GET") {
+      const pathname = new URL(req.url).pathname;
+      const mTour = pathname.match(/^\/ikort\/tournament\/(\d+)$/);
+      const mPart = pathname.match(/^\/ikort\/participants\/(\d+)$/);
+      if (mTour || mPart) {
+        try {
+          const body = mTour ? await tournamentGroups(mTour[1]) : await participants(mPart[1]);
+          return json(body, 200);
+        } catch (e) {
+          return json({ error: { message: e.message } }, 502);
+        }
+      }
+    }
 
     // GET /ikort/{id} and /ikort/{id}/klasman — proxy ikort profile pages
     if (req.method === "GET") {

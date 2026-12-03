@@ -29,3 +29,6 @@ work/*.txt
 
 # Local API config — never commit
 work/web/config.js
+
+# Wrangler local state
+.wrangler/

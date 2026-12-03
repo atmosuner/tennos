@@ -1,0 +1,6 @@
+# Cloudflare Worker: Groq proxy + ikort CORS proxy for the static site.
+# Deploy: npx wrangler deploy   (secrets like GROQ_API_KEY live in Cloudflare, not here)
+name = "kortex-groq"
+main = "work/cloudflare-worker.js"
+compatibility_date = "2026-06-18"
+workers_dev = true

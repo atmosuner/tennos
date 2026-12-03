@@ -9,12 +9,14 @@ Endpoints:
     GET /api/h2h/{a}/{b}                 head-to-head match list
     GET /api/clubs?q=&limit=             clubs with player/match counts
     GET /api/search?q=                   players + clubs by name
+    GET /api/matchup?p=ID&opps=1,2,3     win probability of p vs each opponent (Analiz)
 Everything else is served from work/web/ (index.html is the SPA).
 """
 
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -146,6 +148,135 @@ def player_matches(conn: sqlite3.Connection, player_id: int, limit: int | None =
     return out[:limit] if limit else out
 
 
+# ---------- Matchup model (Analiz screen) ----------
+# Elo win probability + small log-odds corrections. Mirrored 1:1 by matchupModel() in
+# index.html's dbApi block — keep the constants and steps identical.
+#
+# Every correction is built from Elo *residuals*: for each past match,
+# resid = actual result - Elo-expected result. Elo already credits plain wins/losses,
+# so only "did better/worse than Elo predicted" is new information; this avoids
+# counting H2H / common-opponent results twice. residuals are recovered from
+# player_rating_history alone: rating moved by K*(won - E), and K is known from the
+# player's match count (build_ratings.py: K=40 for the first 30 matches, then 20).
+MU_START = 1500.0
+MU_PROVISIONAL = 30
+MU_HALF_LIFE = 180.0  # days; older evidence counts half as much every 6 months
+# (weight, pseudo-count) per correction; pseudo-count shrinks thin evidence toward 0.
+# Tuned by backtest (Dec 2026, ~33k matches: fit on 12-6 months ago, checked on the last
+# 6): log-loss 0.566 (Elo only) -> 0.530, accuracy 71.5% -> 73.8%.
+MU_W = {"h2h": (1.2, 1.5), "common": (0.8, 3.0), "club": (0.5, 3.0), "form": (0.7, 4.0)}
+MU_ADJ_CAP = 0.8    # max log-odds shift per correction
+MU_TOTAL_CAP = 1.5  # max total shift
+MU_FORM_N = 10
+
+
+def day_num(d: str | None) -> int | None:
+    m = re.match(r"(\d{2})\.(\d{2})\.(\d{4})", d or "")
+    if not m:
+        return None
+    from datetime import date
+    return date(int(m.group(3)), int(m.group(2)), int(m.group(1))).toordinal()
+
+
+def mu_history(rows) -> list[dict]:
+    """rows: (match_date, rating_after, opponent_id, won) in rowid (chronological) order."""
+    out, before = [], MU_START
+    for i, (md, after, opp, won) in enumerate(rows):
+        k = 40.0 if i < MU_PROVISIONAL else 20.0
+        resid = (after - before) / k
+        e = min(max(won - resid, 0.02), 0.98)
+        out.append({"day": day_num(md), "opp": opp, "won": won, "resid": resid,
+                    "before": before, "after": after,
+                    "oppR": before + 400 * math.log10(1 / e - 1)})
+        before = after
+    return out
+
+
+def js_round(x: float) -> int:
+    """Math.round semantics (half up), so serve.py and dbApi agree to the unit."""
+    return math.floor(x + 0.5)
+
+
+def mu_shrunk(items, n0: float) -> float:
+    sw = sum(w for w, _ in items)
+    return sum(w * r for w, r in items) / (sw + n0) if items else 0.0
+
+
+def mu_summary(h: list[dict], today: int) -> dict:
+    last = h[-MU_FORM_N:]
+    return {
+        "rating": js_round(h[-1]["after"]) if h else None,
+        "matches": len(h),
+        "inactiveDays": (today - h[-1]["day"]) if h and h[-1]["day"] else None,
+        "formW": sum(1 for r in last if r["won"]),
+        "formL": sum(1 for r in last if not r["won"]),
+        "formOppAvg": js_round(sum(r["oppR"] for r in last) / len(last)) if last else None,
+        "formResid": round(sum(r["resid"] for r in last) / len(last), 3) if last else None,
+    }
+
+
+def matchup_model(ha: list[dict], hb: list[dict], a: int, b: int,
+                  club_a, club_b, club_of: dict, today: int) -> dict:
+    """Win probability of a over b. ha/hb: mu_history() of each (already cut to 'as of')."""
+    def w(r):
+        return 0.5 ** ((today - r["day"]) / MU_HALF_LIFE) if r["day"] else 0.5
+
+    ra = ha[-1]["after"] if ha else MU_START
+    rb = hb[-1]["after"] if hb else MU_START
+    base = (ra - rb) * math.log(10) / 400
+    feats = {}
+
+    h2h = [r for r in ha if r["opp"] == b]
+    feats["h2h"] = mu_shrunk([(w(r), r["resid"]) for r in h2h], MU_W["h2h"][1])
+
+    common = ({r["opp"] for r in ha} & {r["opp"] for r in hb}) - {a, b}
+    feats["common"] = (mu_shrunk([(w(r), r["resid"]) for r in ha if r["opp"] in common], MU_W["common"][1])
+                       - mu_shrunk([(w(r), r["resid"]) for r in hb if r["opp"] in common], MU_W["common"][1]))
+
+    ca = [r for r in ha if club_b and r["opp"] != b and club_of.get(r["opp"]) == club_b]
+    cb = [r for r in hb if club_a and r["opp"] != a and club_of.get(r["opp"]) == club_a]
+    feats["club"] = (mu_shrunk([(w(r), r["resid"]) for r in ca], MU_W["club"][1])
+                     - mu_shrunk([(w(r), r["resid"]) for r in cb], MU_W["club"][1]))
+
+    feats["form"] = (mu_shrunk([(1, r["resid"]) for r in ha[-MU_FORM_N:]], MU_W["form"][1])
+                     - mu_shrunk([(1, r["resid"]) for r in hb[-MU_FORM_N:]], MU_W["form"][1]))
+
+    adj = {k: max(-MU_ADJ_CAP, min(MU_ADJ_CAP, MU_W[k][0] * 4 * v)) for k, v in feats.items()}
+    total = max(-MU_TOTAL_CAP, min(MU_TOTAL_CAP, sum(adj.values())))
+
+    # Uncertain ratings (few matches / long inactive) pull the estimate toward 50%.
+    shrink, conf = 1.0, 2
+    for h in (ha, hb):
+        n = len(h)
+        idle = (today - h[-1]["day"]) if h and h[-1]["day"] else 9999
+        if n < 10:
+            shrink *= 0.8; conf = min(conf, 0)
+        elif n < MU_PROVISIONAL:
+            shrink *= 0.9; conf = min(conf, 1)
+        if idle > 180:
+            shrink *= 0.9; conf = min(conf, 1)
+    logit = (base + total) * shrink
+    sig = lambda x: 1 / (1 + math.exp(-x))
+    hw = sum(1 for r in h2h if r["won"])
+    return {
+        "p": round(sig(logit), 4),
+        "pElo": round(sig(base), 4),
+        "adj": {k: round(v, 3) for k, v in adj.items()},
+        "shrink": round(shrink, 3),
+        "confidence": ["düşük", "orta", "yüksek"][conf],
+        "h2hW": hw, "h2hL": len(h2h) - hw,
+        "commonCount": len(common),
+        "clubW": sum(1 for r in ca if r["won"]), "clubL": sum(1 for r in ca if not r["won"]),
+    }
+
+
+def mu_load_history(conn: sqlite3.Connection, pid: int) -> list[dict]:
+    rows = conn.execute(
+        "SELECT match_date, rating_after, opponent_id, won FROM player_rating_history "
+        "WHERE player_id=? ORDER BY rowid", (pid,)).fetchall()
+    return mu_history([tuple(r) for r in rows])
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # quiet
         pass
@@ -229,6 +360,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_club_opponents(conn, q))
             elif path == "/api/club_vs_club":
                 self.send_json(self.api_club_vs_club(conn, q))
+            elif path == "/api/matchup":
+                self.send_json(self.api_matchup(conn, q))
             elif path.startswith("/api/ikort/") and path.endswith("/klasman"):
                 self.send_json(self.api_ikort_klasman(int(path.split("/")[-2])))
             elif path.startswith("/api/ikort/"):
@@ -850,6 +983,29 @@ class Handler(BaseHTTPRequestHandler):
             r["fullScore"] = build_score(conn, r["match_id"], player_is_first=first_is_winner)
             r["sets"] = build_set_cols(conn, r["match_id"], player_is_first=first_is_winner)
         return {"matches": rows, "aWins": a_wins, "bWins": b_wins, "total": len(rows), "byGender": by_gender}
+
+    def api_matchup(self, conn, q):
+        """/api/matchup?p=ID&opps=1,2,3 — win probability of p vs each opponent."""
+        from datetime import date
+        pid = int(q["p"])
+        opps = [int(x) for x in (q.get("opps") or "").split(",") if x.strip().isdigit() and int(x) != pid]
+        today = date.today().toordinal()
+        info = {r["player_id"]: dict(r) for r in conn.execute(
+            f"""SELECT p.player_id, p.name, p.club_id, cl.abbrev club_abbrev, cl.name club_name
+                FROM players p LEFT JOIN clubs cl ON cl.club_id=p.club_id
+                WHERE p.player_id IN ({','.join('?' * (len(opps) + 1))})""", [pid, *opps])}
+        club_of = {r[0]: r[1] for r in conn.execute("SELECT player_id, club_id FROM players")}
+        ha = mu_load_history(conn, pid)
+        me = info.get(pid, {"player_id": pid})
+        out = []
+        for o in opps:
+            hb = mu_load_history(conn, o)
+            oi = info.get(o, {})
+            m = matchup_model(ha, hb, pid, o, me.get("club_id"), oi.get("club_id"), club_of, today)
+            out.append({"playerId": o, "name": oi.get("name"), "clubId": oi.get("club_id"),
+                        "clubAbbrev": oi.get("club_abbrev"), **mu_summary(hb, today), **m})
+        out.sort(key=lambda r: r["p"])
+        return {"player": {**me, **mu_summary(ha, today)}, "opponents": out}
 
     def api_search(self, conn, q):
         term = q.get("q", "").strip()

@@ -97,7 +97,7 @@ rebuilds are idempotent.
 `work/serve.py` is a stdlib `http.server` JSON API + static SPA (`work/web/index.html`,
 vanilla JS, hash routing). Endpoints: `/api/stats`, `/api/rankings`, `/api/player/{id}`,
 `/api/h2h/{a}/{b}`, `/api/common/{a}/{b}`, `/api/players`, `/api/tournaments`,
-`/api/tournament/{id}`, `/api/clubs`, `/api/search`. Opens DB read-only. Port 8001.
+`/api/tournament/{id}`, `/api/clubs`, `/api/search`, `/api/matchup`. Opens DB read-only. Port 8001.
 Static files under `work/web/` are served by `send_file`, which sets MIME from a small
 extension map (`.html/.js/.css/.svg/.png/.json`) — anything else is `octet-stream`, so a
 new static asset type that must render in-browser (e.g. `.svg`) needs adding there.
@@ -136,6 +136,20 @@ Melbourne) since two are hard court. Controls: 4-swatch row in the sidebar + top
 (desktop), single tap-to-cycle button on mobile (`cyclePalette`). Emblems are the real
 tournament logos in `work/web/logos/*.svg` on a white chip — trademarked, kept at the
 owner's request.
+
+**Analiz screen (`#/analysis?p=&t=&g=&run=1`)** — player + tournament → win probability
+vs every entrant. Entry lists come live from ikort through the Cloudflare Worker
+(`work/cloudflare-worker.js`: `/ikort/tournament/{id}` → singles groups,
+`/ikort/participants/{groupId}` → entrants), because ikort sends no CORS headers. Deploy
+the worker with `npx wrangler deploy` (`wrangler.toml` at repo root; worker `kortex-groq`
+lives on the bahadiruner82 Cloudflare account; `GROQ_API_KEY` is a secret there, kept
+across deploys). Scoring is `/matchup?p=&opps=` — `matchup_model()` in `serve.py`,
+mirrored by `matchupModel()` in `dbApi` (keep `MU_*`/`MU` constants identical). It is
+Elo probability + capped log-odds corrections (H2H, common opponents, vs opponent's club,
+last-10 form), all built from Elo *residuals* recovered from `player_rating_history`
+(rating moved by K·(won−E)), so results Elo already counts aren't double-counted.
+Weights were tuned by backtest; if you change them, re-run a backtest (fit on older
+matches, check on the last 6 months) rather than eyeballing.
 
 Player search (`/search` + `dbApi.search`) joins `clubs` for `club_abbrev`; the compare
 picker shows it in parens after the name, falling back to `(FERDI)` when the player has
