@@ -282,8 +282,41 @@
   .an-pbar b{font-family:var(--font-mono);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
   tr.an-row{cursor:pointer} tr.an-row:hover td{background:var(--panel2)}
   tr.an-detail td{background:var(--panel2);white-space:normal}
-  .an-break{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;font-size:13px;max-width:620px}
-  .an-break .d{font-family:var(--font-mono);font-weight:700;text-align:right}
+  tr.an-row.open td{background:var(--panel2);border-bottom-color:transparent}
+  tr.an-detail>td{padding:6px 16px 18px}
+  .an-exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+  .an-h{font-family:var(--font-mono);font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);margin:4px 0 8px}
+  table.an-mini{font-size:13px;box-shadow:none;border-radius:10px}
+  table.an-mini th,table.an-mini td{padding:7px 10px}
+  table.an-mini .num{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+  table.an-mini td{white-space:nowrap}
+  table.an-mini .hi{font-weight:800;color:var(--txt)}
+  table.an-fixed{table-layout:fixed;width:100%}
+  table.an-fixed col.c-n{width:84px} table.an-fixed col.c-e{width:56px}
+  table.an-fixed col.c-p{width:104px} table.an-fixed col.c-b{width:96px}
+  table.an-fixed .sm{display:none}
+  table.an-fixed .ell{overflow:hidden;text-overflow:ellipsis}
+  table.an-fixed td:first-child{overflow:hidden;text-overflow:ellipsis}
+  table.an-mini tr.tot td{border-top:2px solid var(--line);background:var(--panel2)}
+  table.an-mini tr.start td{background:var(--panel2)}
+  .an-run{display:inline-block;width:46px;height:5px;border-radius:3px;background:var(--line);overflow:hidden;vertical-align:middle;margin-right:7px}
+  .an-run i{display:block;height:100%;background:var(--accent)}
+  .an-chip{display:inline-block;padding:2px 8px;border-radius:7px;font-size:12px;font-weight:700;background:var(--panel2);color:var(--dim);white-space:nowrap}
+  .an-chip.pos{background:var(--win-soft);color:var(--win)}
+  .an-chip.neg{background:var(--loss-soft);color:var(--loss)}
+  @media (max-width:980px){
+    .an-exp{grid-template-columns:1fr}
+    /* the results table scrolls sideways on phones; pin the detail to the viewport so it
+       doesn't inherit the table's width and get cut off */
+    .an-pin{position:sticky;left:0;width:calc(100vw - 64px)}
+    table.an-mini{display:table}
+    table.an-mini th,table.an-mini td{padding:7px 6px}
+    table.an-mini th{font-size:10px;letter-spacing:.04em}
+    table.an-fixed col.c-n{width:50px} table.an-fixed col.c-e{width:40px}
+    table.an-fixed col.c-p{width:44px} table.an-fixed col.c-b{width:74px}
+    .an-run{display:none}
+    table.an-fixed .lg{display:none} table.an-fixed .sm{display:inline}
+  }
   .cmp{display:grid;grid-template-columns:60px 1fr 60px;gap:4px 12px;align-items:center;margin-bottom:18px}
   .cmp-grp{margin-bottom:20px}
   .cmp-row{margin-bottom:0;padding:11px 0;border-bottom:1px solid var(--line)}
@@ -612,7 +645,8 @@ syncPalBtns();
     const h2h=ha.filter(r=>r.opp===b);
     f.h2h=muShrunk(h2h.map(wr),MU.W.h2h[1]);
     const ob=new Set(hb.map(r=>r.opp)), common=new Set(ha.map(r=>r.opp).filter(o=>ob.has(o)&&o!==a&&o!==b));
-    f.common=muShrunk(ha.filter(r=>common.has(r.opp)).map(wr),MU.W.common[1])-muShrunk(hb.filter(r=>common.has(r.opp)).map(wr),MU.W.common[1]);
+    const cma=ha.filter(r=>common.has(r.opp)), cmb=hb.filter(r=>common.has(r.opp));
+    f.common=muShrunk(cma.map(wr),MU.W.common[1])-muShrunk(cmb.map(wr),MU.W.common[1]);
     const ca=ha.filter(r=>clubB&&r.opp!==b&&clubOf.get(r.opp)===clubB), cb=hb.filter(r=>clubA&&r.opp!==a&&clubOf.get(r.opp)===clubA);
     f.club=muShrunk(ca.map(wr),MU.W.club[1])-muShrunk(cb.map(wr),MU.W.club[1]);
     f.form=muShrunk(ha.slice(-MU.FORM_N).map(r=>[1,r.resid]),MU.W.form[1])-muShrunk(hb.slice(-MU.FORM_N).map(r=>[1,r.resid]),MU.W.form[1]);
@@ -627,7 +661,18 @@ syncPalBtns();
     const hw=h2h.filter(r=>r.won).length;
     return {p:r4(sig((base+tot)*shrink)),pElo:r4(sig(base)),adj:Object.fromEntries(Object.entries(adj).map(([k,v])=>[k,r3(v)])),
       shrink:r3(shrink),confidence:['düşük','orta','yüksek'][conf],h2hW:hw,h2hL:h2h.length-hw,commonCount:common.size,
-      clubW:ca.filter(r=>r.won).length,clubL:ca.filter(r=>!r.won).length};
+      commonAW:cma.filter(r=>r.won).length,commonAL:cma.filter(r=>!r.won).length,commonBW:cmb.filter(r=>r.won).length,commonBL:cmb.filter(r=>!r.won).length,...muCommonList(cma,cmb),
+      clubW:ca.filter(r=>r.won).length,clubL:ca.filter(r=>!r.won).length,clubBW:cb.filter(r=>r.won).length,clubBL:cb.filter(r=>!r.won).length};
+  }
+  function muCommonList(cma,cmb){
+    const cl=new Map(), g=o=>{if(!cl.has(o))cl.set(o,[0,0,0,0]);return cl.get(o);};
+    for(const r of cma) g(r.opp)[r.won?0:1]++;
+    for(const r of cmb) g(r.opp)[r.won?2:3]++;
+    let ab=0,bb=0; const rows=[];
+    for(const [o,[aw,al,bw,bl]] of cl){const ra=aw/(aw+al), rb=bw/(bw+bl), better=ra>rb?'a':rb>ra?'b':'';
+      if(better==='a')ab++; if(better==='b')bb++; rows.push({opp:o,aW:aw,aL:al,bW:bw,bL:bl,better});}
+    rows.sort((x,y)=>(y.aW+y.aL+y.bW+y.bL)-(x.aW+x.aL+x.bW+x.bL)||x.opp-y.opp);
+    return {commonList:rows,commonABetter:ab,commonBBetter:bb};
   }
   let muClubOf=null;
 
@@ -878,6 +923,9 @@ syncPalBtns();
       const out=opps.map(o=>{const hb=muHistory(o),oi=info[o]||{};
         return {playerId:o,name:oi.name||null,clubId:oi.club_id||null,clubAbbrev:oi.club_abbrev||null,...muSummary(hb,today),
           ...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,muClubOf,today)};});
+      const cids=[...new Set(out.flatMap(r=>r.commonList.map(c=>c.opp)))], names={};
+      if(cids.length) for(const r of Q(`SELECT player_id,name FROM players WHERE player_id IN (${cids.map(()=>'?').join(',')})`,cids)) names[r.player_id]=r.name;
+      for(const r of out) for(const c of r.commonList) c.name=names[c.opp]??null;
       out.sort((x,y)=>x.p-y.p);
       return {player:{...me,...muSummary(ha,today)},opponents:out};
     }
@@ -2908,17 +2956,48 @@ async function anRun(p,t,g){
   }
 }
 
+// ikort 'Durum' is e.g. "Anatablo 3" / "Eleme" / "Alternatif"; filter on the first word.
+const anDurumCat=o=>((o.ik&&o.ik.durum)||'').split(' ')[0]||'—';
+// Common-opponent verdict for the table: who did better against more of the shared
+// opponents (higher win rate per opponent). Full per-opponent table is in the row detail.
+function anCommonCell(o){
+  if(!o.commonCount) return '<span class="muted">—</span>';
+  const a=o.commonABetter, b=o.commonBBetter;
+  const [lbl,cls]=a>b?['Sen öndesin','pos']:b>a?['Rakip önde','neg']:['Eşit',''];
+  return `<span class="an-chip ${cls}" title="${o.commonCount} ortak rakip · daha iyi olan: sen ${a}, rakip ${b}, eşit ${o.commonCount-a-b}">${lbl}</span> <span class="muted" style="font-size:12px">${o.commonCount} ortak</span>`;
+}
 function anFormText(r){ if(r==null) return ''; return r>0.05?'Elo beklentisinin üstünde':r<-0.05?'Elo beklentisinin altında':'Elo beklentisine yakın'; }
 
 function anRender(){
   const S=window._anState, P=S.player, out=$('#anOut');
-  const cnt={fav:0,even:0,hard:0,nodata:0}; S.rows.forEach(o=>cnt[anBucket(o)]++);
   const gp=S.groups.map(x=>`<a href="javascript:void 0" data-g="${x.groupId}" class="${x.groupId===S.chosen.groupId?'on':''}">${esc(x.name)}${x.count!=null?` <span class="muted">${x.count}</span>`:''}</a>`).join('');
-  const card=(lbl,n,col,sub)=>`<div class="card"><div class="tag">${lbl}</div><div style="font-family:var(--font-disp);font-size:30px;font-weight:700;color:${col}">${n}</div><div class="tag">${sub}</div></div>`;
+  const cats={}; S.rows.forEach(o=>{const c=anDurumCat(o);cats[c]=(cats[c]||0)+1;});
+  const ORDER=['Anatablo','Eleme','Alternatif'], catList=Object.keys(cats).sort((a,b)=>(ORDER.indexOf(a)+1||9)-(ORDER.indexOf(b)+1||9));
   out.innerHTML=`
     <div class="an-groups">${gp}</div>
     ${S.inList?'':`<div class="an-warn">${esc(P.name||'Oyuncu')} bu grubun katılımcı listesinde yok. Analiz yine de listedeki herkese karşı yapıldı.</div>`}
-    <div class="cards">
+    <div class="cards" id="anCards"></div>
+    <div class="filters" style="align-items:center"><h2 style="margin:0" id="anCount"></h2>
+      <select id="anDurum" style="margin-left:auto"><option value="">Tüm durumlar (${S.rows.length})</option>
+        ${catList.map(c=>`<option value="${esc(c)}">${esc(c)} (${cats[c]})</option>`).join('')}</select>
+      <select id="anSort">
+        <option value="hard">Zor → kolay</option><option value="easy">Kolay → zor</option>
+        <option value="ks">ikort sırası (KS)</option><option value="common">Ortak rakip avantajı</option><option value="elo">Elo</option></select></div>
+    <table><thead><tr><th>Rakip</th><th>Durum</th><th>Elo</th><th>Son 10</th><th>H2H</th><th title="Ortak rakiplere karşı sonuçlar: sen / rakip. Ok, modelin bu nedenle olasılığı yukarı mı aşağı mı çektiğini gösterir.">Ortak rakip</th><th>Kazanma olasılığı</th><th>Güven</th></tr></thead>
+      <tbody id="anBody"></tbody></table>
+    <p class="muted" style="font-size:12.5px;margin-top:14px">Model: Elo kazanma olasılığı + H2H, ortak rakipler, rakibin kulübüne karşı sonuçlar ve son 10 maç formu düzeltmeleri.
+      Son 6 ayın ~19 bin maçında geriye dönük test: doğruluk %73,8 (yalnız Elo: %71,5). Satıra tıklayınca döküm açılır.</p>`;
+  out.querySelectorAll('.an-groups a').forEach(a=>a.onclick=()=>anGo({g:a.dataset.g,run:'1'}));
+  const sel=$('#anSort'); sel.value=S.sort; sel.onchange=()=>{S.sort=sel.value;anBody();};
+  const dsel=$('#anDurum'); dsel.value=S.durum||''; dsel.onchange=()=>{S.durum=dsel.value;anBody();};
+  anBody();
+}
+
+function anBody(){
+  const S=window._anState, P=S.player, rows=S.rows.filter(o=>!S.durum||anDurumCat(o)===S.durum);
+  const cnt={fav:0,even:0,hard:0,nodata:0}; rows.forEach(o=>cnt[anBucket(o)]++);
+  const card=(lbl,n,col,sub)=>`<div class="card"><div class="tag">${lbl}</div><div style="font-family:var(--font-disp);font-size:30px;font-weight:700;color:${col}">${n}</div><div class="tag">${sub}</div></div>`;
+  $('#anCards').innerHTML=`
       <div class="card"><div class="tag">${esc(P.name||'')}</div>
         <div style="font-family:var(--font-disp);font-size:30px;font-weight:700">${P.rating??'—'}</div>
         <div class="tag">${P.matches} maç · son 10: ${fmtWL(P.formW,P.formL)}${P.formOppAvg?` · rakip ort. ${P.formOppAvg}`:''}</div>
@@ -2926,25 +3005,10 @@ function anRender(){
       ${card('Favori',cnt.fav,AN_COL.fav,'kazanma ≥ %65')}
       ${card('Başa baş',cnt.even,AN_COL.even,'%35 – %65')}
       ${card('Zor',cnt.hard,AN_COL.hard,'kazanma &lt; %35')}
-      ${cnt.nodata?card('Veri yok',cnt.nodata,AN_COL.nodata,'maç geçmişi yok'):''}
-    </div>
-    <div class="filters" style="align-items:center"><h2 style="margin:0">${S.rows.length} rakip</h2>
-      <select id="anSort" style="margin-left:auto">
-        <option value="hard">Zor → kolay</option><option value="easy">Kolay → zor</option>
-        <option value="ks">ikort sırası (KS)</option><option value="elo">Elo</option></select></div>
-    <table><thead><tr><th>Rakip</th><th>Durum</th><th>Elo</th><th>Son 10</th><th>H2H</th><th>Kazanma olasılığı</th><th>Güven</th></tr></thead>
-      <tbody id="anBody"></tbody></table>
-    <p class="muted" style="font-size:12.5px;margin-top:14px">Model: Elo kazanma olasılığı + H2H, ortak rakipler, rakibin kulübüne karşı sonuçlar ve son 10 maç formu düzeltmeleri.
-      Son 6 ayın ~19 bin maçında geriye dönük test: doğruluk %73,8 (yalnız Elo: %71,5). Satıra tıklayınca döküm açılır.</p>`;
-  out.querySelectorAll('.an-groups a').forEach(a=>a.onclick=()=>anGo({g:a.dataset.g,run:'1'}));
-  const sel=$('#anSort'); sel.value=S.sort; sel.onchange=()=>{S.sort=sel.value;anBody();};
-  anBody();
-}
-
-function anBody(){
-  const S=window._anState, rows=[...S.rows];
+      ${cnt.nodata?card('Veri yok',cnt.nodata,AN_COL.nodata,'maç geçmişi yok'):''}`;
+  $('#anCount').textContent=`${rows.length} rakip`+(S.durum?` · ${S.durum}`:'');
   const nul=v=>v==null?1e9:v;
-  const by={hard:(a,b)=>a.p-b.p, easy:(a,b)=>b.p-a.p, ks:(a,b)=>nul(a.ik.ks)-nul(b.ik.ks), elo:(a,b)=>(b.rating||0)-(a.rating||0)}[S.sort];
+  const by={hard:(a,b)=>a.p-b.p, easy:(a,b)=>b.p-a.p, ks:(a,b)=>nul(a.ik.ks)-nul(b.ik.ks), elo:(a,b)=>(b.rating||0)-(a.rating||0), common:(a,b)=>b.adj.common-a.adj.common}[S.sort];
   rows.sort(by);
   $('#anBody').innerHTML=rows.map(o=>{
     const b=anBucket(o), nm=o.name||o.ik.name||('#'+o.playerId), club=o.ik.club||o.clubAbbrev||'';
@@ -2955,35 +3019,59 @@ function anBody(){
       <td>${o.rating??'<span class="muted">—</span>'}</td>
       <td>${o.matches?fmtWL(o.formW,o.formL):'<span class="muted">—</span>'}</td>
       <td>${o.h2hW+o.h2hL?fmtWL(o.h2hW,o.h2hL):'<span class="muted">—</span>'}</td>
+      <td>${anCommonCell(o)}</td>
       <td><div class="an-pbar"><div class="bar"><i style="width:${Math.round(o.p*100)}%;background:${AN_COL[b]}"></i></div><b style="color:${AN_COL[b]}">${anPct(o.p)}</b></div></td>
       <td class="muted">${o.confidence}</td></tr>`;}).join('');
   $('#anBody').querySelectorAll('tr.an-row').forEach(tr=>tr.onclick=()=>anToggle(tr));
 }
 
 function anToggle(tr){
-  const nx=tr.nextElementSibling; if(nx&&nx.classList.contains('an-detail')){nx.remove();return;}
+  const nx=tr.nextElementSibling; if(nx&&nx.classList.contains('an-detail')){nx.remove();tr.classList.remove('open');return;}
   const S=window._anState, o=S.rows.find(x=>String(x.playerId)===tr.dataset.id), P=S.player;
-  // Show each correction's effect in percentage points by adding them in order; the last
-  // row absorbs the caps and the uncertainty shrink so the steps sum to the final value.
+  const me=nameParts(P.name||'Sen')[0], op=nameParts(o.name||o.ik.name||'Rakip')[0];
+  // Each row: the two players' values side by side, the correction's effect (percentage
+  // points) and the running probability. Corrections are added in order; the last row
+  // absorbs the caps and the uncertainty shrink so it ends exactly on o.p.
   const sig=x=>1/(1+Math.exp(-x)), logit=q=>Math.log(q/(1-q));
   let L=logit(o.pElo), prev=o.pElo;
-  const pp=v=>{const d=Math.round(v*100);return `<span class="d" style="color:${d>0?'var(--win)':d<0?'var(--loss)':'var(--dim)'}">${d>0?'+':''}${d}</span>`;};
-  const step=(lbl,txt,k)=>{L+=o.adj[k];const q=sig(L),d=q-prev;prev=q;return `<span>${lbl}</span><span class="muted">${txt}</span>${pp(d)}`;};
-  const clubNm=o.ik.club||o.clubAbbrev||'rakibin kulübü';
-  const rowsHtml=[
-    `<span><b>Elo baz</b></span><span class="muted">${P.rating??'—'} vs ${o.rating??'1500 (veri yok)'}</span><span class="d">${anPct(o.pElo)}</span>`,
-    step('H2H', o.h2hW+o.h2hL?`aralarında ${o.h2hW}-${o.h2hL}`:'aralarında maç yok','h2h'),
-    step('Ortak rakipler', o.commonCount?`${o.commonCount} ortak rakip`:'ortak rakip yok','common'),
-    step('Kulüp', o.clubW+o.clubL?`${esc(clubNm)} oyuncularına karşı ${o.clubW}-${o.clubL}`:`${esc(clubNm)} oyuncularıyla maç yok`,'club'),
-    step('Form', `son 10: ${P.formW}-${P.formL} vs ${o.formW}-${o.formL}`,'form'),
+  const eff=v=>{const d=Math.round(v*100);return d?`<span class="an-chip ${d>0?'pos':'neg'}">${d>0?'+':'−'}${Math.abs(d)}</span>`:'<span class="muted">0</span>';};
+  const run=q=>`<span class="an-run"><i style="width:${Math.round(q*100)}%"></i></span><b>${anPct(q)}</b>`;
+  const dash='<span class="muted">—</span>';
+  // va/vb: values for me/opponent; hi = which side is better ('a'|'b'|'') for bolding
+  const row=(lbl,va,vb,hi,k)=>{let e='',q=prev;
+    if(k){L+=o.adj[k];q=sig(L);e=eff(q-prev);prev=q;}
+    return `<tr><td>${lbl}</td><td class="num ${hi==='a'?'hi':''}">${va}</td><td class="num ${hi==='b'?'hi':''}">${vb}</td><td class="num">${e}</td><td class="num">${run(q)}</td></tr>`;};
+  const better=(x,y)=>x>y?'a':y>x?'b':'';
+  const wl=(w,l)=>w+l?`${w}-${l}`:dash, rate=(w,l)=>w+l?w/(w+l):-1;
+  const ra=P.rating??1500, rb=o.rating??1500;
+  const rows=[
+    row('Elo', P.rating??'—', o.rating??'1500*', better(ra,rb), null),
+    row('Aralarındaki maçlar', o.h2hW+o.h2hL?o.h2hW:dash, o.h2hW+o.h2hL?o.h2hL:dash, better(o.h2hW,o.h2hL), 'h2h'),
+    row(`<span title="Ortak rakiplerden kaçına karşı daha iyi sonuç aldı">Ortak rakip</span>${o.commonCount?` <span class="muted">(${o.commonCount})</span>`:''}`, o.commonCount?o.commonABetter:dash, o.commonCount?o.commonBBetter:dash, better(o.commonABetter,o.commonBBetter), 'common'),
+    row('<span title="Karşı tarafın kulübündeki oyunculara karşı sonuç">Kulübe karşı</span>', wl(o.clubW,o.clubL), wl(o.clubBW,o.clubBL), better(rate(o.clubW,o.clubL),rate(o.clubBW,o.clubBL)), 'club'),
+    row('Son 10 maç', wl(P.formW,P.formL), wl(o.formW,o.formL), better(rate(P.formW,P.formL),rate(o.formW,o.formL)), 'form'),
   ];
   const fin=o.p-prev;
-  if(Math.abs(fin)>=0.005) rowsHtml.push(`<span>Belirsizlik</span><span class="muted">az maç / uzun ara / üst sınır</span>${pp(fin)}`);
-  rowsHtml.push(`<span><b>Sonuç</b></span><span></span><span class="d">${anPct(o.p)}</span>`);
+  if(Math.abs(fin)>=0.005) rows.push(`<tr><td>Belirsizlik <span class="muted" title="Az maç, uzun ara ya da düzeltmelerin üst sınırı">ⓘ</span></td><td class="num"></td><td class="num"></td><td class="num">${eff(fin)}</td><td class="num">${run(o.p)}</td></tr>`);
+  rows.push(`<tr class="tot"><td><b>Kazanma olasılığı</b></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${run(o.p)}</td></tr>`);
+  const cl=o.commonList||[];
+  const common=cl.length?`<table class="an-mini an-fixed"><colgroup><col><col class="c-n"><col class="c-n"><col class="c-b"></colgroup>
+    <thead><tr><th>Ortak rakip</th><th class="num">${esc(me)}</th><th class="num">${esc(op)}</th><th>Daha iyi</th></tr></thead><tbody>
+    ${cl.map(c=>`<tr><td class="ell"><a href="#/player/${c.opp}">${esc(c.name||('#'+c.opp))}</a></td>
+      <td class="num ${c.better==='a'?'hi':''}">${c.aW}-${c.aL}</td><td class="num ${c.better==='b'?'hi':''}">${c.bW}-${c.bL}</td>
+      <td>${c.better==='a'?`<span class="an-chip pos">${esc(me)}</span>`:c.better==='b'?`<span class="an-chip neg">${esc(op)}</span>`:'<span class="an-chip">Eşit</span>'}</td></tr>`).join('')}
+    </tbody></table>`:'<p class="muted" style="margin:0">Ortak rakip yok.</p>';
   const det=document.createElement('tr'); det.className='an-detail';
-  det.innerHTML=`<td colspan="7"><div class="an-break">${rowsHtml.join('')}</div>
-    <div style="margin-top:10px"><a class="btn" href="#/compare?a=${S.p}&b=${o.playerId}" style="font-size:13px;padding:6px 12px">Karşılaştır →</a></div></td>`;
-  tr.after(det);
+  det.innerHTML=`<td colspan="8"><div class="an-pin"><div class="an-exp">
+      <div><div class="an-h">Olasılık nasıl hesaplandı?</div>
+        <table class="an-mini an-fixed"><colgroup><col><col class="c-n"><col class="c-n"><col class="c-e"><col class="c-p"></colgroup>
+          <thead><tr><th>Faktör</th><th class="num">${esc(me)}</th><th class="num">${esc(op)}</th><th class="num">Etki</th><th class="num"><span class="lg">Olasılık</span><span class="sm">%</span></th></tr></thead>
+          <tbody>${rows.join('')}</tbody></table>
+        <p class="muted" style="font-size:12px;margin:6px 2px 0">Elo farkından başlangıç olasılığı çıkar; her satır onu artırır (yeşil) ya da azaltır (kırmızı). Etki yüzde puan.${o.rating==null?' *Maç geçmişi yok, 1500 varsayıldı.':''}</p></div>
+      <div><div class="an-h">Ortak rakipler${cl.length?` · ${cl.length}`:''}</div>${common}</div>
+    </div>
+    <div style="margin-top:12px"><a class="btn" href="#/compare?a=${S.p}&b=${o.playerId}" style="font-size:13px;padding:6px 12px">${esc(me)} – ${esc(op)} karşılaştır →</a></div></div></td>`;
+  tr.classList.add('open'); tr.after(det);
 }
 
 // ---------- router ----------

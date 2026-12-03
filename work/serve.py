@@ -230,8 +230,10 @@ def matchup_model(ha: list[dict], hb: list[dict], a: int, b: int,
     feats["h2h"] = mu_shrunk([(w(r), r["resid"]) for r in h2h], MU_W["h2h"][1])
 
     common = ({r["opp"] for r in ha} & {r["opp"] for r in hb}) - {a, b}
-    feats["common"] = (mu_shrunk([(w(r), r["resid"]) for r in ha if r["opp"] in common], MU_W["common"][1])
-                       - mu_shrunk([(w(r), r["resid"]) for r in hb if r["opp"] in common], MU_W["common"][1]))
+    cma = [r for r in ha if r["opp"] in common]
+    cmb = [r for r in hb if r["opp"] in common]
+    feats["common"] = (mu_shrunk([(w(r), r["resid"]) for r in cma], MU_W["common"][1])
+                       - mu_shrunk([(w(r), r["resid"]) for r in cmb], MU_W["common"][1]))
 
     ca = [r for r in ha if club_b and r["opp"] != b and club_of.get(r["opp"]) == club_b]
     cb = [r for r in hb if club_a and r["opp"] != a and club_of.get(r["opp"]) == club_a]
@@ -266,8 +268,30 @@ def matchup_model(ha: list[dict], hb: list[dict], a: int, b: int,
         "confidence": ["düşük", "orta", "yüksek"][conf],
         "h2hW": hw, "h2hL": len(h2h) - hw,
         "commonCount": len(common),
+        "commonAW": sum(1 for r in cma if r["won"]), "commonAL": sum(1 for r in cma if not r["won"]),
+        "commonBW": sum(1 for r in cmb if r["won"]), "commonBL": sum(1 for r in cmb if not r["won"]),
+        **mu_common_list(cma, cmb),
         "clubW": sum(1 for r in ca if r["won"]), "clubL": sum(1 for r in ca if not r["won"]),
+        "clubBW": sum(1 for r in cb if r["won"]), "clubBL": sum(1 for r in cb if not r["won"]),
     }
+
+
+def mu_common_list(cma: list[dict], cmb: list[dict]) -> dict:
+    """Per common opponent W-L of a and b, plus who did better (higher win rate)."""
+    cl: dict[int, list[int]] = {}
+    for r in cma:
+        cl.setdefault(r["opp"], [0, 0, 0, 0])[0 if r["won"] else 1] += 1
+    for r in cmb:
+        cl.setdefault(r["opp"], [0, 0, 0, 0])[2 if r["won"] else 3] += 1
+    rows, ab, bb = [], 0, 0
+    for o, (aw, al, bw, bl) in cl.items():
+        ra, rb = aw / (aw + al), bw / (bw + bl)
+        better = "a" if ra > rb else "b" if rb > ra else ""
+        ab += better == "a"
+        bb += better == "b"
+        rows.append({"opp": o, "aW": aw, "aL": al, "bW": bw, "bL": bl, "better": better})
+    rows.sort(key=lambda x: (-(x["aW"] + x["aL"] + x["bW"] + x["bL"]), x["opp"]))
+    return {"commonList": rows, "commonABetter": ab, "commonBBetter": bb}
 
 
 def mu_load_history(conn: sqlite3.Connection, pid: int) -> list[dict]:
@@ -1004,6 +1028,12 @@ class Handler(BaseHTTPRequestHandler):
             m = matchup_model(ha, hb, pid, o, me.get("club_id"), oi.get("club_id"), club_of, today)
             out.append({"playerId": o, "name": oi.get("name"), "clubId": oi.get("club_id"),
                         "clubAbbrev": oi.get("club_abbrev"), **mu_summary(hb, today), **m})
+        ids = sorted({c["opp"] for r in out for c in r["commonList"]})
+        names = {r[0]: r[1] for r in conn.execute(
+            f"SELECT player_id, name FROM players WHERE player_id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
+        for r in out:
+            for c in r["commonList"]:
+                c["name"] = names.get(c["opp"])
         out.sort(key=lambda r: r["p"])
         return {"player": {**me, **mu_summary(ha, today)}, "opponents": out}
 
