@@ -104,8 +104,31 @@ def age_offset(age: float) -> float:
     return A_YOUNG * (min(age, AGE_BREAK) - REF_AGE) + A_OLD * max(age - AGE_BREAK, 0.0)
 
 
-def age_at(birth_year: int, day: int) -> float:
-    return (day - date(birth_year, 7, 1).toordinal()) / 365.25  # birth year only: assume mid-year
+BIRTH_DATES_PATH = PROJECT_ROOT / "outputs" / "birth_dates.json"
+
+
+def age_at(birth: int | date, day: int) -> float:
+    """Age in years on ordinal `day`. birth: exact date, or year only (assume 1 July)."""
+    born = birth if isinstance(birth, date) else date(birth, 7, 1)
+    return (day - born.toordinal()) / 365.25
+
+
+def load_birth_dates(path: Path = BIRTH_DATES_PATH) -> dict[int, date]:
+    """Full birth dates from scrape_birth_dates.py (decrypted by CI). Used only inside the
+    formula — never written to the DB, so the site keeps showing the birth year alone."""
+    import json
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+    out = {}
+    for pid, iso in raw.items():
+        try:
+            y, m, d = map(int, iso.split("-"))
+            out[int(pid)] = date(y, m, d)
+        except ValueError:
+            continue
+    return out
 
 
 def tier_of(category: str | None) -> str:
@@ -197,7 +220,13 @@ def main() -> int:
         if r["age_group"] and y != 9999:
             for pid in (r["winner_id"], r["loser_id"]):
                 inferred[pid] = max(inferred.get(pid, 0), y - r["age_group"])
-    birth = {**inferred, **known_birth}
+    birth: dict[int, int | date] = {**inferred, **known_birth}
+    exact = load_birth_dates()
+    for pid, bd in exact.items():
+        if known_birth.get(pid) in (None, bd.year):  # directory year, if any, must agree
+            birth[pid] = bd
+    print(f"birth: exact dates={sum(isinstance(b, date) for b in birth.values())} "
+          f"year-only={sum(not isinstance(b, date) for b in birth.values())}")
 
     rating: dict[int, float] = {}
     peak: dict[int, float] = {}

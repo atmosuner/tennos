@@ -19,6 +19,7 @@ python3 work/resolve_clubs.py                # match "(ABBREV)" -> club via play
 python3 work/scrape_players.py               # player directory by birth year -> outputs/players.json (~31k players)
 python3 work/scrape_klasman_puan.py          # İ-KORT klasman puanı history -> klasman_puan table
 python3 work/build_db.py                     # all JSON -> outputs/tennos.db (SQLite)
+python3 work/scrape_birth_dates.py           # full birth dates -> outputs/birth_dates.json (formula only; see below)
 python3 work/build_ratings.py                # Elo -> player_ratings table in tennos.db
 python3 work/serve.py                        # web app at http://localhost:8001
 ```
@@ -184,8 +185,19 @@ its loser). Each match also carries `winnerRating`/`loserRating` — each player
   Turkish labels → normalized keys.
 - `players.json`: playerId, name, birthYear, gender, clubId (name-matched), city.
 
-## Auth note
+## Birth dates (private-ish data)
 
-Player profiles show only birth *year* anonymously; full birth date needs a logged-in
-session cookie (`work/ikort_cookies.txt`, gitignore it — session cookies expire).
-Not currently required by the pipeline.
+Player profiles show only birth *year*, but each tournament group's participant list
+(POST `/home-filter-tournumant-participant-list`, CSRF token from `turnuva-detay/{id}`)
+shows full DD-MM-YYYY anonymously. `scrape_birth_dates.py` collects them greedily
+(newest tournaments first, only groups with an undated rated player; resumable via
+`outputs/birth_dates_groups.json`). Full scrape ≈ 2h; daily refresh runs it `--limit 200`.
+
+**Rules (owner's decision):** full dates are used **only in the Elo formula**
+(`build_ratings.py` ages players by exact date; backtest test log-loss 0.4169 → 0.4160).
+The UI/web DBs show **birth year only** — never put dates in `build_web_db.py` output.
+The repo and the `outputs-data` release are **public**: `outputs/birth_dates.json` is
+excluded from `outputs.tar.gz` and stored only as the encrypted release asset
+`birth_dates.json.enc` (`openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -a`, key = repo
+secret `BIRTH_DATES_KEY`; local copy `~/.config/tennos/birth_dates_key`). CI decrypts it
+before refresh and re-encrypts after. Never commit or upload the plain file.

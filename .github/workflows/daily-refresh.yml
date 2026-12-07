@@ -32,6 +32,21 @@ jobs:
       - name: Extract outputs
         run: tar -xzf outputs.tar.gz
 
+      # Full birth dates (formula only, never shown) live encrypted in the release as a
+      # separate asset; the repo/release are public, so the plain file must never be
+      # uploaded. Key: repo secret BIRTH_DATES_KEY. Missing asset/key -> year-only Elo.
+      - name: Decrypt birth dates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}
+        run: |
+          if [ -n "$BIRTH_DATES_KEY" ] && gh release download outputs-data --pattern "birth_dates.json.enc" --dir . --clobber; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -a -pass env:BIRTH_DATES_KEY \
+              -in birth_dates.json.enc -out outputs/birth_dates.json && echo "birth dates decrypted"
+          else
+            echo "birth dates not available — year-only ages"
+          fi
+
       - name: Refresh data
         run: python3 work/refresh_current.py
 
@@ -55,7 +70,13 @@ jobs:
       - name: Upload updated outputs archive
         if: always()   # başarısız olsa da outputs'u güncelle (kısmi ilerlemeyi koru)
         run: |
-          tar -czf outputs.tar.gz outputs/
+          tar -czf outputs.tar.gz --exclude outputs/birth_dates.json outputs/
           gh release upload outputs-data outputs.tar.gz --clobber
+          if [ -n "$BIRTH_DATES_KEY" ] && [ -f outputs/birth_dates.json ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -a -pass env:BIRTH_DATES_KEY \
+              -in outputs/birth_dates.json -out birth_dates.json.enc
+            gh release upload outputs-data birth_dates.json.enc --clobber
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}

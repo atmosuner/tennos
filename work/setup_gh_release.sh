@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 
 echo "=== outputs/ arşivleniyor ==="
 ARCHIVE=/tmp/outputs.tar.gz
-tar -czf "$ARCHIVE" outputs/
+tar -czf "$ARCHIVE" --exclude outputs/birth_dates.json outputs/  # birth dates: public release — encrypted asset only
 SIZE=$(du -sh "$ARCHIVE" | cut -f1)
 echo "Arşiv: $ARCHIVE ($SIZE)"
 

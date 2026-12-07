@@ -333,6 +333,16 @@ def main() -> int:
     print("\n[build_db]")
     if not run([sys.executable, str(WORK / "build_db.py")], args.dry_run):
         return 1
+    # 6b. Full birth dates for new players (formula only). Needs the decrypted
+    # outputs/birth_dates.json (CI decrypts it; see daily-refresh.yml) — without it a run
+    # would start the ~1.5h full scrape, so skip. Failure is non-fatal.
+    if (PROJECT_ROOT / "outputs" / "birth_dates.json").exists():
+        print("\n[birth_dates]")
+        bd_cmd = [sys.executable, str(WORK / "scrape_birth_dates.py"), "--limit", "200"]
+        if args.no_ssl_verify:
+            bd_cmd.append("--no-ssl-verify")
+        if not run(bd_cmd, args.dry_run):
+            print("birth_dates scrape başarısız — yıl varsayımıyla devam", file=sys.stderr)
     print("\n[build_ratings]")
     if not run([sys.executable, str(WORK / "build_ratings.py")], args.dry_run):
         return 1
