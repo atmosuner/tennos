@@ -5,18 +5,24 @@ with both winner and loser ids are rated; walkover, retirement, bye and schedule
 no score signal and are skipped.
 
 Junior-specific model (Dec 2026 rework; every knob below was picked by backtest — fit on
-18-6 months ago, checked on the last 6 months: log-loss 0.552 -> 0.419, accuracy
-72.5% -> 79.8%):
+18-6 months ago, checked on the last 6 months: log-loss 0.552 -> 0.403, accuracy
+72.5% -> 81.0%):
 
 * **Age growth.** Juniors improve fast, so a rating is *absolute* strength that drifts up
   with age: a new player starts at START + offset(age), and between matches every player
-  gains offset(age_now) - offset(age_then) (A_YOUNG Elo/yr up to AGE_BREAK, A_OLD after).
+  gains offset(age_now) - offset(age_then) (A_YOUNG Elo/yr up to AGE_BREAK, A_OLD after),
+  scaled by activity: x (ACT_FMIN + (ACT_FMAX - ACT_FMIN) * min(1, n / ACT_NSAT)) where n =
+  matches in the 365 days before this one. Kids who play regularly improve faster than the
+  age curve; kids who stop do not (backtest: returning after >1 yr bias -0.13 -> -0.03).
   Without this, an 11-year-old who dominated the 10s carried an inflated rating into 12s/14s,
   and playing up against older kids cost far too much (1 yr older opponent: real win rate
   47% vs Elo 57%). Players lacking birth_year get it inferred from the age groups played.
-* **K.** K_PROVISIONAL for the first PROVISIONAL_GAMES matches, then K_STABLE. A player
-  returning after more than GAP_DAYS idle gets K = max(K, GAP_K) for GAP_MATCHES matches
-  (a floor, not a multiplier: doubling an already-high provisional K overshoots).
+* **K from uncertainty (Glicko-style).** Each player carries a rating deviation RD: new
+  players start at RD_START, every match shrinks it (Glicko-1 update, floor RD_MIN), every
+  idle day grows it (RD^2 += RD_GROWTH^2 per day, cap RD_START). The update step is
+  KAPPA * q * g(RD_opp) * RD'^2, so newcomers and players back from a break move fast and
+  established ones slowly — replaces the old fixed "first 60 matches / 6-month gap" K rules.
+  The stored `expected` is the plain Elo probability (no RD), as used for prediction.
 * **Score margin.** K is scaled by the game-share margin (6-0 6-0 counts more than
   7-6 6-7 10-8): mult = (1 - MOV_BETA) + MOV_BETA * margin / MOV_MEAN. A match tiebreak
   counts as one game. Shares are format-independent, so 2X4 needs no special casing.
@@ -37,12 +43,14 @@ Idempotent: drops and rebuilds the player_ratings table on every run.
 Output table player_ratings:
     player_id, name, birth_year, age_group, club_id, club_name,
     rating, peak_rating, matches, wins, losses,
-    first_match_date, last_match_date, overall_rank, age_group_rank
+    first_match_date, last_match_date, overall_rank, gender_rank, age_group_rank, rating_rd
 """
 
 from __future__ import annotations
 
 import argparse
+import bisect
+import math
 import re
 import sqlite3
 from collections import Counter, defaultdict
@@ -57,14 +65,15 @@ START_RATING = 1500.0
 SCALE = 160.0            # Elo scale: rating gap of SCALE = 10:1 odds
 REF_AGE = 11.0           # a new player of this age starts at START_RATING
 A_YOUNG = 120.0          # Elo gained per year of age up to AGE_BREAK
-A_OLD = 80.0             # ... and after it
+A_OLD = 96.0             # ... and after it
 AGE_BREAK = 12.5
-PROVISIONAL_GAMES = 60
-K_PROVISIONAL = 64.0
-K_STABLE = 38.4
-GAP_DAYS = 180
-GAP_K = 2.0 * K_STABLE   # floor for K after a long gap (= 76.8)
-GAP_MATCHES = 5
+ACT_NSAT = 8             # matches in the last 365 days for full-speed growth
+ACT_FMIN = 0.85          # growth factor with no recent matches
+ACT_FMAX = 1.5           # ... and with >= ACT_NSAT
+RD_START = 100.0         # rating deviation of a new player
+RD_MIN = 60.0            # floor after many matches
+RD_GROWTH = 4.8          # RD^2 grows by RD_GROWTH^2 per idle day
+KAPPA = 1.1              # step-size scale on the Glicko update
 MOV_BETA = 0.75
 MOV_MEAN = 0.53          # mean game-share margin (2*share-1) of a completed match
 TIER_GAMMA = 0.3
@@ -145,8 +154,23 @@ def tier_of(category: str | None) -> str:
 TIER_MULT = {t: (w / TIER_WEIGHT["hs"]) ** TIER_GAMMA for t, w in TIER_WEIGHT.items()}
 
 
-def k_factor(games_played: int) -> float:
-    return K_PROVISIONAL if games_played < PROVISIONAL_GAMES else K_STABLE
+Q = math.log(10) / SCALE
+
+
+def g_rd(rd: float) -> float:
+    return 1.0 / math.sqrt(1.0 + 3.0 * Q * Q * rd * rd / math.pi ** 2)
+
+
+def activity_factor(n_recent: int) -> float:
+    return ACT_FMIN + (ACT_FMAX - ACT_FMIN) * min(1.0, n_recent / ACT_NSAT)
+
+
+def glicko_step(r: float, rd: float, r_opp: float, rd_opp: float, score: float, mult: float) -> tuple[float, float]:
+    """One-match Glicko-1 update, step scaled by KAPPA * mult (tier x margin). -> (r, rd)."""
+    g = g_rd(rd_opp)
+    e = 1.0 / (1.0 + 10 ** (-g * (r - r_opp) / SCALE))
+    denom = 1.0 / (rd * rd) + Q * Q * g * g * e * (1.0 - e)
+    return r + KAPPA * Q * g / denom * mult * (score - e), max(RD_MIN, math.sqrt(1.0 / denom))
 
 
 def margin_mult(share: float | None) -> float:
@@ -175,7 +199,8 @@ CREATE TABLE player_ratings (
     last_match_date  TEXT,
     overall_rank     INTEGER,
     gender_rank      INTEGER,
-    age_group_rank   INTEGER
+    age_group_rank   INTEGER,
+    rating_rd        REAL
 );
 """
 
@@ -232,7 +257,8 @@ def main() -> int:
     rating: dict[int, float] = {}
     peak: dict[int, float] = {}
     last_day: dict[int, int] = {}
-    gap_left = Counter()
+    rd: dict[int, float] = {}
+    match_days: dict[int, list[int]] = defaultdict(list)
     history: list[tuple] = []
     games_played = Counter()
     wins = Counter()
@@ -250,11 +276,15 @@ def main() -> int:
             if pid not in rating:
                 rating[pid] = START_RATING + (age_offset(age_at(b, day)) if b and day else 0.0)
                 peak[pid] = rating[pid]
+                rd[pid] = RD_START
             elif day and pid in last_day:
+                dt = day - last_day[pid]
                 if b:
-                    rating[pid] += age_offset(age_at(b, day)) - age_offset(age_at(b, last_day[pid]))
-                if day - last_day[pid] > GAP_DAYS:
-                    gap_left[pid] = GAP_MATCHES
+                    days = match_days[pid]
+                    n_recent = len(days) - bisect.bisect_right(days, day - 365)
+                    rating[pid] += (age_offset(age_at(b, day)) - age_offset(age_at(b, last_day[pid]))) \
+                        * activity_factor(n_recent)
+                rd[pid] = min(RD_START, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * dt))
             if day:
                 last_day[pid] = day
 
@@ -267,16 +297,13 @@ def main() -> int:
             share = gw / (gw + gl)
         mult = TIER_MULT[tier_of(r["category"])] * margin_mult(share)
 
-        def k_of(pid: int) -> float:
-            k = k_factor(games_played[pid])
-            return max(k, GAP_K) if gap_left[pid] > 0 else k
-
-        rating[w] = rw + k_of(w) * mult * (1.0 - ew)
-        rating[l] = rl + k_of(l) * mult * (0.0 - (1.0 - ew))
+        rdw, rdl = rd[w], rd[l]
+        rating[w], rd[w] = glicko_step(rw, rdw, rl, rdl, 1.0, mult)
+        rating[l], rd[l] = glicko_step(rl, rdl, rw, rdw, 0.0, mult)
         for pid in (w, l):
             games_played[pid] += 1
-            if gap_left[pid] > 0:
-                gap_left[pid] -= 1
+            if day:
+                match_days[pid].append(day)
             peak[pid] = max(peak[pid], rating[pid])
             md = r["match_date"]
             if md:
@@ -321,6 +348,9 @@ def main() -> int:
                 "losses": losses[pid],
                 "first_match_date": first_date.get(pid),
                 "last_match_date": last_date.get(pid),
+                # uncertainty as of today: grows while idle, like before the next match
+                "rating_rd": round(min(RD_START, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * max(
+                    0, date.today().toordinal() - last_day.get(pid, date.today().toordinal())))), 1),
             }
         )
 
@@ -339,7 +369,7 @@ def main() -> int:
     cur.executemany(
         """INSERT INTO player_ratings VALUES
         (:player_id,:name,:birth_year,:age_group,:gender,:club_id,:club_name,:rating,:peak_rating,
-         :matches,:wins,:losses,:first_match_date,:last_match_date,:overall_rank,:gender_rank,:age_group_rank)""",
+         :matches,:wins,:losses,:first_match_date,:last_match_date,:overall_rank,:gender_rank,:age_group_rank,:rating_rd)""",
         records,
     )
     cur.executescript(

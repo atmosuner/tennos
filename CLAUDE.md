@@ -72,13 +72,16 @@ clubs only surface via player profiles, rosters, or the player directory. `clubs
 **Elo** (`build_ratings.py`, reworked Dec 2026): single pool, chronological, only
 `result_type='completed'` matches. Junior-specific: ratings are *absolute* strength that
 grow with age — newcomers start at `1500 + offset(age)` (1500 = 11 yaş) and every player
-drifts up by `A_YOUNG`/`A_OLD` Elo per year between matches (missing `birth_year` is
-inferred from age groups played). K = 64 for first 60 matches then 38.4, at least 76.8 for 5 matches
-after a >180-day gap, × score-margin multiplier (game share) × tournament-tier multiplier
-(TTF puan talimatı weights: Süper/MTB/TŞ > Kat.1 > Kat.2 > Haftasonu). Rating scale is
-`SCALE=160`, not 400. All constants were picked by backtest (fit 18–6 months ago, test
-last 6 months; log-loss 0.552 → 0.419). If you touch them, re-run a backtest.
-`player_rating_history` stores `rating_before` (incl. age drift), `rating_after` and
+drifts up between matches by `A_YOUNG`/`A_OLD` Elo per year (120 / 96), scaled by activity
+(×0.85 with no match in the last 365 days → ×1.5 with ≥8). Step size is Glicko-style:
+each player has a rating deviation RD (start 100, floor 60, grows while idle), update =
+`KAPPA·q·g(RD_opp)·RD'²` × score-margin multiplier (game share) × tournament-tier
+multiplier (TTF puan talimatı weights: Süper/MTB/TŞ > Kat.1 > Kat.2 > Haftasonu).
+`player_ratings.rating_rd` = RD as of build day (shown as ± on the profile). Rating scale
+is `SCALE=160`, not 400. All constants were picked by backtest (fit 18–6 months ago, test
+last 6 months; log-loss 0.552 → 0.403). If you touch them, re-run a backtest.
+Missing `birth_year` is inferred from age groups played; full birth dates (see below)
+refine ages. `player_rating_history` stores `rating_before` (incl. age drift), `rating_after` and
 `expected` per player per match. `age_group`
 per player is the highest age group they have played in; rankings give `overall_rank`,
 `age_group_rank`, and `gender_rank`.
@@ -161,8 +164,9 @@ the worker with `npx wrangler deploy` (`wrangler.toml` at repo root; worker `kor
 lives on the bahadiruner82 Cloudflare account; `GROQ_API_KEY` is a secret there, kept
 across deploys). Scoring is `/matchup?p=&opps=` — `matchup_model()` in `serve.py`,
 mirrored by `matchupModel()` in `dbApi` (keep `MU_*`/`MU` constants identical). It is
-Elo probability (ratings aged forward to today; no-history players start at
-`1500 + offset(age)` — `MU_AGE`/`MU_SCALE` must equal build_ratings' constants) + capped
+Elo probability (ratings aged forward to today with the same activity-scaled drift;
+no-history players start at `1500 + offset(age)` — `MU_AGE`/`MU_SCALE` must equal
+build_ratings' constants) + capped
 log-odds corrections (H2H, common opponents, vs opponent's club, last-10 form), all built
 from Elo *residuals* (`won − expected`, read from `player_rating_history`), so results Elo
 already counts aren't double-counted.

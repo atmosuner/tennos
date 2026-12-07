@@ -168,7 +168,8 @@ ELO_RPT = {"MOV_BETA": 0.75, "MOV_MEAN": 0.53, "GAMMA": 0.3,
 # Age growth, = build_ratings REF_AGE / A_YOUNG / A_OLD / AGE_BREAK. A rating is the
 # player's strength at their last match; it is aged forward to "today", and a player with
 # no history starts at MU_START + offset(age) like a newcomer in build_ratings.
-MU_AGE = {"ref": 11.0, "young": 120.0, "old": 80.0, "brk": 12.5}
+MU_AGE = {"ref": 11.0, "young": 120.0, "old": 96.0, "brk": 12.5,
+          "act_nsat": 8, "act_fmin": 0.85, "act_fmax": 1.5}  # = build_ratings A_*/ACT_*
 MU_PROVISIONAL = 30
 MU_HALF_LIFE = 180.0  # days; older evidence counts half as much every 6 months
 # (weight, pseudo-count) per correction; pseudo-count shrinks thin evidence toward 0.
@@ -213,7 +214,10 @@ def mu_rating_now(h: list[dict], by: int | None, today: int) -> float:
         return MU_START + (mu_age_offset(by, today) if by else 0.0)
     r = h[-1]["after"]
     if by and h[-1]["day"]:
-        r += mu_age_offset(by, today) - mu_age_offset(by, h[-1]["day"])
+        # age drift since the last match, scaled by activity like build_ratings
+        n = sum(1 for x in h if x["day"] and x["day"] > today - 365)
+        f = MU_AGE["act_fmin"] + (MU_AGE["act_fmax"] - MU_AGE["act_fmin"]) * min(1.0, n / MU_AGE["act_nsat"])
+        r += (mu_age_offset(by, today) - mu_age_offset(by, h[-1]["day"])) * f
     return r
 
 
