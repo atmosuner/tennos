@@ -1493,13 +1493,13 @@ function drawEloReport(){
         <div class="s">net puan <b class="${eloCls(bn)}">${eloSg(bn)}</b></div></div>`;}).join('')}</div></div>`;
   // ---- tüm maçlar tablosu
   const trs=[];let prevT=null;
-  for(const r of [...rows].reverse()){
+  for(const r of [...all].reverse()){  // always full career: the table is the audit trail
     if(r.tournamentId!==prevT){trs.push(`<tr class="gap"><td colspan="10">${esc(r.tournamentName||'—')} · <span class="elo-chip t-${r.tier}">${ELO_TIER[r.tier]}</span></td></tr>`);prevT=r.tournamentId;}
     trs.push(`<tr><td class="l">${esc(r.date)}</td><td class="l"><a href="#/player/${r.opponentId}">${esc(r.opponentName||'')}</a> <span class="muted">${Math.round(r.opponentRating)}</span></td>
       <td>${esc(r.score||'')}</td><td><b class="${r.won?'elo-pos':'elo-neg'}">${r.won?'G':'M'}</b> ${eloPct(r.expected)}</td>
       <td>${r.k!=null?eloK(r.k):'—'}</td><td>×${r.tierMult.toFixed(2)}</td><td>×${r.marginMult.toFixed(2)}</td>
       <td class="${eloCls(r.drift)}">${Math.abs(r.drift)>=0.5?eloSg(r.drift):''}</td><td class="${eloCls(r.delta)}"><b>${eloSg(r.delta,1)}</b></td><td>${Math.round(r.after)}</td></tr>`);}
-  const tblSec=`<div class="elo-sec"><details><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px"><h3 style="margin:0">Maç maç döküm</h3><span class="muted" style="font-size:12.5px">${rows.length} maç · tıkla</span></summary>
+  const tblSec=`<div class="elo-sec"><details><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px"><h3 style="margin:0">Maç maç döküm</h3><span class="muted" style="font-size:12.5px">tüm kariyer · ${all.length} maç · tıkla</span></summary>
     <div style="overflow-x:auto;margin-top:12px;max-height:520px;overflow-y:auto"><table class="elo-tbl"><thead><tr>
       <th class="l">Tarih</th><th class="l">Rakip · Elo</th><th>Skor</th><th title="Sonuç ve kazanma beklentisi">Beklenti</th><th title="Etkin değişim katsayısı (belirsizliğe göre)">K</th><th title="Turnuva kademesi çarpanı">Kademe</th><th title="Skor farkı çarpanı">Skor</th><th title="Önceki maçtan bu yana yaş gelişimi (oyun sıklığına göre)">Yaş</th><th>Δ</th><th>Sonra</th></tr></thead>
       <tbody>${trs.join('')}</tbody></table></div></details></div>`;
