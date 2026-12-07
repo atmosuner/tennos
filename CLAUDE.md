@@ -73,7 +73,7 @@ clubs only surface via player profiles, rosters, or the player directory. `clubs
 `result_type='completed'` matches. Junior-specific: ratings are *absolute* strength that
 grow with age — newcomers start at `1500 + offset(age)` (1500 = 11 yaş) and every player
 drifts up by `A_YOUNG`/`A_OLD` Elo per year between matches (missing `birth_year` is
-inferred from age groups played). K = 64 for first 60 matches then 38.4, ×2 for 5 matches
+inferred from age groups played). K = 64 for first 60 matches then 38.4, at least 76.8 for 5 matches
 after a >180-day gap, × score-margin multiplier (game share) × tournament-tier multiplier
 (TTF puan talimatı weights: Süper/MTB/TŞ > Kat.1 > Kat.2 > Haftasonu). Rating scale is
 `SCALE=160`, not 400. All constants were picked by backtest (fit 18–6 months ago, test

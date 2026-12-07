@@ -15,7 +15,8 @@ Junior-specific model (Dec 2026 rework; every knob below was picked by backtest 
   and playing up against older kids cost far too much (1 yr older opponent: real win rate
   47% vs Elo 57%). Players lacking birth_year get it inferred from the age groups played.
 * **K.** K_PROVISIONAL for the first PROVISIONAL_GAMES matches, then K_STABLE. A player
-  returning after more than GAP_DAYS idle gets GAP_K_MULT x K for GAP_MATCHES matches.
+  returning after more than GAP_DAYS idle gets K = max(K, GAP_K) for GAP_MATCHES matches
+  (a floor, not a multiplier: doubling an already-high provisional K overshoots).
 * **Score margin.** K is scaled by the game-share margin (6-0 6-0 counts more than
   7-6 6-7 10-8): mult = (1 - MOV_BETA) + MOV_BETA * margin / MOV_MEAN. A match tiebreak
   counts as one game. Shares are format-independent, so 2X4 needs no special casing.
@@ -62,7 +63,7 @@ PROVISIONAL_GAMES = 60
 K_PROVISIONAL = 64.0
 K_STABLE = 38.4
 GAP_DAYS = 180
-GAP_K_MULT = 2.0
+GAP_K = 2.0 * K_STABLE   # floor for K after a long gap (= 76.8)
 GAP_MATCHES = 5
 MOV_BETA = 0.75
 MOV_MEAN = 0.53          # mean game-share margin (2*share-1) of a completed match
@@ -268,7 +269,7 @@ def main() -> int:
 
         def k_of(pid: int) -> float:
             k = k_factor(games_played[pid])
-            return k * GAP_K_MULT if gap_left[pid] > 0 else k
+            return max(k, GAP_K) if gap_left[pid] > 0 else k
 
         rating[w] = rw + k_of(w) * mult * (1.0 - ew)
         rating[l] = rl + k_of(l) * mult * (0.0 - (1.0 - ew))
