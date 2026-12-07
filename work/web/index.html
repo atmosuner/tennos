@@ -216,6 +216,7 @@
     background:var(--panel2);border:1px solid var(--line);color:var(--txt2);letter-spacing:.01em;line-height:1.4;white-space:nowrap}
   .pill.age{color:var(--accent2);background:var(--accent2-soft);border-color:transparent}
   .rk-club-inline,.rk-cat-inline,.rk-pct-inline{display:none}
+  .rk-peer{color:var(--txt2)}
   .sup-init{display:none}
   a.pill.age:hover{color:var(--accent2)}
   .w{color:var(--win);font-weight:700} .l{color:var(--loss);font-weight:700}
@@ -448,6 +449,17 @@
   .elo-tbl td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--font-mono);white-space:nowrap}
   .elo-tbl td.l,.elo-tbl th.l{text-align:left;font-family:var(--font-body);white-space:normal}
   .elo-tbl tr.gap td{background:var(--panel2);color:var(--dim);font-family:var(--font-body);text-align:left;font-size:12px}
+  .elo-tip{position:absolute;display:none;pointer-events:none;z-index:5;min-width:210px;max-width:280px;background:var(--panel);
+    border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow-pop);padding:10px 12px;font-size:12.5px;line-height:1.35}
+  .elo-tip .t-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--dim);font-size:11.5px}
+  .elo-tip .t-elo{font-family:var(--font-mono);font-size:24px;font-weight:800;color:var(--accent-ink);margin-top:4px;display:flex;align-items:baseline;gap:8px}
+  .elo-tip .t-elo span{font-size:13px;font-weight:700}
+  .elo-tip .t-sub{color:var(--dim);font-size:11.5px}
+  .elo-tip .t-m{margin-top:7px;font-weight:600}
+  .elo-tip .t-sc{font-family:var(--font-mono);font-weight:500;color:var(--txt2);margin-left:4px}
+  .elo-tip .t-row{display:flex;justify-content:space-between;margin-top:4px;color:var(--txt2)}
+  .elo-tip .t-row b{font-family:var(--font-mono)}
+  .elo-dot{cursor:pointer}
   .ps-click{cursor:pointer;border-radius:12px;transition:background .15s}
   .ps-click:hover{background:rgba(255,255,255,.05)}
   .ps-click .hint{font-family:var(--font-mono);font-size:10.5px;color:var(--score-ink);margin-top:8px;letter-spacing:.06em}
@@ -540,7 +552,7 @@ syncPalBtns();
   let DB=null, SQL=null, detailPromise=null;
   // Cache-bust on schema change: bump DB_SCHEMA_VER whenever the web DB columns/tables
   // change, so returning visitors re-download instead of running new SQL on an old DB.
-  const DB_SCHEMA_VER='2026-12-08-elo3';
+  const DB_SCHEMA_VER='2026-12-08-adj2';
   // build_web_db.py strips non-PK indexes from both shipped .db files to cut download
   // size (~35% smaller); rebuild them here so query performance matches the source DB.
   // Keep these lists in sync with build_web_db.py's index drop.
@@ -770,10 +782,10 @@ syncPalBtns();
         : '';
       const rows=Q(`SELECT p.player_id,p.name,p.birth_year,p.gender,p.club_id,p.club_name,p.city player_city,cl.abbrev club_abbrev,
           pr.rating,pr.peak_rating,pr.matches,pr.wins,pr.losses,pr.age_group,pr.first_match_date,pr.last_match_date,
-          pr.overall_rank,pr.gender_rank,pr.age_group_rank,
+          pr.overall_rank,pr.gender_rank,pr.age_group_rank,pr.adj_rating,pr.adj_pct,
           (SELECT puan FROM klasman_puan WHERE player_id=p.player_id ORDER BY year DESC,week DESC,type DESC LIMIT 1) kp${agSel}
           FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id
-          LEFT JOIN clubs cl ON cl.club_id=p.club_id WHERE ${wc} ORDER BY (${ord} IS NULL),${ord},p.name LIMIT ? OFFSET ?`,[...p,lim,off]);
+          LEFT JOIN clubs cl ON cl.club_id=p.club_id WHERE ${wc} ORDER BY (${ord} IS NULL),${ord},(pr.rating IS NULL),pr.rating DESC,p.name LIMIT ? OFFSET ?`,[...p,lim,off]);
       if(q.age_group) rows.forEach(r=>{r.wins=r.ag_wins;r.losses=r.ag_losses;});
       const total=scalar(`SELECT count(*) FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}`,p);
       const years=Q('SELECT DISTINCT birth_year FROM players WHERE birth_year IS NOT NULL ORDER BY birth_year').map(r=>r.birth_year);
@@ -868,7 +880,7 @@ syncPalBtns();
       if(q.club_id){w.push('p.club_id=?');p.push(+q.club_id);}
       if(q.age_group){w.push('pr.age_group=?');p.push(+q.age_group);}
       const lim=Math.min(+(q.limit||50),200),off=+(q.offset||0),wc=w.join(' AND ');
-      const rows=Q(`SELECT p.player_id,p.name,p.birth_year,p.gender,p.club_id,p.club_name,p.city,pr.rating,pr.matches,pr.age_group
+      const rows=Q(`SELECT p.player_id,p.name,p.birth_year,p.gender,p.club_id,p.club_name,p.city,pr.rating,pr.adj_rating,pr.matches,pr.age_group
         FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}
         ORDER BY (pr.rating IS NULL), pr.rating DESC, p.name LIMIT ? OFFSET ?`,[...p,lim,off]);
       const total=scalar(`SELECT count(*) FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}`,p);
@@ -933,7 +945,7 @@ syncPalBtns();
         pr.avg_rating
         FROM clubs c
         LEFT JOIN (SELECT club_id,count(*) n FROM players GROUP BY club_id) pc ON pc.club_id=c.club_id
-        LEFT JOIN (SELECT club_id,count(*) rated_count,sum(wins) total_wins,sum(losses) total_losses,round(avg(rating)) avg_rating FROM player_ratings GROUP BY club_id) pr ON pr.club_id=c.club_id
+        LEFT JOIN (SELECT club_id,count(*) rated_count,sum(wins) total_wins,sum(losses) total_losses,round(avg(coalesce(adj_rating,rating))) avg_rating FROM player_ratings GROUP BY club_id) pr ON pr.club_id=c.club_id
         WHERE ${w.join(' AND ')} ORDER BY ${order} LIMIT ?`,[...p,lim]);
       const cities=Q("SELECT DISTINCT city FROM clubs WHERE city IS NOT NULL AND city<>'' ORDER BY city").map(r=>r.city);
       return {clubs:rows,cities};
@@ -948,19 +960,19 @@ syncPalBtns();
         pr.avg_rating
         FROM clubs c
         LEFT JOIN (SELECT club_id,count(*) n FROM players GROUP BY club_id) pc ON pc.club_id=c.club_id
-        LEFT JOIN (SELECT club_id,count(*) rated_count,sum(wins) total_wins,sum(losses) total_losses,round(avg(rating)) avg_rating FROM player_ratings GROUP BY club_id) pr ON pr.club_id=c.club_id
+        LEFT JOIN (SELECT club_id,count(*) rated_count,sum(wins) total_wins,sum(losses) total_losses,round(avg(coalesce(adj_rating,rating))) avg_rating FROM player_ratings GROUP BY club_id) pr ON pr.club_id=c.club_id
         WHERE c.club_id=?`,[id]);
       if(!c) return {error:'not found'};
       c.tournament_count=scalar('SELECT count(*) FROM tournaments WHERE club_id=?',[id]);
       const d12=new Date();d12.setMonth(d12.getMonth()-6);
       const cutoff=d12.toISOString().slice(0,10).replace(/-/g,'');
       const players=Q(`SELECT p.player_id,p.name,p.birth_year,p.gender,
-        pr.rating,pr.age_group,pr.overall_rank,pr.age_group_rank,pr.gender_rank,pr.wins,pr.losses,pr.matches
+        pr.rating,pr.age_group,pr.overall_rank,pr.age_group_rank,pr.gender_rank,pr.wins,pr.losses,pr.matches,pr.adj_rating,pr.adj_pct
         FROM players p JOIN player_ratings pr ON pr.player_id=p.player_id
         WHERE p.club_id=?
         AND pr.last_match_date IS NOT NULL
         AND SUBSTR(pr.last_match_date,7,4)||SUBSTR(pr.last_match_date,4,2)||SUBSTR(pr.last_match_date,1,2)>=?
-        ORDER BY pr.rating DESC`,[id,cutoff]);
+        ORDER BY coalesce(pr.adj_rating,pr.rating) DESC`,[id,cutoff]);
       const tournaments=Q(`SELECT tournament_id,name,city,start_date,year,type_text
         FROM tournaments WHERE club_id=? ORDER BY year DESC, tournament_id DESC LIMIT 20`,[id]);
       return {club:c, players, tournaments};
@@ -968,7 +980,7 @@ syncPalBtns();
     search(q){
       const t=(q.q||'').trim(); if(t.length<2) return {players:[],clubs:[]};
       const like='%'+fold(t)+'%';
-      return {players:Q('SELECT pr.player_id,pr.name,pr.age_group,pr.rating,pr.club_name,cl.abbrev club_abbrev FROM player_ratings pr LEFT JOIN clubs cl ON cl.club_id=pr.club_id WHERE '+foldsql('pr.name')+' LIKE ? ORDER BY pr.rating DESC LIMIT 15',[like]),
+      return {players:Q('SELECT pr.player_id,pr.name,pr.age_group,pr.rating,pr.adj_rating,pr.club_name,cl.abbrev club_abbrev FROM player_ratings pr LEFT JOIN clubs cl ON cl.club_id=pr.club_id WHERE '+foldsql('pr.name')+' LIKE ? ORDER BY pr.rating DESC LIMIT 15',[like]),
         clubs:Q('SELECT club_id,name,city FROM clubs WHERE '+foldsql('name')+' LIKE ? LIMIT 10',[like])};
     },
     club_opponents(q){
@@ -1190,7 +1202,7 @@ async function home(){
       <span style="padding:2px 7px;border-radius:7px;background:var(--accent2-soft);color:var(--accent2);font-size:11px;font-weight:700;flex-shrink:0">${p.birth_year}</span>
       <span style="flex:1;min-width:0;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</span>
       <span class="muted" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:90px">${esc(p.club_name||'')}</span>
-      <span class="rating" style="font-size:13px;flex-shrink:0">${Math.round(p.rating)}</span>
+      <span class="rating" style="font-size:13px;flex-shrink:0">${Math.round(eloOf(p))}</span>
     </a>`).join('')}
   </div>`;
   // --- Sürpriz sonuçlar ---
@@ -1246,6 +1258,7 @@ async function home(){
       </summary>
       <div style="margin-top:12px;color:var(--dim);font-size:13.5px;line-height:1.7;display:grid;gap:8px">
         <p style="margin:0">Reyting oyuncunun <b style="color:var(--txt2)">mutlak gücünü</b> gösterir: kim kimi yener. Çocuklar hızlı geliştiği için yaş da hesaba girer. 11 yaşında başlayan oyuncu <b style="color:var(--txt2)">1500</b> ile başlar; daha küçük başlayan daha düşük, daha büyük başlayan daha yüksek puanla başlar.</p>
+        <p style="margin:0"><b style="color:var(--txt2)">Ekranda gösterilen Elo yaşa göredir:</b> her yeni oyuncu yaşı ne olursa olsun <b style="color:var(--txt2)">1500</b> ile başlar, kazandıkça yükselir, kaybettikçe düşer. Aktif oyuncuların ortancası her yaşta 1500 civarındadır; 1800 iyi, 2000 üstü çok iyi demektir. Her 160 puan fark, yaşıt bir rakibe karşı yaklaşık 10'a 1 kazanma şansıdır. Yanındaki yüzde, oyuncunun kendisinden en fazla 6 ay büyük ya da küçük aktif oyuncuların yüzde kaçından iyi olduğunu gösterir. Arka planda yaşla birlikte artan bir <b style="color:var(--txt2)">güç</b> puanı tutulur; farklı yaşlardaki çocuklar arasındaki kazanma olasılıkları bununla hesaplanır.</p>
         <p style="margin:0">Maçlar arasında oyuncunun puanı yaşı ilerledikçe kendiliğinden artar (temel hız <b style="color:var(--txt2)">12,5 yaşa kadar yılda +120, sonra +96</b>). Bu artış oyun sıklığına bağlıdır: son 12 ayda 8 ve daha fazla maç oynayan tam hızın 1,5 katı, hiç oynamayan 0,85 katı gelişir — düzenli oynayan çocuk daha hızlı gelişir, ara veren o kadar gelişmez. Bu sayede büyük yaş grubunda oynayan küçük bir oyuncu, büyüklere kaybedince fazla puan kaybetmez; onları yenerse çok puan kazanır.</p>
         <p style="margin:0">Her maçta kazanılan ya da kaybedilen puan rakibin gücüne göre değişir. Eşit güçte biriyle oynayan yerleşmiş bir oyuncu yaklaşık <b style="color:var(--txt2)">±22</b> puan kazanır ya da kaybeder. Bu miktar maçın skoruna (6-0 6-0 galibiyeti, 7-6 7-6 galibiyetinden daha çok puan getirir) ve turnuvanın seviyesine (Süper Kategori/MTB/TŞ &gt; Kategori 1 &gt; Kategori 2 &gt; Hafta Sonu) göre artar ya da azalır.</p>
         <p style="margin:0">Her oyuncunun bir de <b style="color:var(--txt2)">belirsizlik</b> payı vardır (profilde ± ile gösterilir). Yeni başlayan ya da uzun süre oynamayan oyuncunun belirsizliği yüksektir ve puanı hızlı değişir (eşit maçta ±47'ye kadar); maç yaptıkça belirsizlik azalır ve puan oturur. Bu, satrançtaki Glicko sistemine benzer.</p>
@@ -1265,7 +1278,7 @@ function rankTable(rows, rankField){
   if(!rows.length) return '<p class="muted">kayıt yok</p>';
   rankField=rankField||'overall_rank';
   return `<table><thead><tr>
-    <th class="rk-cmp"></th><th onclick="sortTable(this)" style="cursor:pointer">#</th><th onclick="sortTable(this)" style="cursor:pointer">Oyuncu</th><th class="rk-dob" onclick="sortTable(this)" style="cursor:pointer;font-size:11px">Doğ.</th><th class="rk-cat" onclick="sortTable(this)" style="cursor:pointer">Kat.</th><th onclick="sortTable(this)" style="cursor:pointer">Reyting</th><th class="rk-pct" onclick="sortTable(this)" style="cursor:pointer">Kazanma %</th><th class="rk-kp" onclick="sortTable(this)" style="cursor:pointer">Puan</th><th class="rk-wl" onclick="sortTable(this)" style="cursor:pointer">G-M</th><th class="rk-club" onclick="sortTable(this)" style="cursor:pointer">Kulüp</th></tr></thead><tbody>
+    <th class="rk-cmp"></th><th onclick="sortTable(this)" style="cursor:pointer">#</th><th onclick="sortTable(this)" style="cursor:pointer">Oyuncu</th><th class="rk-dob" onclick="sortTable(this)" style="cursor:pointer;font-size:11px">Doğ.</th><th class="rk-cat" onclick="sortTable(this)" style="cursor:pointer">Kat.</th><th onclick="sortTable(this)" style="cursor:pointer" title="Yaşa göre Elo: her yeni oyuncu yaşı ne olursa olsun 1500 ile başlar; sadece sonuçlar oynatır">Elo</th><th class="rk-peer" onclick="sortTable(this)" style="cursor:pointer" title="Mutlak güç: yaşla birlikte artar, tahminler bununla yapılır">Güç</th><th class="rk-pct" onclick="sortTable(this)" style="cursor:pointer">Kazanma %</th><th class="rk-kp" onclick="sortTable(this)" style="cursor:pointer">Puan</th><th class="rk-wl" onclick="sortTable(this)" style="cursor:pointer">G-M</th><th class="rk-club" onclick="sortTable(this)" style="cursor:pointer">Kulüp</th></tr></thead><tbody>
     ${rows.map(p=>{
       const rk=p[rankField]!=null?p[rankField]:p.overall_rank;
       const undef=p.losses===0&&p.wins>=10?' <span class="undef" title="namağlup">★</span>':'';
@@ -1275,11 +1288,13 @@ function rankTable(rows, rankField){
       const pct=p.matches!=null&&(p.wins+p.losses)>0?Math.round(p.wins/(p.wins+p.losses)*100):null;
       return `<tr>
         <td class="rk-cmp" style="padding:0 4px"><button class="cmp-btn ${inSlot?'in-slot':''}" data-pid="${p.player_id}" data-name="${esc(p.name)}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle">${inSlot?'✓':'⇄'}</button></td>
-        <td class="rank ${rk!=null&&rk<=3?'top':''}">${rk!=null?rk:'<span class="muted">—</span>'}</td>
+        <td class="rank ${rk!=null&&rk<=3?'top':''}">${rk!=null?rk:p.rating!=null?`<span class="muted" style="font-size:10.5px;font-weight:500" title="Son 12 ayda maç yok (son maç ${p.last_match_date||'?'}) — sıralamaya girmiyor">pasif</span>`:'<span class="muted">—</span>'}</td>
         <td><a href="#/player/${p.player_id}" class="rk-name"><span class="rk-name2">${esc(nf)}</span>${nl?` <span class="rk-name2">${esc(nl)}</span>`:''}<span class="rk-club-inline muted">${esc(abv)}</span></a>${undef}</td>
         <td class="rk-dob muted" style="font-size:11px">${p.birth_year||'—'}</td>
         <td class="rk-cat" style="text-align:center"><div class="flex" style="justify-content:center">${ageGenderP(p.age_group,p.gender)}</div><div class="rk-cat-inline muted" style="font-size:.78em">${p.birth_year||''}</div></td>
-        <td class="rating" style="text-align:center">${p.rating!=null?Math.round(p.rating):'<span class="muted">—</span>'}<div class="rk-pct-inline muted" style="font-size:.78em">${pct!=null?pct+'%':''}</div></td>
+        <td class="rating" style="text-align:center" title="${p.adj_pct!=null?'yaşıtlarının (±6 ay) %'+p.adj_pct+'\'inden iyi':''}">${p.adj_rating!=null?Math.round(p.adj_rating):p.rating!=null?Math.round(p.rating):'<span class="muted">—</span>'}<div class="rk-pct-inline muted" style="font-size:.78em">${pct!=null?pct+'%':''}</div></td>
+        <td class="rk-peer" style="text-align:center;font-family:var(--font-mono);font-variant-numeric:tabular-nums">${p.rating!=null?Math.round(p.rating):'<span class="muted">—</span>'}</td>
+        
         <td class="rk-pct" style="text-align:center">${pct!=null?pct+'%':'<span class="muted">—</span>'}</td>
         <td class="rk-kp" style="font-family:var(--font-mono);font-weight:600;font-variant-numeric:tabular-nums">${p.kp!=null?p.kp:'<span class="muted">—</span>'}</td>
         <td class="rk-wl">${p.matches!=null?fmtWL(p.wins,p.losses):'<span class="muted">—</span>'}</td>
@@ -1351,6 +1366,9 @@ async function rankings(params){
 // ---------- Player ----------
 // ===== Elo raporu: profilde Elo'ya tıklayınca açılan pencere =====
 const ELO_TIER={super:'MTB / Süper',k1:'Kategori 1',k2:'Kategori 2',hs:'Haftasonu'};
+// Displayed Elo = age-adjusted (adj_rating; 1500 start at any age); absolute 'güç' as fallback.
+const eloOf=p=>p==null?null:(p.adj_rating!=null?p.adj_rating:p.rating);
+const ELO_AGE={start:1500,ref:11,young:120,old:96,brk:12.5};  // = build_ratings START/REF_AGE/A_YOUNG/A_OLD/AGE_BREAK
 const eloDk=s=>s?+(s.slice(6,10)+s.slice(3,5)+s.slice(0,2)):0;
 const eloDay=s=>s?Date.UTC(+s.slice(6,10),+s.slice(3,5)-1,+s.slice(0,2))/864e5:0;
 const eloSg=(v,d=0)=>{const x=Math.abs(v).toFixed(d).replace('.',',');return (v>0.05?'+':v<-0.05?'−':'')+x;};
@@ -1380,10 +1398,20 @@ function drawEloReport(){
   const since=period==='12m'?todayDay-365:period==='24m'?todayDay-730:-Infinity;
   const rows=all.filter(r=>eloDay(r.date)>=since);
   const sum=(a,f)=>a.reduce((s,r)=>s+f(r),0);
+  // Age-adjusted ("yaşa göre") Elo per match = güç − age offset. The offset is recovered from
+  // the start rating (start = 1500 + offset(age at first match)), so no birth data is needed
+  // here; players with no age info never drift and keep offset 0.
+  const A=ELO_AGE, offOf=a=>A.young*(Math.min(a,A.brk)-A.ref)+A.old*Math.max(a-A.brk,0);
+  const hasAge=all.some(r=>Math.abs(r.drift)>0.05);
+  const o0=all[0].before-A.start, age0=o0<=A.young*(A.brk-A.ref)?A.ref+o0/A.young:A.brk+(o0-A.young*(A.brk-A.ref))/A.old;
+  const d0=eloDay(all[0].date);
+  let prevAdj=A.start;
+  for(const r of all){const off=hasAge?offOf(age0+(eloDay(r.date)-d0)/365.25):0;
+    r.adjBefore=r.before-off; r.adjAfter=r.after-off; r.dev=r===all[0]?0:r.adjBefore-prevAdj; prevAdj=r.adjAfter;}
   // ---- başlık + kpi
-  const end=all[all.length-1].after, start=all[0].before;
-  const ratingAt=day=>{let v=null;for(const r of all){if(eloDay(r.date)<=day)v=r.after;else break;}return v;};
-  const chg=days=>{const v=ratingAt(todayDay-days);return v==null?null:end-v;};
+  const end=all[all.length-1].after, start=all[0].before, adjEnd=all[all.length-1].adjAfter;
+  const ratingAt=day=>{let v=null;for(const r of all){if(eloDay(r.date)<=day)v=r.adjAfter;else break;}return v;};
+  const chg=days=>{const v=ratingAt(todayDay-days);return v==null?null:adjEnd-v;};
   const c3=chg(91),c12=chg(365);
   const w=rows.filter(r=>r.won).length,l=rows.length-w,expW=sum(rows,r=>r.expected);
   const net=sum(rows,r=>r.delta),drift=sum(rows,r=>r.drift);
@@ -1396,23 +1424,27 @@ function drawEloReport(){
       <div><h2 style="margin:0;font-size:26px;line-height:1.1">${esc(pr.name)}</h2>
         <div class="muted" style="font-size:13px;margin-top:4px">${pr.birth_year?pr.birth_year+' doğ. · ':''}${esc(pr.gender||'')}${pr.club_name?' · '+esc(pr.club_name):''}</div></div>
       <div style="margin-left:auto;text-align:right">
-        <div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(end)}</div>
-        <div class="muted" style="font-size:12px;margin-top:4px">${pr.rating_rd!=null?'±'+Math.round(pr.rating_rd)+' belirsizlik · ':''}zirve ${Math.round(pr.peak_rating)} · ${all.length} reytingli maç</div></div>
+        ${pr.adj_rating!=null?`<div class="elo-kick" style="letter-spacing:.12em">Elo · başlangıç 1500</div>
+        <div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(pr.adj_rating)}</div>
+        <div class="muted" style="font-size:12px;margin-top:4px">${pr.adj_pct!=null?`yaşıtlarının (±6 ay) %${pr.adj_pct}'inden iyi`:''}</div>
+        <div class="muted" style="font-size:12px;margin-top:2px">güç <b>${Math.round(end)}</b>${pr.rating_rd!=null?' ±'+Math.round(pr.rating_rd):''} · ${all.length} reytingli maç</div>`
+        :`<div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(end)}</div>
+        <div class="muted" style="font-size:12px;margin-top:4px">${pr.rating_rd!=null?'±'+Math.round(pr.rating_rd)+' belirsizlik · ':''}zirve ${Math.round(pr.peak_rating)} · ${all.length} reytingli maç</div>`}</div>
     </div>
     <div class="elo-kpis">
       ${kpi(c3==null?'—':eloSg(c3),'Son 3 ay',c12==null?'':`12 ayda ${eloSg(c12)}`,c3==null?'':eloCls(c3))}
       ${kpi(pr.age_group_rank?'#'+pr.age_group_rank:'—','Sıra · '+(pr.age_group||'')+' yaş '+esc(pr.gender||''),pr.gender_rank?`${esc(pr.gender)} genel #${pr.gender_rank}`:'')}
-      ${kpi(coh.activeRank?'#'+coh.activeRank:'—',`${pr.birth_year||''} doğumlular`,coh.activeRank?`aktif ${coh.activeTotal} oyuncu içinde · tümü #${coh.rank}/${coh.total}`:'')}
+      ${kpi(pr.adj_pct!=null?'%'+pr.adj_pct:'—','Yaşıtlarına göre',pr.adj_pct!=null?`±6 ay yaşıtlarının %${pr.adj_pct}'inden iyi (${pr.adj_n} aktif oyuncu)`:'')}
       ${kpi(eloSg(w-expW,1),'Beklentiye göre',`${perLbl}: ${w} galibiyet, beklenen ${expW.toFixed(1).replace('.',',')}`,eloCls(w-expW))}
     </div>`;
-  // ---- puan nereden geldi (tüm kariyer şelalesi)
-  const tDrift=sum(all,r=>r.drift),tWin=sum(all.filter(r=>r.won),r=>r.delta),tLoss=sum(all.filter(r=>!r.won),r=>r.delta);
-  const steps=[['Başlangıç',start,0,start,'var(--dim)',`ilk maç ${all[0].date}`],
-    ['Yaş gelişimi',tDrift,start,start+tDrift,'var(--accent2)','maçlar arası büyüme (oyun sıklığına göre)'],
-    ['Galibiyetler',tWin,start+tDrift,start+tDrift+tWin,'var(--win)',`${all.filter(r=>r.won).length} maç`],
-    ['Mağlubiyetler',tLoss,start+tDrift+tWin,end,'var(--loss)',`${all.filter(r=>!r.won).length} maç`],
-    ['Bugün',end,0,end,'var(--accent)','']];
-  const lo=Math.min(start,end,start+tDrift+tWin+tLoss)*0.92, hi=Math.max(...steps.map(s=>Math.max(s[2],s[3])))*1.01;
+  // ---- puan nereden geldi (tüm kariyer şelalesi, yaşa göre Elo)
+  const tWin=sum(all.filter(r=>r.won),r=>r.delta),tLoss=sum(all.filter(r=>!r.won),r=>r.delta),tDev=adjEnd-A.start-tWin-tLoss;
+  const steps=[['Başlangıç',A.start,0,A.start,'var(--dim)',`ilk maç ${all[0].date} · her yeni oyuncu 1500`],
+    ['Galibiyetler',tWin,A.start,A.start+tWin,'var(--win)',`${all.filter(r=>r.won).length} maç`],
+    ['Mağlubiyetler',tLoss,A.start+tWin,A.start+tWin+tLoss,'var(--loss)',`${all.filter(r=>!r.won).length} maç`],
+    ['Gelişim hızı',tDev,A.start+tWin+tLoss,adjEnd,'var(--accent2)','düzenli oynayan yaş eğrisinden hızlı gelişir'],
+    ['Bugün',adjEnd,0,adjEnd,'var(--accent)','']];
+  const lo=Math.min(...steps.slice(1,4).map(s=>Math.min(s[2],s[3])),A.start)*0.9, hi=Math.max(...steps.map(s=>Math.max(s[2],s[3])))*1.02;
   const X=v=>((Math.max(v,lo)-lo)/(hi-lo)*100);
   const wf=steps.map(([lbl,val,a,b,col,note],i)=>{const first=i===0||i===steps.length-1;
     const x1=first?0:X(Math.min(a,b)), x2=X(first?val:Math.max(a,b));
@@ -1420,38 +1452,46 @@ function drawEloReport(){
       <div class="bar"><span style="left:${x1}%;width:${Math.max(x2-x1,.6)}%;background:${col};opacity:${first?.35:.85}"></span></div>
       <div class="n ${first?'':eloCls(val)}">${first?Math.round(val):eloSg(val)}</div>`;}).join('');
   const waterfall=`<div class="elo-sec"><h3>Puan nereden geldi?</h3>
-    <p class="sub">Tüm kariyer. Yeni oyuncu yaşına göre bir puanla başlar; maçlar arasında yaşı ilerledikçe puanı kendiliğinden artar, galibiyetler ekler, mağlubiyetler düşürür.</p>
+    <p class="sub">Tüm kariyer. Herkes 1500 ile başlar; galibiyetler ekler, mağlubiyetler düşürür. "Gelişim hızı", düzenli oynayıp yaş eğrisinden hızlı gelişmenin (ya da ara verip yavaş gelişmenin) payı.</p>
     <div class="elo-wf">${wf}</div></div>`;
-  // ---- grafik: gerçek yol vs yalnız yaş gelişimi
-  const W=960,Hh=250,pl=46,prr=12,pt=14,pb=26;
-  let cum=start;const agePath=all.map(r=>{cum+=r.drift;return cum;});
-  const xs=all.map(r=>eloDay(r.date)), x0=xs[0], x1=Math.max(xs[xs.length-1],x0+1);
-  const ys=[...all.map(r=>r.after),...agePath,start];const y0=Math.min(...ys)-20,y1=Math.max(...ys)+20;
+  // ---- grafik: yaşa göre Elo yolu + hover kartı
+  const W=960,Hh=260,pl=46,prr=14,pt=16,pb=26;
+  const xs=all.map(r=>eloDay(r.date)), x0=xs[0]-20, x1=Math.max(xs[xs.length-1]+10,x0+1);
+  const ys=[...all.map(r=>r.adjAfter),A.start];const y0=Math.min(...ys)-30,y1=Math.max(...ys)+30;
   const sx=v=>pl+(v-x0)/(x1-x0)*(W-pl-prr), sy=v=>pt+(1-(v-y0)/(y1-y0))*(Hh-pt-pb);
-  const line=pts=>pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
-  const actual=line([[sx(x0),sy(start)],...all.map((r,i)=>[sx(xs[i]),sy(r.after)])]);
-  const agel=line([[sx(x0),sy(start)],...all.map((r,i)=>[sx(xs[i]),sy(agePath[i])])]);
+  const pts=[[sx(xs[0]),sy(A.start)],...all.map((r,i)=>[sx(xs[i]),sy(r.adjAfter)])];
+  const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area=path+` L${pts[pts.length-1][0].toFixed(1)} ${(Hh-pb)} L${pts[0][0].toFixed(1)} ${(Hh-pb)} Z`;
   const maxAbs=Math.max(...all.map(r=>Math.abs(r.delta)),1);
-  const dots=all.map((r,i)=>`<circle cx="${sx(xs[i]).toFixed(1)}" cy="${sy(r.after).toFixed(1)}" r="${(2.2+4*Math.sqrt(Math.abs(r.delta)/maxAbs)).toFixed(1)}" fill="${r.won?'var(--win)':'var(--loss)'}" fill-opacity=".8"><title>${esc(r.date)} · ${r.won?'G':'M'} ${esc(r.opponentName||'')} (${Math.round(r.opponentRating)}) ${esc(r.score||'')} · ${eloSg(r.delta,1)}</title></circle>`).join('');
+  const dots=all.map((r,i)=>`<circle class="elo-dot" data-i="${i}" cx="${sx(xs[i]).toFixed(1)}" cy="${sy(r.adjAfter).toFixed(1)}" r="${(2.4+4.2*Math.sqrt(Math.abs(r.delta)/maxAbs)).toFixed(1)}" fill="${r.won?'var(--win)':'var(--loss)'}" fill-opacity=".85" stroke="var(--panel)" stroke-width="1"/>`).join('');
   const yrs=[];for(let y=new Date(x0*864e5).getUTCFullYear()+1;Date.UTC(y,0,1)/864e5<=x1;y++)yrs.push(y);
   const grid=yrs.map(y=>{const x=sx(Date.UTC(y,0,1)/864e5);return `<line x1="${x}" x2="${x}" y1="${pt}" y2="${Hh-pb}" stroke="var(--line)"/><text x="${x+4}" y="${Hh-8}" font-size="11" fill="var(--dim)">${y}</text>`;}).join('');
-  const yt=[];const stp=(y1-y0)>600?200:100;for(let v=Math.ceil(y0/stp)*stp;v<=y1;v+=stp)yt.push(v);
+  const yt=[];const stp=(y1-y0)>700?200:100;for(let v=Math.ceil(y0/stp)*stp;v<=y1;v+=stp)yt.push(v);
   const ygrid=yt.map(v=>`<line x1="${pl}" x2="${W-prr}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${pl-6}" y="${sy(v)+4}" font-size="11" text-anchor="end" fill="var(--dim)">${v}</text>`).join('');
-  const shade=since>-Infinity&&since>x0?`<rect x="${sx(since)}" y="${pt}" width="${W-prr-sx(since)}" height="${Hh-pt-pb}" fill="var(--accent-soft)" opacity=".55"/>`:'';
-  const chart=`<div class="elo-sec"><h3>Reyting yolculuğu</h3>
-    <p class="sub">Düz çizgi gerçek Elo; kesikli çizgi maç sonuçları hiç sayılmasa sadece yaş gelişimiyle gelecekti. Aradaki fark tamamen maç sonuçlarından. Nokta büyüklüğü = maçın etkisi.</p>
-    <svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block">${shade}${ygrid}${grid}
-      <path d="${agel}" fill="none" stroke="var(--accent2)" stroke-width="2" stroke-dasharray="6 5" opacity=".8"/>
-      <path d="${actual}" fill="none" stroke="var(--accent)" stroke-width="2.4"/>${dots}</svg>
+  const base=`<line x1="${pl}" x2="${W-prr}" y1="${sy(A.start)}" y2="${sy(A.start)}" stroke="var(--accent2)" stroke-dasharray="6 5" opacity=".8"/><text x="${W-prr-4}" y="${sy(A.start)-5}" font-size="11" text-anchor="end" fill="var(--accent2)">başlangıç 1500</text>`;
+  const shade=since>-Infinity&&since>x0?`<rect x="${sx(since)}" y="${pt}" width="${W-prr-sx(since)}" height="${Hh-pt-pb}" fill="var(--accent-soft)" opacity=".5"/>`:'';
+  const chart=`<div class="elo-sec" style="overflow:visible;position:relative;z-index:2"><h3>Reyting yolculuğu</h3>
+    <p class="sub">Yaşa göre Elo (profildeki sayı). Üstüne gel ya da dokun: o maçtan sonraki Elo, rakip, skor ve puan değişimi. Nokta büyüklüğü = maçın etkisi.</p>
+    <div class="elo-chart" style="position:relative">
+      <svg id="eloSvg" viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block;touch-action:pan-y">
+        <defs><linearGradient id="eloFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".18"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+        ${shade}${ygrid}${grid}${base}<path d="${area}" fill="url(#eloFill)"/>
+        <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round"/>${dots}
+        <line id="eloCross" x1="0" x2="0" y1="${pt}" y2="${Hh-pb}" stroke="var(--txt2)" stroke-dasharray="3 3" opacity="0"/>
+        <circle id="eloRing" r="8" fill="none" stroke="var(--txt)" stroke-width="2" opacity="0"/>
+        <rect x="${pl}" y="${pt}" width="${W-pl-prr}" height="${Hh-pt-pb}" fill="transparent" id="eloHit"/></svg>
+      <div id="eloTip" class="elo-tip"></div>
+    </div>
     <div class="muted" style="font-size:12px;margin-top:6px;display:flex;gap:16px;flex-wrap:wrap">
-      <span><b style="color:var(--accent)">━</b> Elo</span><span><b style="color:var(--accent2)">╌</b> yalnız yaş gelişimi (bugün ${Math.round(agePath[agePath.length-1])})</span>
+      <span><b style="color:var(--accent)">━</b> Elo</span><span><b style="color:var(--accent2)">╌</b> başlangıç 1500</span>
       <span><b style="color:var(--win)">●</b> galibiyet</span><span><b style="color:var(--loss)">●</b> mağlubiyet</span>${shade?'<span>gölgeli alan: seçili dönem</span>':''}</div></div>`;
+  eloRpt.chart={xs,sx,sy,W,all};
   // ---- dönem seçici
   const tg=`<div style="display:flex;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap">
     <div class="elo-kick" style="letter-spacing:.12em">Dönem</div>
     <div class="elo-tg">${[['12m','Son 12 ay'],['24m','Son 24 ay'],['all','Tüm kariyer']].map(([k,t])=>`<button class="${period===k?'on':''}" onclick="setEloPeriod('${k}')">${t}</button>`).join('')}</div>
-    <span class="muted" style="font-size:12.5px">${rows.length} maç · ${w}G ${l}M · maçlardan ${eloSg(net)} · yaştan ${eloSg(drift)}</span></div>`;
-  if(!rows.length){ov.firstChild.innerHTML=`<button class="elo-x" onclick="closeEloReport()">✕</button>${head}${waterfall}${chart}${tg}<div class="elo-sec"><p class="muted">Bu dönemde reytingli maç yok.</p></div>`;return;}
+    <span class="muted" style="font-size:12.5px">${rows.length} maç · ${w}G ${l}M · maçlardan ${eloSg(net)} · gelişim hızından ${eloSg(sum(rows,r=>r.dev))}</span></div>`;
+  if(!rows.length){ov.firstChild.innerHTML=`<button class="elo-x" onclick="closeEloReport()">✕</button>${head}${waterfall}${chart}${tg}<div class="elo-sec"><p class="muted">Bu dönemde reytingli maç yok.</p></div>`;wireEloChart();return;}
   // ---- turnuva bazında
   const tm=new Map();
   for(const r of rows){const k=r.tournamentId||r.date;
@@ -1507,6 +1547,35 @@ function drawEloReport(){
     K oyuncunun belirsizliğine göre değişir (Glicko benzeri): yeni ya da uzun ara vermiş oyuncuda büyük, oturmuş oyuncuda küçük. Yaş gelişimi 12,5 yaşa kadar yılda 120, sonra 96 puan; son 12 ayda 8+ maç oynayan ×1,5, hiç oynamayan ×0,85.
     Kademe: Haftasonu ×1,00 · Kat. 2 ×1,28 · Kat. 1 ×1,40 · MTB/Süper ×1,58. W.O. ve yarıda kalan maçlar sayılmaz.</p>`;
   ov.firstChild.innerHTML=`<button class="elo-x" onclick="closeEloReport()" title="Kapat (Esc)">✕</button>${head}${waterfall}${chart}${tg}${tourSec}${topSec}${bandSec}${tblSec}${foot}`;
+  wireEloChart();
+}
+function wireEloChart(){
+  const svg=document.getElementById('eloSvg'), tip=document.getElementById('eloTip'); if(!svg||!eloRpt||!eloRpt.chart) return;
+  const {xs,sx,sy,W,all}=eloRpt.chart, cross=document.getElementById('eloCross'), ring=document.getElementById('eloRing');
+  const px=xs.map(sx);
+  const show=i=>{const r=all[i], x=px[i], y=sy(r.adjAfter);
+    cross.setAttribute('x1',x);cross.setAttribute('x2',x);cross.setAttribute('opacity','.6');
+    ring.setAttribute('cx',x);ring.setAttribute('cy',y);ring.setAttribute('opacity','1');
+    const dv=r.delta, col=r.won?'var(--win)':'var(--loss)';
+    tip.innerHTML=`<div class="t-top"><span>${esc(r.date)}</span><span class="elo-chip t-${r.tier}" style="margin:0">${ELO_TIER[r.tier]}</span></div>
+      <div class="t-elo">${Math.round(r.adjAfter)}<span class="${eloCls(dv)}">${eloSg(dv,1)}</span></div>
+      <div class="t-sub">Elo bu maçtan sonra · öncesi ${Math.round(r.adjBefore)}</div>
+      <div class="t-m"><b style="color:${col}">${r.won?'G':'M'}</b> ${esc(r.opponentName||'')} <span class="t-sc">${esc(r.score||'')}</span></div>
+      <div class="t-sub">${esc(r.tournamentName||'')}${r.stage?' · '+esc(r.stage):''}</div>
+      <div class="t-row"><span>kazanma beklentisi</span><b>${eloPct(r.expected)}</b></div>
+      <div class="t-row"><span>güç</span><b>${Math.round(r.after)}</b></div>`;
+    const box=svg.getBoundingClientRect(), k=box.width/W, left=x*k, top=y*k;
+    tip.style.display='block';
+    const tw=tip.offsetWidth, th=tip.offsetHeight;
+    tip.style.left=Math.min(Math.max(left-tw/2,0),box.width-tw)+'px';
+    tip.style.top=(top-th-14)+'px';};
+  const hide=()=>{tip.style.display='none';cross.setAttribute('opacity','0');ring.setAttribute('opacity','0');};
+  const near=e=>{const box=svg.getBoundingClientRect(), vx=(e.clientX-box.left)*W/box.width;
+    let lo=0,hi=px.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(px[m]<vx)lo=m;else hi=m;}
+    return Math.abs(px[lo]-vx)<=Math.abs(px[hi]-vx)?lo:hi;};
+  svg.addEventListener('pointermove',e=>show(near(e)));
+  svg.addEventListener('pointerdown',e=>show(near(e)));
+  svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide();});
 }
 
 async function player(id){
@@ -1728,9 +1797,14 @@ async function player(id){
       </div>
       <div class="profile-score">
         <div class="ps-sect${r?' ps-click':''}" ${r?`onclick="openEloReport(${id})" title="Elo raporunu aç"`:''}>
+          ${r&&r.adj_rating!=null?`
+          <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089" title="Her yeni oyuncu yaşı ne olursa olsun 1500 ile başlar; puanı sadece maç sonuçları oynatır">ELO REYTİNG</div>
+          <div class="bigrating">${Math.round(r.adj_rating)}</div>
+          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${r.adj_pct!=null?`yaşıtlarının (±6 ay) %${r.adj_pct}'inden iyi · `:''}başlangıç 1500</div>
+          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:10px;padding-top:10px;border-top:1px solid var(--score-line)" title="Mutlak güç: yaşla birlikte artar; kazanma olasılıkları bununla hesaplanır">güç <b style="color:#d6d9de">${Math.round(r.rating)}</b>${r.rating_rd!=null?' ±'+Math.round(r.rating_rd):''}</div>`:`
           <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089">ELO REYTİNG</div>
           <div class="bigrating">${r?Math.round(r.rating):'—'}${r&&r.rating_rd!=null?`<span style="font-size:.38em;font-weight:600;color:#9aa0aa;margin-left:6px" title="Belirsizlik: az maç veya uzun ara varsa büyür">±${Math.round(r.rating_rd)}</span>`:''}</div>
-          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">zirve ${r?Math.round(r.peak_rating):'—'} · taban ${tabanRating??'—'}</div>
+          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">zirve ${r?Math.round(r.peak_rating):'—'} · taban ${tabanRating??'—'}</div>`}
           ${r?'<div class="hint">ANALİZ RAPORU ›</div>':''}
         </div>
         <div id="ikort-score" class="ps-sect" style="border-top:1px solid var(--score-line)">
@@ -1740,8 +1814,8 @@ async function player(id){
       </div>
     </div>
     <div class="cards">
-      <div class="card"><div class="v">${r&&r.gender?'#'+r.gender_rank:'—'}</div><div class="l">${r&&r.gender?esc(r.gender)+' Sıra':'Cinsiyet Sıra'}</div></div>
-      <div class="card"><div class="v">${r&&r.age_group?'#'+r.age_group_rank:'—'}</div><div class="l">${r&&r.age_group?r.age_group+' Yaş '+(r.gender?esc(r.gender):''):'Kategori Sıra'}</div></div>
+      <div class="card"${r&&r.gender_rank==null?' title="Son 12 ayda maç yok — sıralamaya girmiyor"':''}><div class="v">${r&&r.gender_rank!=null?'#'+r.gender_rank:'—'}</div><div class="l">${r&&r.gender_rank==null?'Sıra · pasif':r&&r.gender?esc(r.gender)+' Sıra':'Cinsiyet Sıra'}</div></div>
+      <div class="card"${r&&r.age_group_rank==null?' title="Son 12 ayda maç yok — sıralamaya girmiyor"':''}><div class="v">${r&&r.age_group_rank!=null?'#'+r.age_group_rank:'—'}</div><div class="l">${r&&r.age_group_rank==null?(r&&r.last_match_date?'son maç '+r.last_match_date:'Kategori Sıra'):r&&r.age_group?r.age_group+' Yaş '+(r.gender?esc(r.gender):''):'Kategori Sıra'}</div></div>
       <div class="card"><div class="v">${pct}%</div><div class="l">Kazanma · ${wins}-${losses}</div></div>
       <div class="card"><div class="v">${d.totalMatches}</div><div class="l">Toplam Maç</div></div>
     </div>
@@ -2144,7 +2218,8 @@ function buildAiPrompt(id,d,byYear,recentForForm){
 - Yaş Grubu (en yüksek): ${ageGroup?ageGroup+' Yaş':'—'}
 
 ## ELO REYTİNG & SIRALAMA
-- Güncel Elo: ${elo||'—'} ${ratingTrend?'(kariyer geneli '+ratingTrend+')':''} ${peakDiff}
+- Güncel Elo (yaşa göre, herkes 1500 ile başlar): ${r&&r.adj_rating!=null?Math.round(r.adj_rating):'—'}${r&&r.adj_pct!=null?' · ±6 ay yaşıtlarının %'+r.adj_pct+"'inden iyi":''}
+- Mutlak güç (yaşla artar): ${elo||'—'} ${ratingTrend?'(kariyer geneli '+ratingTrend+')':''} ${peakDiff}
 - Kariyer yayı: ${ratingProgressLine||`${firstRating||'—'} → Zirve: ${peak||'—'} → Güncel: ${elo||'—'}`}
 - Kısa vade trendi:
   ${recentTrendLine||'Yeterli veri yok'}
@@ -2315,7 +2390,7 @@ async function clubDetail(id){
         <a href="#/player/${p.player_id}" style="flex:1;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</a>
         ${p.birth_year?`<span class="tag">${p.birth_year}</span>`:''}
         <span style="font-family:var(--font-mono);font-size:11px;color:var(--dim);min-width:34px;text-align:right" title="${p.wins||0}G ${p.losses||0}M">${wp!=null?wp+'%':''}</span>
-        <span style="font-family:var(--font-mono);font-size:13px;font-weight:700;min-width:38px;text-align:right;${p.rating!=null?'color:var(--accent-ink)':'color:var(--dim)'}">${p.rating!=null?Math.round(p.rating):'—'}</span>
+        <span style="font-family:var(--font-mono);font-size:13px;font-weight:700;min-width:38px;text-align:right;${p.rating!=null?'color:var(--accent-ink)':'color:var(--dim)'}">${p.rating!=null?Math.round(eloOf(p)):'—'}</span>
       </div>`;}).join('');
       return`<div style="flex:1;min-width:0">
         <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--line)">${esc(g)} <span style="font-weight:400">${ps.length}</span></div>
@@ -2447,7 +2522,7 @@ async function players_dir(params){
       <td>${genderP(p.gender)}</td>
       <td class="muted">${esc(p.club_name||'')}</td>
       <td class="muted">${esc(p.city||'')}</td>
-      <td class="${p.rating?'rating':'muted'}">${p.rating?Math.round(p.rating):'—'}</td></tr>`;}).join('')}
+      <td class="${p.rating?'rating':'muted'}">${p.rating?Math.round(eloOf(p)):'—'}</td></tr>`;}).join('')}
     </tbody></table>${pager}</div>`;
 }
 
@@ -2706,7 +2781,7 @@ async function renderClubCompare(a,b,an,bn,gender,ag){
   const avg=arr=>arr.length?Math.round(arr.reduce((s,p)=>s+(p.rating||0),0)/arr.length):0;
   const avgA=avg(ap), avgB=avg(bp);
   const prow=p=>{const t=(p.wins||0)+(p.losses||0),wp=t?Math.round(p.wins/t*100):null;
-    return `<tr><td><a href="#/player/${p.player_id}">${esc(p.name)}</a></td><td>${ageP(p.age_group)}</td><td class="muted" style="font-family:var(--font-mono);font-size:11px;text-align:center" title="${p.wins||0}G ${p.losses||0}M">${wp!=null?wp+'%':''}</td><td class="rating">${Math.round(p.rating)}</td></tr>`;};
+    return `<tr><td><a href="#/player/${p.player_id}">${esc(p.name)}</a></td><td>${ageP(p.age_group)}</td><td class="muted" style="font-family:var(--font-mono);font-size:11px;text-align:center" title="${p.wins||0}G ${p.losses||0}M">${wp!=null?wp+'%':''}</td><td class="rating">${Math.round(eloOf(p))}</td></tr>`;};
   const aW=cv.aWins||0,bW=cv.bWins||0,tot=cv.total||0;
   const mkLine=(m)=>{
     const aWon=m.winner_club===+a;
@@ -2833,7 +2908,7 @@ async function renderSlot(slot,id){
     const d=await pinfo(id); const r=d.rating||{}; const nm=(r.name)||(d.player&&d.player.name)||('#'+id);
     el.innerHTML=`<div class="picked">
       <b>${esc(nm)}</b> ${ageP(r.age_group)}
-      <span class="muted">${r.rating?Math.round(r.rating):'—'}</span>
+      <span class="muted">${r.rating?Math.round(eloOf(r)):'—'}</span>
       <span class="x" title="kaldır">✕</span></div>`;
     el.querySelector('.x').onclick=()=>setSlot(slot,'');
     return;
@@ -2845,7 +2920,7 @@ async function renderSlot(slot,id){
   let t; inp.oninput=()=>{clearTimeout(t);const v=inp.value.trim();
     if(v.length<2){res.classList.remove('show');return;}
     t=setTimeout(async()=>{const d=await api('/search'+qs({q:v}));
-      res.innerHTML=d.players.length?d.players.map(p=>{const abv=p.club_abbrev||((!p.club_name||p.club_name==='FERDI')?'FERDI':'');return `<div class="r" data-id="${p.player_id}"><span>${esc(p.name)}${abv?` <span class="muted">(${esc(abv)})</span>`:''}</span><span class="muted">${p.age_group?p.age_group+'Y ':''}${Math.round(p.rating)}</span></div>`;}).join(''):'<div class="r muted">sonuç yok</div>';
+      res.innerHTML=d.players.length?d.players.map(p=>{const abv=p.club_abbrev||((!p.club_name||p.club_name==='FERDI')?'FERDI':'');return `<div class="r" data-id="${p.player_id}"><span>${esc(p.name)}${abv?` <span class="muted">(${esc(abv)})</span>`:''}</span><span class="muted">${p.age_group?p.age_group+'Y ':''}${Math.round(eloOf(p))}</span></div>`;}).join(''):'<div class="r muted">sonuç yok</div>';
       res.classList.add('show');
       res.querySelectorAll('.r[data-id]').forEach(r2=>r2.onclick=()=>setSlot(slot,r2.dataset.id));
     },200);};
@@ -2913,7 +2988,7 @@ async function renderCompare(a,b){
   const kpA=latestKlasman(da), kpB=latestKlasman(db);
   const pct=r=>r.wins+r.losses?Math.round(r.wins/(r.wins+r.losses)*100):0;
   // "kim önde" — metric tally (inv: lower better)
-  const metr=[[ra.rating,rb.rating,0],[ra.peak_rating,rb.peak_rating,0],[ra.overall_rank,rb.overall_rank,1],
+  const metr=[[eloOf(ra),eloOf(rb),0],[ra.rating,rb.rating,0],[ra.overall_rank,rb.overall_rank,1],
     [pct(ra),pct(rb),0],[ra.wins,rb.wins,0],[ra.matches,rb.matches,0],[kpA,kpB,0]];
   let aLead=0,bLead=0;
   for(const [va,vb,inv] of metr){ if(va==null||vb==null||va===vb)continue; const aw=inv?va<vb:va>vb; if(aw)aLead++;else bLead++; }
@@ -2931,16 +3006,16 @@ async function renderCompare(a,b){
   const leadTxt=aLead>bLead?`<b style="color:#3b82f6">${esc(aName.split(' ')[0])}</b> ${aLead} metrikte önde`:bLead>aLead?`<b style="color:#f97316">${esc(bName2.split(' ')[0])}</b> ${bLead} metrikte önde`:`başa baş (${aLead}–${bLead})`;
   $('#cmpOut').innerHTML=`
     <div class="vs">
-      <div class="n"><a href="#/player/${a}" style="color:inherit">${esc(aName)}</a>${ctx(aName,clubAName,byA,ra.rating)}</div>
+      <div class="n"><a href="#/player/${a}" style="color:inherit">${esc(aName)}</a>${ctx(aName,clubAName,byA,eloOf(ra))}</div>
       <div class="vsmid"><span class="c">${hh.a.wins}</span><span class="vsdash">–</span><span class="c vslo">${hh.b.wins}</span></div>
-      <div class="n vsb"><a href="#/player/${b}" style="color:inherit">${esc(bName2)}</a>${ctx(bName2,clubBName,byB,rb.rating)}</div>
+      <div class="n vsb"><a href="#/player/${b}" style="color:inherit">${esc(bName2)}</a>${ctx(bName2,clubBName,byB,eloOf(rb))}</div>
     </div>
     <p class="sub" style="text-align:center;margin-top:0">${hh.total} karşılaşma · ${leadTxt}</p>
     <div class="card" style="margin-bottom:16px">
       <div style="max-width:640px;margin:0 auto">
         ${grp('Reyting & Puan',
-          row('Elo Reyting',Math.round(ra.rating||0),Math.round(rb.rating||0))+
-          row('Zirve Elo',Math.round(ra.peak_rating||0),Math.round(rb.peak_rating||0))+
+          row('Elo Reyting',Math.round(eloOf(ra)||0),Math.round(eloOf(rb)||0))+
+          row('Güç (mutlak)',Math.round(ra.rating||0),Math.round(rb.rating||0))+
           (kpA!=null||kpB!=null?row('Klasman Puanı',kpA!=null?kpA:'—',kpB!=null?kpB:'—'):''))}
         ${grp('Sıralamalar',
           row('Genel Sıra',ra.overall_rank?'#'+ra.overall_rank:'—',rb.overall_rank?'#'+rb.overall_rank:'—',true)+
@@ -3107,7 +3182,7 @@ $('#q').addEventListener('input',e=>{clearTimeout(st);const v=e.target.value.tri
   if(v.length<2){$('#sr').classList.remove('show');return;}
   st=setTimeout(async()=>{const d=await api('/search'+qs({q:v}));
     let h='';
-    if(d.players.length){h+='<div class="cat">Oyuncular</div>'+d.players.map(p=>`<div class="r" onclick="go('#/player/${p.player_id}')"><span>${esc(p.name)}</span><span class="muted">${p.age_group?p.age_group+'Y ':''}${Math.round(p.rating)}</span></div>`).join('');}
+    if(d.players.length){h+='<div class="cat">Oyuncular</div>'+d.players.map(p=>`<div class="r" onclick="go('#/player/${p.player_id}')"><span>${esc(p.name)}</span><span class="muted">${p.age_group?p.age_group+'Y ':''}${Math.round(eloOf(p))}</span></div>`).join('');}
     if(d.clubs.length){h+='<div class="cat">Kulüpler</div>'+d.clubs.map(c=>`<div class="r" onclick="go('#/club/${c.club_id}')"><span>${esc(c.name)}</span><span class="muted">${esc(c.city||'')}</span></div>`).join('');}
     $('#sr').innerHTML=h||'<div class="r muted">sonuç yok</div>';$('#sr').classList.add('show');},200);});
 document.addEventListener('click',e=>{if(!e.target.closest('.search')&&!e.target.closest('.search-toggle')){$('#sr').classList.remove('show');$('.search')?.classList.remove('open');}});
@@ -3151,7 +3226,7 @@ async function anPlayerSlot(id){
     el.innerHTML=`<div class="picked"><span class="muted">yükleniyor…</span></div>`;
     const d=await pinfo(id), r=d.rating||{}, pl=d.player||{};
     el.innerHTML=`<div class="picked"><b>${esc(r.name||pl.name||('#'+id))}</b> ${ageP(r.age_group)}
-      <span class="muted">${r.rating?Math.round(r.rating):'—'}</span><span class="x" title="kaldır">✕</span></div>`;
+      <span class="muted">${r.rating?Math.round(eloOf(r)):'—'}</span><span class="x" title="kaldır">✕</span></div>`;
     el.querySelector('.x').onclick=()=>anGo({p:'',run:''});
     return;
   }
@@ -3161,7 +3236,7 @@ async function anPlayerSlot(id){
     if(v.length<2){res.classList.remove('show');return;}
     tm=setTimeout(async()=>{const d=await api('/search'+qs({q:v}));
       res.innerHTML=d.players.length?d.players.map(x=>{const abv=x.club_abbrev||((!x.club_name||x.club_name==='FERDI')?'FERDI':'');
-        return `<div class="r" data-id="${x.player_id}"><span>${esc(x.name)}${abv?` <span class="muted">(${esc(abv)})</span>`:''}</span><span class="muted">${x.age_group?x.age_group+'Y ':''}${Math.round(x.rating)}</span></div>`;}).join(''):'<div class="r muted">sonuç yok</div>';
+        return `<div class="r" data-id="${x.player_id}"><span>${esc(x.name)}${abv?` <span class="muted">(${esc(abv)})</span>`:''}</span><span class="muted">${x.age_group?x.age_group+'Y ':''}${Math.round(eloOf(x))}</span></div>`;}).join(''):'<div class="r muted">sonuç yok</div>';
       res.classList.add('show');
       res.querySelectorAll('.r[data-id]').forEach(r2=>r2.onclick=()=>anGo({p:r2.dataset.id,run:''}));
     },200);};
@@ -3260,8 +3335,8 @@ function anRender(){
         ${catList.map(c=>`<option value="${esc(c)}">${esc(c)} (${cats[c]})</option>`).join('')}</select>
       <select id="anSort">
         <option value="hard">Zor → kolay</option><option value="easy">Kolay → zor</option>
-        <option value="ks">ikort sırası (KS)</option><option value="common">Ortak rakip avantajı</option><option value="elo">Elo</option></select></div>
-    <table><thead><tr><th>Rakip</th><th>Durum</th><th>Elo</th><th>Son 10</th><th>H2H</th><th title="Ortak rakiplere karşı sonuçlar: sen / rakip. Ok, modelin bu nedenle olasılığı yukarı mı aşağı mı çektiğini gösterir.">Ortak rakip</th><th>Kazanma olasılığı</th><th>Güven</th></tr></thead>
+        <option value="ks">ikort sırası (KS)</option><option value="common">Ortak rakip avantajı</option><option value="elo">Güç</option></select></div>
+    <table><thead><tr><th>Rakip</th><th>Durum</th><th title="Mutlak güç (bugüne yaşlandırılmış): kazanma olasılığı bununla hesaplanır">Güç</th><th>Son 10</th><th>H2H</th><th title="Ortak rakiplere karşı sonuçlar: sen / rakip. Ok, modelin bu nedenle olasılığı yukarı mı aşağı mı çektiğini gösterir.">Ortak rakip</th><th>Kazanma olasılığı</th><th>Güven</th></tr></thead>
       <tbody id="anBody"></tbody></table>
     <p class="muted" style="font-size:12.5px;margin-top:14px">Model: Elo kazanma olasılığı + H2H, ortak rakipler, rakibin kulübüne karşı sonuçlar ve son 10 maç formu düzeltmeleri.
       Son 6 aydan 8 bin maçlık örnekte geriye dönük test: doğruluk %78,8; olasılıklar yalnız Elo'dan daha isabetli (log-loss 0,464 → 0,441). Satıra tıklayınca döküm açılır.</p>`;
@@ -3277,7 +3352,7 @@ function anBody(){
   const card=(lbl,n,col,sub)=>`<div class="card"><div class="tag">${lbl}</div><div style="font-family:var(--font-disp);font-size:30px;font-weight:700;color:${col}">${n}</div><div class="tag">${sub}</div></div>`;
   $('#anCards').innerHTML=`
       <div class="card"><div class="tag">${esc(P.name||'')}</div>
-        <div style="font-family:var(--font-disp);font-size:30px;font-weight:700">${P.rating??'—'}</div>
+        <div style="font-family:var(--font-disp);font-size:30px;font-weight:700" title="Mutlak güç (bugüne yaşlandırılmış)">${P.rating??'—'}<span class="tag" style="margin-left:6px">güç</span></div>
         <div class="tag">${P.matches} maç · son 10: ${fmtWL(P.formW,P.formL)}${P.formOppAvg?` · rakip ort. ${P.formOppAvg}`:''}</div>
         <div class="tag">${anFormText(P.formResid)}</div></div>
       ${card('Favori',cnt.fav,AN_COL.fav,'kazanma ≥ %65')}
@@ -3323,7 +3398,7 @@ function anToggle(tr){
   const wl=(w,l)=>w+l?`${w}-${l}`:dash, rate=(w,l)=>w+l?w/(w+l):-1;
   const ra=P.rating??1500, rb=o.rating??1500;
   const rows=[
-    row('Elo', P.rating??'—', o.rating??'yaş*', better(ra,rb), null),
+    row('Güç', P.rating??'—', o.rating??'yaş*', better(ra,rb), null),
     row('Aralarındaki maçlar', o.h2hW+o.h2hL?o.h2hW:dash, o.h2hW+o.h2hL?o.h2hL:dash, better(o.h2hW,o.h2hL), 'h2h'),
     row(`<span title="Ortak rakiplerden kaçına karşı daha iyi sonuç aldı">Ortak rakip</span>${o.commonCount?` <span class="muted">(${o.commonCount})</span>`:''}`, o.commonCount?o.commonABetter:dash, o.commonCount?o.commonBBetter:dash, better(o.commonABetter,o.commonBBetter), 'common'),
     row('<span title="Karşı tarafın kulübündeki oyunculara karşı sonuç">Kulübe karşı</span>', wl(o.clubW,o.clubL), wl(o.clubBW,o.clubBL), better(rate(o.clubW,o.clubL),rate(o.clubBW,o.clubBL)), 'club'),

@@ -493,7 +493,7 @@ class Handler(BaseHTTPRequestHandler):
         records["biggestRise"] = rise
         top_clubs = many(f"SELECT club_id,club_name,sum(wins) w,sum(losses) l,round(sum(wins)*100.0/(sum(wins)+sum(losses))) pct,count(*) n FROM player_ratings WHERE club_id IS NOT NULL AND club_name<>'' AND matches>=5 AND {af()} GROUP BY club_id HAVING n>=20 AND (w+l)>0 ORDER BY pct DESC LIMIT 8")
         max_birth = scal(f"SELECT MAX(birth_year) FROM player_ratings WHERE matches>=5 AND {af()}")
-        young_talents = many(f"SELECT player_id,name,birth_year,rating,club_name FROM player_ratings WHERE birth_year>=? AND matches>=5 AND {af()} ORDER BY rating DESC LIMIT 10", (max_birth - 1,))
+        young_talents = many(f"SELECT player_id,name,birth_year,rating,adj_rating,club_name FROM player_ratings WHERE birth_year>=? AND matches>=5 AND {af()} ORDER BY coalesce(adj_rating,rating) DESC LIMIT 10", (max_birth - 1,))
         upsets = many(
             f"""SELECT m.winner_id,wr.name wn,round(wr.rating) wrating,m.loser_id,lr.name ln,round(lr.rating) lrating,round(lr.rating-wr.rating) gap,m.match_date,m.event
                FROM matches m JOIN player_ratings wr ON wr.player_id=m.winner_id JOIN player_ratings lr ON lr.player_id=m.loser_id
@@ -540,11 +540,11 @@ class Handler(BaseHTTPRequestHandler):
         sql = f"""
             SELECT p.player_id, p.name, p.birth_year, p.gender, p.club_id, p.club_name, p.city AS player_city, cl.abbrev AS club_abbrev,
                    pr.rating, pr.peak_rating, pr.matches, pr.wins, pr.losses, pr.age_group,
-                   pr.first_match_date, pr.last_match_date, pr.overall_rank, pr.gender_rank, pr.age_group_rank,
+                   pr.first_match_date, pr.last_match_date, pr.overall_rank, pr.gender_rank, pr.age_group_rank, pr.adj_rating, pr.adj_pct,
                    (SELECT puan FROM klasman_puan WHERE player_id=p.player_id ORDER BY year DESC,week DESC,type DESC LIMIT 1) kp{ag_sel}
             FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id
             LEFT JOIN clubs cl ON cl.club_id=p.club_id
-            WHERE {' AND '.join(where)} ORDER BY ({order_col} IS NULL),{order_col},p.name LIMIT ? OFFSET ?
+            WHERE {' AND '.join(where)} ORDER BY ({order_col} IS NULL),{order_col},(pr.rating IS NULL),pr.rating DESC,p.name LIMIT ? OFFSET ?
         """
         rows = rows_to_dicts(conn.execute(sql, (*params, limit, offset)).fetchall())
         if ag:
@@ -787,7 +787,7 @@ class Handler(BaseHTTPRequestHandler):
         wc = " AND ".join(where)
         sql = f"""
             SELECT p.player_id, p.name, p.birth_year, p.gender, p.club_id, p.club_name, p.city,
-                   pr.rating, pr.matches, pr.age_group
+                   pr.rating, pr.adj_rating, pr.matches, pr.age_group
             FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id
             WHERE {wc}
             ORDER BY (pr.rating IS NULL), pr.rating DESC, p.name
@@ -928,7 +928,7 @@ class Handler(BaseHTTPRequestHandler):
                    pr.avg_rating
             FROM clubs c
             LEFT JOIN (SELECT club_id, count(*) n FROM players GROUP BY club_id) pc ON pc.club_id=c.club_id
-            LEFT JOIN (SELECT club_id, count(*) rated_count, sum(wins) total_wins, sum(losses) total_losses, round(avg(rating)) avg_rating FROM player_ratings GROUP BY club_id) pr ON pr.club_id=c.club_id
+            LEFT JOIN (SELECT club_id, count(*) rated_count, sum(wins) total_wins, sum(losses) total_losses, round(avg(coalesce(adj_rating,rating))) avg_rating FROM player_ratings GROUP BY club_id) pr ON pr.club_id=c.club_id
             WHERE {' AND '.join(where)}
             ORDER BY {order} LIMIT ?
         """
@@ -945,7 +945,7 @@ class Handler(BaseHTTPRequestHandler):
                    pr.avg_rating
             FROM clubs c
             LEFT JOIN (SELECT club_id, count(*) n FROM players GROUP BY club_id) pc ON pc.club_id=c.club_id
-            LEFT JOIN (SELECT club_id, count(*) rated_count, sum(wins) total_wins, sum(losses) total_losses, round(avg(rating)) avg_rating FROM player_ratings GROUP BY club_id) pr ON pr.club_id=c.club_id
+            LEFT JOIN (SELECT club_id, count(*) rated_count, sum(wins) total_wins, sum(losses) total_losses, round(avg(coalesce(adj_rating,rating))) avg_rating FROM player_ratings GROUP BY club_id) pr ON pr.club_id=c.club_id
             WHERE c.club_id=?""", (club_id,)).fetchone()
         if not c:
             return {"error": "not found"}
@@ -955,13 +955,13 @@ class Handler(BaseHTTPRequestHandler):
         cutoff = (date.today() - timedelta(days=183)).strftime("%Y%m%d")
         players = rows_to_dicts(conn.execute("""
             SELECT p.player_id, p.name, p.birth_year, p.gender,
-                   pr.rating, pr.age_group, pr.overall_rank, pr.age_group_rank, pr.gender_rank,
+                   pr.rating, pr.age_group, pr.overall_rank, pr.age_group_rank, pr.gender_rank, pr.adj_rating, pr.adj_pct,
                    pr.wins, pr.losses, pr.matches
             FROM players p JOIN player_ratings pr ON pr.player_id=p.player_id
             WHERE p.club_id=?
             AND pr.last_match_date IS NOT NULL
             AND SUBSTR(pr.last_match_date,7,4)||SUBSTR(pr.last_match_date,4,2)||SUBSTR(pr.last_match_date,1,2)>=?
-            ORDER BY pr.rating DESC""", (club_id, cutoff)).fetchall())
+            ORDER BY coalesce(pr.adj_rating,pr.rating) DESC""", (club_id, cutoff)).fetchall())
         tournaments = rows_to_dicts(conn.execute("""
             SELECT tournament_id, name, city, start_date, year, type_text
             FROM tournaments WHERE club_id=? ORDER BY year DESC, tournament_id DESC LIMIT 20""", (club_id,)).fetchall())
@@ -1152,7 +1152,7 @@ class Handler(BaseHTTPRequestHandler):
             return {"players": [], "clubs": []}
         like = f"%{fold(term)}%"
         players = rows_to_dicts(conn.execute(
-            f"""SELECT pr.player_id, pr.name, pr.age_group, pr.rating, pr.club_name, cl.abbrev AS club_abbrev
+            f"""SELECT pr.player_id, pr.name, pr.age_group, pr.rating, pr.adj_rating, pr.club_name, cl.abbrev AS club_abbrev
                FROM player_ratings pr LEFT JOIN clubs cl ON cl.club_id=pr.club_id
                WHERE {foldsql('pr.name')} LIKE ? ORDER BY pr.rating DESC LIMIT 15""",
             (like,),

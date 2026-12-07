@@ -77,7 +77,16 @@ drifts up between matches by `A_YOUNG`/`A_OLD` Elo per year (120 / 96), scaled b
 each player has a rating deviation RD (start 100, floor 60, grows while idle), update =
 `KAPPA·q·g(RD_opp)·RD'²` × score-margin multiplier (game share) × tournament-tier
 multiplier (TTF puan talimatı weights: Süper/MTB/TŞ > Kat.1 > Kat.2 > Haftasonu).
-`player_ratings.rating_rd` = RD as of build day (shown as ± on the profile). Rating scale
+`player_ratings.rating_rd` = RD as of build day (shown as ± on the profile).
+**Displayed Elo is age-adjusted** (display only, never fed back): `adj_rating` = rating
+aged to today − `age_offset(age today)`, so every newcomer starts at exactly 1500 at any
+age and active medians sit near 1500 at every age. `adj_pct`/`adj_n` = percentile among
+active (365 d) same-gender players born within ±6 months (sliding window, no category or
+birth-year cohort — the owner rejected both). The UI shows `adj_rating` as "Elo" (`eloOf()`
+helper, falls back to `rating`) and the absolute `rating` as "güç"; win probabilities
+(Analiz, matchup) always use the absolute rating. **Ranks** (`overall/gender/age_group_rank`)
+are ordered by `adj_rating` and given only to players with a match in the last 365 days
+(`RANK_ACTIVE_DAYS`); inactive players get NULL ranks and list after ranked ones as "pasif". Rating scale
 is `SCALE=160`, not 400. All constants were picked by backtest (fit 18–6 months ago, test
 last 6 months; log-loss 0.552 → 0.403). If you touch them, re-run a backtest.
 Missing `birth_year` is inferred from age groups played; full birth dates (see below)

@@ -182,8 +182,8 @@ def compute_home_insights(conn: sqlite3.Connection) -> dict:
     max_birth = scalar(f"SELECT MAX(birth_year) FROM player_ratings WHERE matches>=5 AND {af()}")
     young_talents = rows_to_dicts(cur.execute(
         f"""
-        SELECT player_id,name,birth_year,rating,club_name FROM player_ratings
-        WHERE birth_year>=? AND matches>=5 AND {af()} ORDER BY rating DESC LIMIT 10
+        SELECT player_id,name,birth_year,rating,adj_rating,club_name FROM player_ratings
+        WHERE birth_year>=? AND matches>=5 AND {af()} ORDER BY coalesce(adj_rating,rating) DESC LIMIT 10
         """,
         ((max_birth or 0) - 1,),
     ))

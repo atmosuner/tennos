@@ -43,7 +43,8 @@ Idempotent: drops and rebuilds the player_ratings table on every run.
 Output table player_ratings:
     player_id, name, birth_year, age_group, club_id, club_name,
     rating, peak_rating, matches, wins, losses,
-    first_match_date, last_match_date, overall_rank, gender_rank, age_group_rank, rating_rd
+    first_match_date, last_match_date, overall_rank, gender_rank, age_group_rank, rating_rd,
+    adj_rating, adj_pct, adj_n   (adj_* = display-only age-adjusted rating + percentile vs +-6 months peers)
 """
 
 from __future__ import annotations
@@ -74,6 +75,10 @@ RD_START = 100.0         # rating deviation of a new player
 RD_MIN = 60.0            # floor after many matches
 RD_GROWTH = 4.8          # RD^2 grows by RD_GROWTH^2 per idle day
 KAPPA = 1.1              # step-size scale on the Glicko update
+RANK_ACTIVE_DAYS = 365   # ranks (overall/gender/age group) only for players active this recently
+ADJ_ACTIVE_DAYS = 365    # display only: percentile pool = played within this many days
+ADJ_WINDOW_YEARS = 0.5   # ... and born within +-6 months of the player (same gender)
+ADJ_MIN_N = 15           # smaller pools get no percentile
 MOV_BETA = 0.75
 MOV_MEAN = 0.53          # mean game-share margin (2*share-1) of a completed match
 TIER_GAMMA = 0.3
@@ -200,7 +205,10 @@ CREATE TABLE player_ratings (
     overall_rank     INTEGER,
     gender_rank      INTEGER,
     age_group_rank   INTEGER,
-    rating_rd        REAL
+    rating_rd        REAL,
+    adj_rating       REAL,
+    adj_pct          INTEGER,
+    adj_n            INTEGER
 );
 """
 
@@ -354,10 +362,63 @@ def main() -> int:
             }
         )
 
-    records.sort(key=lambda x: x["rating"], reverse=True)
+    # Age-adjusted rating (display only — never feeds back into the model). The absolute
+    # rating grows with age, so "1958" means little on its own. Removing the age part,
+    # adj = rating_today - age_offset(age_today), reads like classic Elo: every newcomer
+    # starts at exactly START_RATING (1500) whatever their age, and only results (plus
+    # developing faster/slower than the age curve) move it. Active-player medians sit near
+    # 1500 at every age. adj_pct = share of active same-gender players born within
+    # +-ADJ_WINDOW_YEARS (a sliding window on exact age, no category/season boundaries)
+    # with a lower adj. Backtest (last 6 months, 11k same-age matches): higher adj won
+    # 78.6% vs 68.7% for higher İ-KORT klasman puanı.
+    today = date.today().toordinal()
+    adj: dict[int, float] = {}
+    age_now: dict[int, float] = {}
+    for rec in records:
+        pid = rec["player_id"]
+        b, ld = birth.get(pid), last_day.get(pid)
+        if not b or not ld:
+            continue
+        days = match_days[pid]
+        f = activity_factor(len(days) - bisect.bisect_right(days, today - 365))
+        a_now = age_at(b, today)
+        r_today = rating[pid] + (age_offset(a_now) - age_offset(age_at(b, ld))) * f
+        adj[pid], age_now[pid] = r_today - age_offset(a_now), a_now
+    pool: dict[str, list[tuple[float, float]]] = defaultdict(list)  # gender -> [(age, adj)]
+    for rec in records:
+        pid = rec["player_id"]
+        if pid in adj and rec["gender"] and today - last_day[pid] <= ADJ_ACTIVE_DAYS:
+            pool[rec["gender"]].append((age_now[pid], adj[pid]))
+    for v in pool.values():
+        v.sort()
+    pool_ages = {g: [a for a, _ in v] for g, v in pool.items()}
+    for rec in records:
+        pid = rec["player_id"]
+        rec["adj_rating"] = round(adj[pid], 1) if pid in adj else None
+        rec["adj_pct"] = rec["adj_n"] = None
+        if pid in adj and rec["gender"] in pool:
+            ages, v = pool_ages[rec["gender"]], pool[rec["gender"]]
+            lo = bisect.bisect_left(ages, age_now[pid] - ADJ_WINDOW_YEARS)
+            hi = bisect.bisect_right(ages, age_now[pid] + ADJ_WINDOW_YEARS)
+            peers = sorted(x for _, x in v[lo:hi])
+            if len(peers) >= ADJ_MIN_N:
+                rec["adj_pct"] = round(100 * bisect.bisect_left(peers, adj[pid]) / len(peers))
+                rec["adj_n"] = len(peers)
+
+    # Ranks only among active players (a match within RANK_ACTIVE_DAYS): a kid who stopped
+    # in 2023 keeps an aged-forward guess of a rating, but must not hold a top spot today.
+    # Inactive players keep their rating; their ranks are NULL (listed after the ranked).
+    # Ordered by the displayed (age-adjusted) Elo, so the list reads top-down; players with
+    # no age info fall back to the absolute rating.
+    records.sort(key=lambda x: x["adj_rating"] if x["adj_rating"] is not None else x["rating"], reverse=True)
     gender_counter: Counter = Counter()
     cat_counter: Counter = Counter()  # (gender, age_group)
-    for index, rec in enumerate(records, start=1):  # already sorted by rating desc
+    index = 0
+    for rec in records:  # already sorted by displayed Elo desc
+        if today - last_day.get(rec["player_id"], 0) > RANK_ACTIVE_DAYS:
+            rec["overall_rank"] = rec["gender_rank"] = rec["age_group_rank"] = None
+            continue
+        index += 1
         rec["overall_rank"] = index
         g = rec["gender"]
         gender_counter[g] += 1
@@ -369,7 +430,7 @@ def main() -> int:
     cur.executemany(
         """INSERT INTO player_ratings VALUES
         (:player_id,:name,:birth_year,:age_group,:gender,:club_id,:club_name,:rating,:peak_rating,
-         :matches,:wins,:losses,:first_match_date,:last_match_date,:overall_rank,:gender_rank,:age_group_rank,:rating_rd)""",
+         :matches,:wins,:losses,:first_match_date,:last_match_date,:overall_rank,:gender_rank,:age_group_rank,:rating_rd,:adj_rating,:adj_pct,:adj_n)""",
         records,
     )
     cur.executescript(
@@ -390,7 +451,7 @@ def main() -> int:
 
     print(f"rated players={len(records)} matches_used={len(rows)}")
     print(f"\nTop {args.top} (genel):")
-    for rec in records[: args.top]:
+    for rec in [r for r in records if r["overall_rank"]][: args.top]:
         print(
             f"  {rec['overall_rank']:3} {rec['rating']:6.0f}  {(rec['name'] or '?')[:26]:26} "
             f"{(str(rec['birth_year']) if rec['birth_year'] else '?'):4} "
