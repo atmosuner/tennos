@@ -160,6 +160,11 @@ def player_matches(conn: sqlite3.Connection, player_id: int, limit: int | None =
 # directly. Ratings use build_ratings.SCALE (160), not 400 — keep MU_SCALE equal.
 MU_START = 1500.0
 MU_SCALE = 160.0
+# build_ratings.py constants the Elo report needs (tier + score-margin multipliers);
+# mirrored by ELO_RPT in web/index.html.
+ELO_RPT = {"MOV_BETA": 0.75, "MOV_MEAN": 0.53, "GAMMA": 0.3,
+           "W": {"super": 1.0, "k1": 0.68, "k2": 0.5, "hs": 0.22},
+           "SUPER": {"MTB", "Milli Takım Belirleme", "Türkiye Şampiyonası", "Super kategori", "Süper Kategori"}}
 # Age growth, = build_ratings REF_AGE / A_YOUNG / A_OLD / AGE_BREAK. A rating is the
 # player's strength at their last match; it is aged forward to "today", and a player with
 # no history starts at MU_START + offset(age) like a newcomer in build_ratings.
@@ -383,6 +388,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_rankings(conn, q))
             elif path.startswith("/api/player/"):
                 self.send_json(self.api_player(conn, int(path.rsplit("/", 1)[1])))
+            elif path.startswith("/api/elo_report/"):
+                self.send_json(self.api_elo_report(conn, int(path.rsplit("/", 1)[1])))
             elif path.startswith("/api/h2h/"):
                 a, b = path.split("/")[3:5]
                 self.send_json(self.api_h2h(conn, int(a), int(b)))
@@ -546,6 +553,82 @@ class Handler(BaseHTTPRequestHandler):
         ).fetchone()[0]
         years = [r[0] for r in conn.execute("SELECT DISTINCT birth_year FROM players WHERE birth_year IS NOT NULL ORDER BY birth_year").fetchall()]
         return {"total": total, "limit": limit, "offset": offset, "years": years, "rankings": rows}
+
+    def api_elo_report(self, conn, pid):
+        """Every rated match with the factors build_ratings applied (mirrors dbApi.elo_report)."""
+        pr = conn.execute("SELECT * FROM player_ratings WHERE player_id=?", (pid,)).fetchone()
+        if not pr:
+            return {"error": "no rating"}
+        R = ELO_RPT
+        hist = conn.execute("SELECT match_date,rating_before,rating_after,opponent_id,won,expected "
+                            "FROM player_rating_history WHERE player_id=? ORDER BY rowid", (pid,)).fetchall()
+        by_key: dict = {}
+        for m in conn.execute(
+                "SELECT m.match_id,m.match_date,m.winner_id,m.loser_id,m.p1_id,m.stage,m.age_group,m.tournament_id,"
+                "t.name tname,t.category FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id "
+                "WHERE m.result_type='completed' AND (m.winner_id=? OR m.loser_id=?)", (pid, pid)):
+            o = m["loser_id"] if m["winner_id"] == pid else m["winner_id"]
+            by_key.setdefault((m["match_date"], o), []).append(m)
+        names: dict = {}
+        rows, prev = [], None
+        for h in hist:
+            cands = by_key.get((h["match_date"], h["opponent_id"]), [])
+            i = next((j for j, m in enumerate(cands) if (m["winner_id"] == pid) == bool(h["won"])), 0)
+            m = cands.pop(i) if cands else None
+            e = min(max(h["expected"], 1e-9), 1 - 1e-9)
+            cat = m["category"] if m else None
+            tier = "super" if cat in R["SUPER"] else "k1" if cat == "Kategori 1" else "k2" if cat == "Kategori 2" else "hs"
+            tier_mult = (R["W"][tier] / R["W"]["hs"]) ** R["GAMMA"]
+            share = None
+            if m:
+                a = b = 0
+                for st, g1, g2 in conn.execute("SELECT set_type,p1_games,p2_games FROM sets WHERE match_id=?", (m["match_id"],)):
+                    if g1 is None or g2 is None:
+                        continue
+                    if st == "matchTiebreak":
+                        if g1 > g2:
+                            a += 1
+                        else:
+                            b += 1
+                    else:
+                        a += g1
+                        b += g2
+                if a + b > 0:
+                    share = a / (a + b) if m["p1_id"] == m["winner_id"] else b / (a + b)  # winner's share, as build_ratings
+            margin_mult = 1.0 if share is None else (1 - R["MOV_BETA"]) + R["MOV_BETA"] * (2 * share - 1) / R["MOV_MEAN"]
+            delta = h["rating_after"] - h["rating_before"]
+            res = (1 if h["won"] else 0) - h["expected"]
+            opp = h["opponent_id"]
+            if opp not in names:
+                nm = conn.execute("SELECT name FROM players WHERE player_id=?", (opp,)).fetchone()
+                names[opp] = nm[0] if nm else None
+            rows.append({
+                "date": h["match_date"], "won": bool(h["won"]), "expected": h["expected"],
+                "before": h["rating_before"], "after": h["rating_after"], "delta": delta,
+                "drift": 0 if prev is None else h["rating_before"] - prev,
+                "opponentId": opp, "opponentName": names[opp],
+                "opponentRating": h["rating_before"] + MU_SCALE * math.log10(1 / e - 1),
+                "tournamentId": m["tournament_id"] if m else None, "tournamentName": m["tname"] if m else None,
+                "category": cat, "tier": tier, "stage": m["stage"] if m else None, "ageGroup": m["age_group"] if m else None,
+                "score": build_score(conn, m["match_id"], m["p1_id"] == pid) if m else "",
+                "share": share, "tierMult": tier_mult, "marginMult": margin_mult,
+                "k": delta / (res * tier_mult * margin_mult) if abs(res) > 0.02 else None,
+            })
+            prev = h["rating_after"]
+        cohort = active = []
+        if pr["birth_year"]:
+            cohort = [r[0] for r in conn.execute(
+                "SELECT player_id FROM player_ratings WHERE birth_year=? AND gender IS ? ORDER BY rating DESC",
+                (pr["birth_year"], pr["gender"]))]
+            from datetime import date, timedelta
+            cut = date.today() - timedelta(days=182)
+            active = [r[0] for r in conn.execute(
+                "SELECT player_id FROM player_ratings WHERE birth_year=? AND gender IS ? AND "
+                "CAST(SUBSTR(last_match_date,7,4)||SUBSTR(last_match_date,4,2)||SUBSTR(last_match_date,1,2) AS INTEGER)>=? "
+                "ORDER BY rating DESC", (pr["birth_year"], pr["gender"], int(cut.strftime("%Y%m%d"))))]
+        rk = lambda xs: xs.index(pid) + 1 if pid in xs else 0
+        return {"rating": dict(pr), "rows": rows,
+                "cohort": {"rank": rk(cohort), "total": len(cohort), "activeRank": rk(active), "activeTotal": len(active)}}
 
     def api_player(self, conn, pid):
         rating = conn.execute("SELECT * FROM player_ratings WHERE player_id=?", (pid,)).fetchone()

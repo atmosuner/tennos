@@ -107,7 +107,7 @@ rebuilds are idempotent.
 `work/serve.py` is a stdlib `http.server` JSON API + static SPA (`work/web/index.html`,
 vanilla JS, hash routing). Endpoints: `/api/stats`, `/api/rankings`, `/api/player/{id}`,
 `/api/h2h/{a}/{b}`, `/api/common/{a}/{b}`, `/api/players`, `/api/tournaments`,
-`/api/tournament/{id}`, `/api/clubs`, `/api/search`, `/api/matchup`. Opens DB read-only. Port 8001.
+`/api/tournament/{id}`, `/api/clubs`, `/api/search`, `/api/matchup`, `/api/elo_report/{id}`. Opens DB read-only. Port 8001.
 Static files under `work/web/` are served by `send_file`, which sets MIME from a small
 extension map (`.html/.js/.css/.svg/.png/.json`) — anything else is `octet-stream`, so a
 new static asset type that must render in-browser (e.g. `.svg`) needs adding there.
@@ -146,6 +146,12 @@ Melbourne) since two are hard court. Controls: 4-swatch row in the sidebar + top
 (desktop), single tap-to-cycle button on mobile (`cyclePalette`). Emblems are the real
 tournament logos in `work/web/logos/*.svg` on a white chip — trademarked, kept at the
 owner's request.
+
+**Elo raporu** (profile → click the Elo box, or `#/player/{id}?elo=1`): popup built from
+`/elo_report/{id}` (`api_elo_report` in serve.py ↔ `elo_report` in dbApi). Per match it
+recomputes the tier and score-margin multipliers (`ELO_RPT` constants — keep equal to
+build_ratings; margin uses the *winner's* game share) and recovers K = Δ / ((won−exp)·tier·margin).
+Age drift = `rating_before` − previous `rating_after`.
 
 **Analiz screen (`#/analysis?p=&t=&g=&run=1`)** — player + tournament → win probability
 vs every entrant. Entry lists come live from ikort through the Cloudflare Worker
