@@ -483,7 +483,7 @@ syncPalBtns();
   let DB=null, SQL=null, detailPromise=null;
   // Cache-bust on schema change: bump DB_SCHEMA_VER whenever the web DB columns/tables
   // change, so returning visitors re-download instead of running new SQL on an old DB.
-  const DB_SCHEMA_VER='2026-07-01-agecol';
+  const DB_SCHEMA_VER='2026-12-07-elo2';
   // build_web_db.py strips non-PK indexes from both shipped .db files to cut download
   // size (~35% smaller); rebuild them here so query performance matches the source DB.
   // Keep these lists in sync with build_web_db.py's index drop.
@@ -619,18 +619,24 @@ syncPalBtns();
   // ---------- Matchup model (Analiz screen) ----------
   // 1:1 port of serve.py's matchup_model() — keep MU constants and steps identical.
   // Elo win probability + log-odds corrections built from Elo residuals
-  // (actual - expected), recovered from player_rating_history: rating moved by
-  // K*(won-E) with K=40 for the first 30 matches, then 20 (build_ratings.py).
-  const MU={START:1500,PROV:30,HALF:180,FORM_N:10,ADJ_CAP:0.8,TOTAL_CAP:1.5,
-    W:{h2h:[1.2,1.5],common:[0.8,3],club:[0.5,3],form:[0.7,4]}};
+  // (actual - expected), read from player_rating_history's rating_before/expected
+  // columns (build_ratings.py). SCALE must equal build_ratings.SCALE.
+  const MU={START:1500,SCALE:160,PROV:30,HALF:180,FORM_N:10,ADJ_CAP:0.8,TOTAL_CAP:0.8,
+    W:{h2h:[0.3,1.5],common:[0.4,3],club:[0,3],form:[0.4,4]}};
   function muDay(d){const m=/^(\d{2})\.(\d{2})\.(\d{4})/.exec(d||'');return m?Math.round(Date.UTC(+m[3],+m[2]-1,+m[1])/864e5):null;}
   function muHistory(pid){
-    const rows=Q('SELECT match_date,rating_after,opponent_id,won FROM player_rating_history WHERE player_id=? ORDER BY rowid',[pid]);
-    let before=MU.START; return rows.map((r,i)=>{const k=i<MU.PROV?40:20, resid=(r.rating_after-before)/k;
-      const e=Math.min(Math.max(r.won-resid,0.02),0.98);
-      const o={day:muDay(r.match_date),opp:r.opponent_id,won:r.won,resid,before,after:r.rating_after,oppR:before+400*Math.log10(1/e-1)};
-      before=r.rating_after; return o;});
+    const rows=Q('SELECT match_date,rating_before,rating_after,opponent_id,won,expected FROM player_rating_history WHERE player_id=? ORDER BY rowid',[pid]);
+    return rows.map(r=>{const e=Math.min(Math.max(r.expected,0.02),0.98);
+      return {day:muDay(r.match_date),opp:r.opponent_id,won:r.won,resid:r.won-r.expected,before:r.rating_before,after:r.rating_after,
+        oppR:r.rating_before+MU.SCALE*Math.log10(1/e-1)};});
   }
+  // = serve.py MU_AGE / mu_age_offset / mu_rating_now (days here are epoch days).
+  const MU_AGE={ref:11,young:120,old:80,brk:12.5};
+  function muAgeOffset(by,day){const age=(day-Date.UTC(by,6,1)/864e5)/365.25;
+    return MU_AGE.young*(Math.min(age,MU_AGE.brk)-MU_AGE.ref)+MU_AGE.old*Math.max(age-MU_AGE.brk,0);}
+  function muRatingNow(h,by,today){
+    if(!h.length) return MU.START+(by?muAgeOffset(by,today):0);
+    const l=h[h.length-1]; return l.after+(by&&l.day?muAgeOffset(by,today)-muAgeOffset(by,l.day):0);}
   function muShrunk(items,n0){if(!items.length)return 0;let sw=0,s=0;for(const[w,r]of items){sw+=w;s+=w*r;}return s/(sw+n0);}
   function muSummary(h,today){const last=h.slice(-MU.FORM_N),n=last.length,lst=h[h.length-1];
     return {rating:h.length?Math.round(lst.after):null,matches:h.length,
@@ -638,10 +644,10 @@ syncPalBtns();
       formW:last.filter(r=>r.won).length,formL:last.filter(r=>!r.won).length,
       formOppAvg:n?Math.round(last.reduce((s,r)=>s+r.oppR,0)/n):null,
       formResid:n?Math.round(last.reduce((s,r)=>s+r.resid,0)/n*1000)/1000:null};}
-  function matchupModel(ha,hb,a,b,clubA,clubB,clubOf,today){
+  function matchupModel(ha,hb,a,b,clubA,clubB,clubOf,today,byA,byB){
     const w=r=>r.day?Math.pow(0.5,(today-r.day)/MU.HALF):0.5, wr=r=>[w(r),r.resid];
-    const ra=ha.length?ha[ha.length-1].after:MU.START, rb=hb.length?hb[hb.length-1].after:MU.START;
-    const base=(ra-rb)*Math.LN10/400, f={};
+    const ra=muRatingNow(ha,byA,today), rb=muRatingNow(hb,byB,today);
+    const base=(ra-rb)*Math.LN10/MU.SCALE, f={};
     const h2h=ha.filter(r=>r.opp===b);
     f.h2h=muShrunk(h2h.map(wr),MU.W.h2h[1]);
     const ob=new Set(hb.map(r=>r.opp)), common=new Set(ha.map(r=>r.opp).filter(o=>ob.has(o)&&o!==a&&o!==b));
@@ -917,12 +923,12 @@ syncPalBtns();
       const today=Math.floor(Date.now()/864e5);
       if(!muClubOf){muClubOf=new Map();for(const r of Q('SELECT player_id,club_id FROM players'))muClubOf.set(r.player_id,r.club_id);}
       const ids=[pid,...opps], info={};
-      for(const r of Q(`SELECT p.player_id,p.name,p.club_id,cl.abbrev club_abbrev,cl.name club_name FROM players p
+      for(const r of Q(`SELECT p.player_id,p.name,p.club_id,p.birth_year,cl.abbrev club_abbrev,cl.name club_name FROM players p
           LEFT JOIN clubs cl ON cl.club_id=p.club_id WHERE p.player_id IN (${ids.map(()=>'?').join(',')})`,ids)) info[r.player_id]=r;
       const ha=muHistory(pid), me=info[pid]||{player_id:pid};
       const out=opps.map(o=>{const hb=muHistory(o),oi=info[o]||{};
         return {playerId:o,name:oi.name||null,clubId:oi.club_id||null,clubAbbrev:oi.club_abbrev||null,...muSummary(hb,today),
-          ...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,muClubOf,today)};});
+          ...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,muClubOf,today,me.birth_year,oi.birth_year)};});
       const cids=[...new Set(out.flatMap(r=>r.commonList.map(c=>c.opp)))], names={};
       if(cids.length) for(const r of Q(`SELECT player_id,name FROM players WHERE player_id IN (${cids.map(()=>'?').join(',')})`,cids)) names[r.player_id]=r.name;
       for(const r of out) for(const c of r.commonList) c.name=names[c.opp]??null;
@@ -1129,9 +1135,10 @@ async function home(){
         <span style="color:var(--accent-ink)">▸</span> Elo reyting nasıl hesaplanır?
       </summary>
       <div style="margin-top:12px;color:var(--dim);font-size:13.5px;line-height:1.7;display:grid;gap:8px">
-        <p style="margin:0">Her oyuncu <b style="color:var(--txt2)">1500</b> puanla başlar. Maç kazanınca puan kazanırsın, kaybedince puan verirsin.</p>
-        <p style="margin:0">Her maçta kazanılan ya da kaybedilen puan, rakibinin gücüne göre hesaplanır. Eşit güçte biriyle oynayınca kazanırsan <b style="color:var(--txt2)">+20</b>, kaybedersen <b style="color:var(--txt2)">−20</b>. Çok daha güçlü birine karşı kazanırsan +35'e kadar çıkabilir; çok daha zayıfa kaybedersen −35'e kadar düşebilir. Bu yüzden reytingler 1982, 1647 gibi kesirli sayılar olur — her maç farklı miktarda puan ekler ya da çıkarır.</p>
-        <p style="margin:0">İlk 30 maçta puan iki kat hızlı değişir (yeni oyuncuların yeri daha çabuk belirlenir), sonra yavaşlar.</p>
+        <p style="margin:0">Reyting oyuncunun <b style="color:var(--txt2)">mutlak gücünü</b> gösterir: kim kimi yener. Çocuklar hızlı geliştiği için yaş da hesaba girer. 11 yaşında başlayan oyuncu <b style="color:var(--txt2)">1500</b> ile başlar; daha küçük başlayan daha düşük, daha büyük başlayan daha yüksek puanla başlar.</p>
+        <p style="margin:0">Maç oynamasa da oyuncunun puanı her yıl yaşı kadar artar (<b style="color:var(--txt2)">12,5 yaşa kadar +120, sonra +80</b>). Bu sayede büyük yaş grubunda oynayan küçük bir oyuncu, büyüklere kaybedince fazla puan kaybetmez; onları yenerse çok puan kazanır.</p>
+        <p style="margin:0">Her maçta kazanılan ya da kaybedilen puan rakibin gücüne göre değişir. Eşit güçte biriyle oynayınca yaklaşık <b style="color:var(--txt2)">±19</b> puan el değiştirir. Bu miktar maçın skoruna (6-0 6-0 galibiyeti, 7-6 7-6 galibiyetinden daha çok puan getirir) ve turnuvanın seviyesine (Süper Kategori/MTB/TŞ &gt; Kategori 1 &gt; Kategori 2 &gt; Hafta Sonu) göre artar ya da azalır.</p>
+        <p style="margin:0">İlk 60 maçta ve 6 aydan uzun aradan sonra dönülen ilk 5 maçta puan daha hızlı değişir, böylece oyuncunun gerçek seviyesi çabuk oturur.</p>
         <p style="margin:0">Sadece biten maçlar sayılır — skor girilmemişse, walkover veya emeklilik varsa sayılmaz. Sıralamaya girmek için en az 5 maç gerekir.</p>
       </div>
     </details>`;

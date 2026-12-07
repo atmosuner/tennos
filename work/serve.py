@@ -155,18 +155,25 @@ def player_matches(conn: sqlite3.Connection, player_id: int, limit: int | None =
 # Every correction is built from Elo *residuals*: for each past match,
 # resid = actual result - Elo-expected result. Elo already credits plain wins/losses,
 # so only "did better/worse than Elo predicted" is new information; this avoids
-# counting H2H / common-opponent results twice. residuals are recovered from
-# player_rating_history alone: rating moved by K*(won - E), and K is known from the
-# player's match count (build_ratings.py: K=40 for the first 30 matches, then 20).
+# counting H2H / common-opponent results twice. build_ratings.py stores each match's
+# rating_before and expected score in player_rating_history, so residuals are read
+# directly. Ratings use build_ratings.SCALE (160), not 400 — keep MU_SCALE equal.
 MU_START = 1500.0
+MU_SCALE = 160.0
+# Age growth, = build_ratings REF_AGE / A_YOUNG / A_OLD / AGE_BREAK. A rating is the
+# player's strength at their last match; it is aged forward to "today", and a player with
+# no history starts at MU_START + offset(age) like a newcomer in build_ratings.
+MU_AGE = {"ref": 11.0, "young": 120.0, "old": 80.0, "brk": 12.5}
 MU_PROVISIONAL = 30
 MU_HALF_LIFE = 180.0  # days; older evidence counts half as much every 6 months
 # (weight, pseudo-count) per correction; pseudo-count shrinks thin evidence toward 0.
-# Tuned by backtest (Dec 2026, ~33k matches: fit on 12-6 months ago, checked on the last
-# 6): log-loss 0.566 (Elo only) -> 0.530, accuracy 71.5% -> 73.8%.
-MU_W = {"h2h": (1.2, 1.5), "common": (0.8, 3.0), "club": (0.5, 3.0), "form": (0.7, 4.0)}
+# Re-tuned by backtest after the Elo rework (7 Dec 2026; fit on 12-6 months ago, checked
+# on 8k matches of the last 6): log-loss 0.539 -> 0.460, accuracy 72.3% -> 77.1% vs the
+# old Elo+corrections. The new Elo already absorbs most of what these corrections used to
+# add, so weights are smaller and the club correction tuned to 0 (stats still shown).
+MU_W = {"h2h": (0.3, 1.5), "common": (0.4, 3.0), "club": (0.0, 3.0), "form": (0.4, 4.0)}
 MU_ADJ_CAP = 0.8    # max log-odds shift per correction
-MU_TOTAL_CAP = 1.5  # max total shift
+MU_TOTAL_CAP = 0.8  # max total shift
 MU_FORM_N = 10
 
 
@@ -179,17 +186,30 @@ def day_num(d: str | None) -> int | None:
 
 
 def mu_history(rows) -> list[dict]:
-    """rows: (match_date, rating_after, opponent_id, won) in rowid (chronological) order."""
-    out, before = [], MU_START
-    for i, (md, after, opp, won) in enumerate(rows):
-        k = 40.0 if i < MU_PROVISIONAL else 20.0
-        resid = (after - before) / k
-        e = min(max(won - resid, 0.02), 0.98)
-        out.append({"day": day_num(md), "opp": opp, "won": won, "resid": resid,
+    """rows: (match_date, rating_before, rating_after, opponent_id, won, expected), chronological."""
+    out = []
+    for md, before, after, opp, won, exp in rows:
+        e = min(max(exp, 0.02), 0.98)
+        out.append({"day": day_num(md), "opp": opp, "won": won, "resid": won - exp,
                     "before": before, "after": after,
-                    "oppR": before + 400 * math.log10(1 / e - 1)})
-        before = after
+                    "oppR": before + MU_SCALE * math.log10(1 / e - 1)})
     return out
+
+
+def mu_age_offset(by: int, day: int) -> float:
+    from datetime import date
+    age = (day - date(by, 7, 1).toordinal()) / 365.25
+    return (MU_AGE["young"] * (min(age, MU_AGE["brk"]) - MU_AGE["ref"])
+            + MU_AGE["old"] * max(age - MU_AGE["brk"], 0.0))
+
+
+def mu_rating_now(h: list[dict], by: int | None, today: int) -> float:
+    if not h:
+        return MU_START + (mu_age_offset(by, today) if by else 0.0)
+    r = h[-1]["after"]
+    if by and h[-1]["day"]:
+        r += mu_age_offset(by, today) - mu_age_offset(by, h[-1]["day"])
+    return r
 
 
 def js_round(x: float) -> int:
@@ -216,14 +236,15 @@ def mu_summary(h: list[dict], today: int) -> dict:
 
 
 def matchup_model(ha: list[dict], hb: list[dict], a: int, b: int,
-                  club_a, club_b, club_of: dict, today: int) -> dict:
+                  club_a, club_b, club_of: dict, today: int,
+                  by_a: int | None = None, by_b: int | None = None) -> dict:
     """Win probability of a over b. ha/hb: mu_history() of each (already cut to 'as of')."""
     def w(r):
         return 0.5 ** ((today - r["day"]) / MU_HALF_LIFE) if r["day"] else 0.5
 
-    ra = ha[-1]["after"] if ha else MU_START
-    rb = hb[-1]["after"] if hb else MU_START
-    base = (ra - rb) * math.log(10) / 400
+    ra = mu_rating_now(ha, by_a, today)
+    rb = mu_rating_now(hb, by_b, today)
+    base = (ra - rb) * math.log(10) / MU_SCALE
     feats = {}
 
     h2h = [r for r in ha if r["opp"] == b]
@@ -296,7 +317,7 @@ def mu_common_list(cma: list[dict], cmb: list[dict]) -> dict:
 
 def mu_load_history(conn: sqlite3.Connection, pid: int) -> list[dict]:
     rows = conn.execute(
-        "SELECT match_date, rating_after, opponent_id, won FROM player_rating_history "
+        "SELECT match_date, rating_before, rating_after, opponent_id, won, expected FROM player_rating_history "
         "WHERE player_id=? ORDER BY rowid", (pid,)).fetchall()
     return mu_history([tuple(r) for r in rows])
 
@@ -1015,7 +1036,7 @@ class Handler(BaseHTTPRequestHandler):
         opps = [int(x) for x in (q.get("opps") or "").split(",") if x.strip().isdigit() and int(x) != pid]
         today = date.today().toordinal()
         info = {r["player_id"]: dict(r) for r in conn.execute(
-            f"""SELECT p.player_id, p.name, p.club_id, cl.abbrev club_abbrev, cl.name club_name
+            f"""SELECT p.player_id, p.name, p.club_id, p.birth_year, cl.abbrev club_abbrev, cl.name club_name
                 FROM players p LEFT JOIN clubs cl ON cl.club_id=p.club_id
                 WHERE p.player_id IN ({','.join('?' * (len(opps) + 1))})""", [pid, *opps])}
         club_of = {r[0]: r[1] for r in conn.execute("SELECT player_id, club_id FROM players")}
@@ -1025,7 +1046,8 @@ class Handler(BaseHTTPRequestHandler):
         for o in opps:
             hb = mu_load_history(conn, o)
             oi = info.get(o, {})
-            m = matchup_model(ha, hb, pid, o, me.get("club_id"), oi.get("club_id"), club_of, today)
+            m = matchup_model(ha, hb, pid, o, me.get("club_id"), oi.get("club_id"), club_of, today,
+                              me.get("birth_year"), oi.get("birth_year"))
             out.append({"playerId": o, "name": oi.get("name"), "clubId": oi.get("club_id"),
                         "clubAbbrev": oi.get("club_abbrev"), **mu_summary(hb, today), **m})
         ids = sorted({c["opp"] for r in out for c in r["commonList"]})

@@ -1,9 +1,35 @@
 """Compute Elo ratings from completed matches and write them into tennos.db.
 
-Single rating pool (so playing up an age group is rewarded), chronological order by
-match date. Provisional K=40 for a player's first PROVISIONAL_GAMES matches, then K=20.
-Only result_type='completed' matches with both winner and loser ids are rated; walkover,
-retirement, bye and scheduled carry no score signal and are skipped.
+Single rating pool, chronological by match date. Only result_type='completed' matches
+with both winner and loser ids are rated; walkover, retirement, bye and scheduled carry
+no score signal and are skipped.
+
+Junior-specific model (Dec 2026 rework; every knob below was picked by backtest — fit on
+18-6 months ago, checked on the last 6 months: log-loss 0.552 -> 0.419, accuracy
+72.5% -> 79.8%):
+
+* **Age growth.** Juniors improve fast, so a rating is *absolute* strength that drifts up
+  with age: a new player starts at START + offset(age), and between matches every player
+  gains offset(age_now) - offset(age_then) (A_YOUNG Elo/yr up to AGE_BREAK, A_OLD after).
+  Without this, an 11-year-old who dominated the 10s carried an inflated rating into 12s/14s,
+  and playing up against older kids cost far too much (1 yr older opponent: real win rate
+  47% vs Elo 57%). Players lacking birth_year get it inferred from the age groups played.
+* **K.** K_PROVISIONAL for the first PROVISIONAL_GAMES matches, then K_STABLE. A player
+  returning after more than GAP_DAYS idle gets GAP_K_MULT x K for GAP_MATCHES matches.
+* **Score margin.** K is scaled by the game-share margin (6-0 6-0 counts more than
+  7-6 6-7 10-8): mult = (1 - MOV_BETA) + MOV_BETA * margin / MOV_MEAN. A match tiebreak
+  counts as one game. Shares are format-independent, so 2X4 needs no special casing.
+* **Tournament tier.** K x (tier weight / weekend weight) ** TIER_GAMMA, tier weights from
+  TTF's 2026 puan talimatı champion points (Süper/MTB/TŞ 1.0, Kat.1 0.68, Kat.2 0.5,
+  Haftasonu 0.22).
+
+The rating scale is SCALE (not 400) so numbers stay in a familiar range despite the wide
+age spread; expected() and anything that turns a rating gap into a probability (serve.py
+/ dbApi matchup model) must use the same SCALE.
+
+player_rating_history stores, per player per match, rating_before (incl. age drift),
+rating_after and the Elo expected score, so downstream code reads residuals (won - E)
+directly instead of reverse-engineering K.
 
 Idempotent: drops and rebuilds the player_ratings table on every run.
 
@@ -19,6 +45,7 @@ import argparse
 import re
 import sqlite3
 from collections import Counter, defaultdict
+from datetime import date
 from pathlib import Path
 
 
@@ -26,9 +53,24 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = PROJECT_ROOT / "outputs" / "tennos.db"
 
 START_RATING = 1500.0
-PROVISIONAL_GAMES = 30
-K_PROVISIONAL = 40.0
-K_STABLE = 20.0
+SCALE = 160.0            # Elo scale: rating gap of SCALE = 10:1 odds
+REF_AGE = 11.0           # a new player of this age starts at START_RATING
+A_YOUNG = 120.0          # Elo gained per year of age up to AGE_BREAK
+A_OLD = 80.0             # ... and after it
+AGE_BREAK = 12.5
+PROVISIONAL_GAMES = 60
+K_PROVISIONAL = 64.0
+K_STABLE = 38.4
+GAP_DAYS = 180
+GAP_K_MULT = 2.0
+GAP_MATCHES = 5
+MOV_BETA = 0.75
+MOV_MEAN = 0.53          # mean game-share margin (2*share-1) of a completed match
+TIER_GAMMA = 0.3
+TIER_WEIGHT = {"super": 1.0, "k1": 0.68, "k2": 0.5, "hs": 0.22}
+SUPER_CATEGORIES = {"MTB", "Milli Takım Belirleme", "Türkiye Şampiyonası", "Super kategori",
+                    "Süper Kategori"}
+AGE_GROUPS = (8, 9, 10, 11, 12, 14)
 
 DATE_RE = re.compile(r"(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})")
 
@@ -43,12 +85,50 @@ def date_key(value: str | None) -> tuple[int, int, int]:
     return (9999, 99, 99)
 
 
+def day_ordinal(value: str | None) -> int | None:
+    y, m, d = date_key(value)
+    if y == 9999:
+        return None
+    try:
+        return date(y, m, d).toordinal()
+    except ValueError:
+        return None
+
+
 def expected(rating_a: float, rating_b: float) -> float:
-    return 1.0 / (1.0 + 10 ** ((rating_b - rating_a) / 400.0))
+    return 1.0 / (1.0 + 10 ** ((rating_b - rating_a) / SCALE))
+
+
+def age_offset(age: float) -> float:
+    """Rating offset vs a REF_AGE-year-old, piecewise linear in age."""
+    return A_YOUNG * (min(age, AGE_BREAK) - REF_AGE) + A_OLD * max(age - AGE_BREAK, 0.0)
+
+
+def age_at(birth_year: int, day: int) -> float:
+    return (day - date(birth_year, 7, 1).toordinal()) / 365.25  # birth year only: assume mid-year
+
+
+def tier_of(category: str | None) -> str:
+    if category in SUPER_CATEGORIES:
+        return "super"
+    if category == "Kategori 1":
+        return "k1"
+    if category == "Kategori 2":
+        return "k2"
+    return "hs"  # Haftasonu-A/B/2X4 and anything unknown
+
+
+TIER_MULT = {t: (w / TIER_WEIGHT["hs"]) ** TIER_GAMMA for t, w in TIER_WEIGHT.items()}
 
 
 def k_factor(games_played: int) -> float:
     return K_PROVISIONAL if games_played < PROVISIONAL_GAMES else K_STABLE
+
+
+def margin_mult(share: float | None) -> float:
+    if share is None:
+        return 1.0
+    return (1.0 - MOV_BETA) + MOV_BETA * (2.0 * share - 1.0) / MOV_MEAN
 
 
 SCHEMA = """
@@ -88,33 +168,85 @@ def main() -> int:
 
     rows = cur.execute(
         """
-        SELECT match_id, tournament_id, match_date, age_group, gender, winner_id, loser_id
-        FROM matches
-        WHERE result_type='completed' AND winner_id IS NOT NULL AND loser_id IS NOT NULL
+        SELECT m.match_id, m.tournament_id, m.match_date, m.age_group, m.gender,
+               m.winner_id, m.loser_id, m.p1_id, t.category
+        FROM matches m LEFT JOIN tournaments t ON t.tournament_id = m.tournament_id
+        WHERE m.result_type='completed' AND m.winner_id IS NOT NULL AND m.loser_id IS NOT NULL
         """
     ).fetchall()
     rows.sort(key=lambda r: (date_key(r["match_date"]), r["tournament_id"] or 0, r["match_id"]))
 
-    rating: dict[int, float] = defaultdict(lambda: START_RATING)
-    peak: dict[int, float] = defaultdict(lambda: START_RATING)
+    # games per match from the sets table (p1/p2 order); a match tiebreak counts as 1 game
+    games: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for mid, set_type, g1, g2 in cur.execute("SELECT match_id, set_type, p1_games, p2_games FROM sets"):
+        if g1 is None or g2 is None:
+            continue
+        g = games[mid]
+        if set_type == "matchTiebreak":
+            g[0 if g1 > g2 else 1] += 1
+        else:
+            g[0] += g1
+            g[1] += g2
+
+    # birth years: player directory first, else inferred from the age groups played
+    # (age group X means "at most X years old that year", so birth >= year - X).
+    known_birth = {pid: by for pid, by in cur.execute("SELECT player_id, birth_year FROM players") if by}
+    inferred: dict[int, int] = {}
+    for r in rows:
+        y = date_key(r["match_date"])[0]
+        if r["age_group"] and y != 9999:
+            for pid in (r["winner_id"], r["loser_id"]):
+                inferred[pid] = max(inferred.get(pid, 0), y - r["age_group"])
+    birth = {**inferred, **known_birth}
+
+    rating: dict[int, float] = {}
+    peak: dict[int, float] = {}
+    last_day: dict[int, int] = {}
+    gap_left = Counter()
     history: list[tuple] = []
-    games = Counter()
+    games_played = Counter()
     wins = Counter()
     losses = Counter()
     age_groups: dict[int, Counter] = defaultdict(Counter)
-    last_age_group: dict[int, int] = {}
     genders_seen: dict[int, Counter] = defaultdict(Counter)
     first_date: dict[int, str] = {}
     last_date: dict[int, str] = {}
 
     for r in rows:
         w, l = r["winner_id"], r["loser_id"]
+        day = day_ordinal(r["match_date"])
+        for pid in (w, l):
+            b = birth.get(pid)
+            if pid not in rating:
+                rating[pid] = START_RATING + (age_offset(age_at(b, day)) if b and day else 0.0)
+                peak[pid] = rating[pid]
+            elif day and pid in last_day:
+                if b:
+                    rating[pid] += age_offset(age_at(b, day)) - age_offset(age_at(b, last_day[pid]))
+                if day - last_day[pid] > GAP_DAYS:
+                    gap_left[pid] = GAP_MATCHES
+            if day:
+                last_day[pid] = day
+
         rw, rl = rating[w], rating[l]
         ew = expected(rw, rl)
-        rating[w] = rw + k_factor(games[w]) * (1.0 - ew)
-        rating[l] = rl + k_factor(games[l]) * (0.0 - (1.0 - ew))
+        g = games.get(r["match_id"])
+        share = None
+        if g and sum(g) > 0:
+            gw, gl = (g[0], g[1]) if r["p1_id"] == w else (g[1], g[0])
+            share = gw / (gw + gl)
+        mult = TIER_MULT[tier_of(r["category"])] * margin_mult(share)
+
+        def k_of(pid: int) -> float:
+            k = k_factor(games_played[pid])
+            return k * GAP_K_MULT if gap_left[pid] > 0 else k
+
+        rating[w] = rw + k_of(w) * mult * (1.0 - ew)
+        rating[l] = rl + k_of(l) * mult * (0.0 - (1.0 - ew))
         for pid in (w, l):
-            games[pid] += 1
+            games_played[pid] += 1
+            if gap_left[pid] > 0:
+                gap_left[pid] -= 1
             peak[pid] = max(peak[pid], rating[pid])
             md = r["match_date"]
             if md:
@@ -122,14 +254,13 @@ def main() -> int:
                 last_date[pid] = md
             if r["age_group"]:
                 age_groups[pid][r["age_group"]] += 1
-                last_age_group[pid] = r["age_group"]
             if r["gender"]:
                 genders_seen[pid][r["gender"]] += 1
         wins[w] += 1
         losses[l] += 1
         md = r["match_date"]
-        history.append((w, md, round(rating[w], 1), l, 1))
-        history.append((l, md, round(rating[l], 1), w, 0))
+        history.append((w, md, round(rw, 1), round(rating[w], 1), l, 1, round(ew, 4)))
+        history.append((l, md, round(rl, 1), round(rating[l], 1), w, 0, round(1.0 - ew, 4)))
 
     # player metadata
     meta = {
@@ -155,7 +286,7 @@ def main() -> int:
                 "club_name": info["club_name"] if info else None,
                 "rating": round(rating[pid], 1),
                 "peak_rating": round(peak[pid], 1),
-                "matches": games[pid],
+                "matches": games_played[pid],
                 "wins": wins[pid],
                 "losses": losses[pid],
                 "first_match_date": first_date.get(pid),
@@ -187,10 +318,12 @@ def main() -> int:
         "CREATE INDEX idx_ratings_rating ON player_ratings(rating DESC);"
     )
     cur.execute(
-        "CREATE TABLE player_rating_history (player_id INTEGER NOT NULL, match_date TEXT, rating_after REAL NOT NULL, opponent_id INTEGER, won INTEGER)"
+        "CREATE TABLE player_rating_history (player_id INTEGER NOT NULL, match_date TEXT, "
+        "rating_before REAL NOT NULL, rating_after REAL NOT NULL, opponent_id INTEGER, won INTEGER, "
+        "expected REAL NOT NULL)"
     )
     cur.executemany(
-        "INSERT INTO player_rating_history VALUES (?,?,?,?,?)", history
+        "INSERT INTO player_rating_history VALUES (?,?,?,?,?,?,?)", history
     )
     cur.execute("CREATE INDEX idx_rh_player ON player_rating_history(player_id)")
     conn.commit()
