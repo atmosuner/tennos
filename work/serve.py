@@ -526,7 +526,9 @@ class Handler(BaseHTTPRequestHandler):
         if q.get("gender"):
             where.append("p.gender=?"); params.append(q["gender"])
         if q.get("birth_year"):
-            where.append("p.birth_year=?"); params.append(int(q["birth_year"]))
+            ys = [int(x) for x in str(q["birth_year"]).split(",") if x.strip().isdigit()]
+            if ys:
+                where.append(f"p.birth_year IN ({','.join('?' * len(ys))})"); params.extend(ys)
         if q.get("city"):
             where.append("p.city=?"); params.append(q["city"])
         if q.get("q"):
@@ -797,7 +799,9 @@ class Handler(BaseHTTPRequestHandler):
         if q.get("gender"):
             where.append("p.gender=?"); params.append(q["gender"])
         if q.get("birth_year"):
-            where.append("p.birth_year=?"); params.append(int(q["birth_year"]))
+            ys = [int(x) for x in str(q["birth_year"]).split(",") if x.strip().isdigit()]
+            if ys:
+                where.append(f"p.birth_year IN ({','.join('?' * len(ys))})"); params.extend(ys)
         if q.get("city"):
             where.append("p.city=?"); params.append(q["city"])
         if q.get("club_id"):
@@ -809,7 +813,8 @@ class Handler(BaseHTTPRequestHandler):
         wc = " AND ".join(where)
         sql = f"""
             SELECT p.player_id, p.name, p.birth_year, p.gender, p.club_id, p.club_name, p.city,
-                   pr.rating, pr.adj_rating, pr.matches, pr.age_group
+                   pr.rating, pr.adj_rating, pr.matches, pr.age_group,
+                   (SELECT puan FROM klasman_puan WHERE player_id=p.player_id ORDER BY year DESC,week DESC,type DESC LIMIT 1) kp
             FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id
             WHERE {wc}
             ORDER BY (pr.rating IS NULL), pr.rating DESC, p.name

@@ -143,7 +143,7 @@ page's stats, computed once in `build_web_db.py` rather than via live correlated
 subqueries) loads eagerly in `bootDB`. `tennos-web-detail.db.gz` (matches/sets/
 klasman_puan/player_rating_history, plus a self-contained copy of the core tables since
 sql.js can't ATTACH a second DB from bytes) loads lazily via `window.ensureDetail()`,
-triggered by the `NEEDS_DETAIL` route set in the `dbApi` dispatcher (rankings, player,
+triggered by the `NEEDS_DETAIL` route set in the `dbApi` dispatcher (rankings, players, player,
 tournament, h2h, common, club_opponents, club_vs_club). If you add an endpoint that
 queries matches/sets/klasman_puan/player_rating_history, add its route name to
 `NEEDS_DETAIL` too, or it'll throw "no such table" against the core-only DB.

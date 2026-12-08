@@ -195,6 +195,21 @@
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23767b6d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
   select:focus,.btn:focus,.filters input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
   select:hover,.btn:hover{border-color:var(--line2)}
+  .ymulti{position:relative}
+  .ymulti .ym-btn{background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:9px 34px 9px 13px;border-radius:10px;
+    cursor:pointer;font:inherit;font-size:16px;font-weight:500;white-space:nowrap;width:100%;text-align:left;
+    background-repeat:no-repeat;background-position:right 12px center;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23767b6d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+  .ymulti .ym-btn:hover{border-color:var(--line2)}
+  .ymulti.open .ym-btn{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .ymulti .ym-pop{display:none;position:absolute;z-index:50;top:calc(100% + 4px);left:0;min-width:180px;max-height:320px;overflow:auto;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+  .ymulti.open .ym-pop{display:block}
+  .ymulti .ym-pop label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:15px}
+  .ymulti .ym-pop label:hover{background:var(--accent-soft)}
+  .ymulti .ym-act{display:flex;gap:6px;justify-content:space-between;padding:6px 2px 2px;border-top:1px solid var(--line);margin-top:4px}
+  .ymulti .ym-act button{background:none;border:1px solid var(--line);color:var(--txt2);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}
+  .ymulti .ym-act .ym-ok{background:var(--accent);border-color:var(--accent);color:#fff}
   a.btn{display:inline-block;color:var(--txt2)}
 
   /* ---------- Tables ---------- */
@@ -771,7 +786,7 @@ syncPalBtns();
       if(q.age_group){w.push('pr.age_group=?');p.push(+q.age_group);}
       if(q.club_id){w.push('p.club_id=?');p.push(+q.club_id);}
       if(q.gender){w.push('p.gender=?');p.push(q.gender);}
-      if(q.birth_year){w.push('p.birth_year=?');p.push(+q.birth_year);}
+      birthYearsSql(q.birth_year,w,p);
       if(q.city){w.push('p.city=?');p.push(q.city);}
       if(q.q){w.push(foldsql('p.name')+' LIKE ?');p.push('%'+fold(q.q)+'%');}
       if(q.active_only){const c=new Date();c.setMonth(c.getMonth()-6);const cs=c.getFullYear()+String(c.getMonth()+1).padStart(2,'0')+String(c.getDate()).padStart(2,'0');w.push(`SUBSTR(pr.last_match_date,7,4)||SUBSTR(pr.last_match_date,4,2)||SUBSTR(pr.last_match_date,1,2)>='${cs}'`);}
@@ -879,12 +894,13 @@ syncPalBtns();
       const w=['1=1'],p=[];
       if(q.q){w.push(foldsql('p.name')+' LIKE ?');p.push('%'+fold(q.q)+'%');}
       if(q.gender){w.push('p.gender=?');p.push(q.gender);}
-      if(q.birth_year){w.push('p.birth_year=?');p.push(+q.birth_year);}
+      birthYearsSql(q.birth_year,w,p);
       if(q.city){w.push('p.city=?');p.push(q.city);}
       if(q.club_id){w.push('p.club_id=?');p.push(+q.club_id);}
       if(q.age_group){w.push('pr.age_group=?');p.push(+q.age_group);}
       const lim=Math.min(+(q.limit||50),200),off=+(q.offset||0),wc=w.join(' AND ');
-      const rows=Q(`SELECT p.player_id,p.name,p.birth_year,p.gender,p.club_id,p.club_name,p.city,pr.rating,pr.adj_rating,pr.matches,pr.age_group
+      const rows=Q(`SELECT p.player_id,p.name,p.birth_year,p.gender,p.club_id,p.club_name,p.city,pr.rating,pr.adj_rating,pr.matches,pr.age_group,
+        (SELECT puan FROM klasman_puan WHERE player_id=p.player_id ORDER BY year DESC,week DESC,type DESC LIMIT 1) kp
         FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}
         ORDER BY (pr.rating IS NULL), pr.rating DESC, p.name LIMIT ? OFFSET ?`,[...p,lim,off]);
       const total=scalar(`SELECT count(*) FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}`,p);
@@ -1069,7 +1085,7 @@ syncPalBtns();
     const r=parts[0];
     // These touch matches/sets/klasman_puan/player_rating_history, only present in the
     // lazily-fetched detail db (see window.ensureDetail in the bootDB block above).
-    const NEEDS_DETAIL=new Set(['rankings','player','elo_report','h2h','common','tournament','club_opponents','club_vs_club','matchup']);
+    const NEEDS_DETAIL=new Set(['rankings','players','player','elo_report','h2h','common','tournament','club_opponents','club_vs_club','matchup']);
     if(NEEDS_DETAIL.has(r)) await window.ensureDetail();
     if(r==='stats') return ep.stats();
     if(r==='homeInsights') return ep.homeInsights();
@@ -1279,11 +1295,32 @@ function genderP(g){ if(!g) return ''; const c=g==='Erkek'?'#4ab0ff':'#ff7ab0';
 
 function ageGenderP(a,g){ if(!a&&!g) return ''; const c=g==='Erkek'?'#4ab0ff':g==='Kadın'?'#ff7ab0':'#888';
   return `<span class="pill" style="background:${c};border-color:${c};color:#fff">${a||''}</span>`; }
+// Multi-select birth-year filter. Value (comma-separated years) lives in el.dataset.value;
+// onChange fires when the popup closes with a changed selection (Uygula / click outside).
+function yearMulti(el,years,csv,allLabel,onChange){
+  const sel=new Set(String(csv||'').split(',').filter(Boolean));
+  const val=()=>[...sel].sort().join(',');
+  const label=()=>sel.size?[...sel].sort().join(', '):allLabel;
+  el.dataset.value=val(); el._orig=val(); el._onChange=onChange;
+  el.innerHTML=`<button type="button" class="ym-btn">${label()}</button><div class="ym-pop">${
+    [...years].sort((a,b)=>b-a).map(y=>`<label><input type="checkbox" value="${y}" ${sel.has(String(y))?'checked':''}>${y}</label>`).join('')
+  }<div class="ym-act"><button type="button" class="ym-clr">Temizle</button><button type="button" class="ym-ok">Uygula</button></div></div>`;
+  const btn=el.querySelector('.ym-btn');
+  btn.onclick=()=>el.classList.contains('open')?ymClose(el):el.classList.add('open');
+  el.querySelectorAll('.ym-pop input').forEach(cb=>cb.onchange=()=>{cb.checked?sel.add(cb.value):sel.delete(cb.value);el.dataset.value=val();btn.textContent=label();});
+  el.querySelector('.ym-clr').onclick=()=>{sel.clear();el.querySelectorAll('.ym-pop input').forEach(cb=>cb.checked=false);el.dataset.value='';btn.textContent=label();};
+  el.querySelector('.ym-ok').onclick=()=>ymClose(el);
+}
+function ymClose(el){el.classList.remove('open');if(el.dataset.value!==el._orig){el._orig=el.dataset.value;el._onChange&&el._onChange();}}
+document.addEventListener('click',e=>{document.querySelectorAll('.ymulti.open').forEach(m=>{if(!m.contains(e.target))ymClose(m);});});
+const ymVal=sel=>{const el=$(sel);return el?(el.dataset.value||''):'';};
+const birthYearsSql=(v,w,p)=>{const ys=String(v||'').split(',').map(x=>parseInt(x)).filter(x=>x>0);if(ys.length){w.push(`p.birth_year IN (${ys.map(()=>'?').join(',')})`);p.push(...ys);}};
+
 function rankTable(rows, rankField){
   if(!rows.length) return '<p class="muted">kayıt yok</p>';
   rankField=rankField||'overall_rank';
   return `<table><thead><tr>
-    <th class="rk-cmp"></th><th onclick="sortTable(this)" style="cursor:pointer">#</th><th onclick="sortTable(this)" style="cursor:pointer">Oyuncu</th><th class="rk-dob" onclick="sortTable(this)" style="cursor:pointer;font-size:11px">Doğ.</th><th class="rk-cat" onclick="sortTable(this)" style="cursor:pointer">Kat.</th><th onclick="sortTable(this)" style="cursor:pointer" title="Yaşa göre Elo: her yeni oyuncu yaşı ne olursa olsun 1500 ile başlar; sadece sonuçlar oynatır">Elo</th><th class="rk-peer" onclick="sortTable(this)" style="cursor:pointer" title="Mutlak güç: yaşla birlikte artar, tahminler bununla yapılır">Güç</th><th class="rk-pct" onclick="sortTable(this)" style="cursor:pointer">Kazanma %</th><th class="rk-kp" onclick="sortTable(this)" style="cursor:pointer">Puan</th><th class="rk-wl" onclick="sortTable(this)" style="cursor:pointer">G-M</th><th class="rk-club" onclick="sortTable(this)" style="cursor:pointer">Kulüp</th></tr></thead><tbody>
+    <th class="rk-cmp"></th><th onclick="sortTable(this)" style="cursor:pointer">#</th><th onclick="sortTable(this)" style="cursor:pointer">Oyuncu</th><th class="rk-dob" onclick="sortTable(this)" style="cursor:pointer;font-size:11px">Doğ.</th><th class="rk-cat" onclick="sortTable(this)" style="cursor:pointer">Kat.</th><th onclick="sortTable(this)" style="cursor:pointer" title="Yaşa göre Elo: her yeni oyuncu yaşı ne olursa olsun 1500 ile başlar; sadece sonuçlar oynatır">Elo</th><th class="rk-peer" onclick="sortTable(this)" style="cursor:pointer" title="Mutlak güç: yaşla birlikte artar, tahminler bununla yapılır">Güç</th><th class="rk-pct" onclick="sortTable(this)" style="cursor:pointer">Kazanma %</th><th class="rk-kp" onclick="sortTable(this)" style="cursor:pointer" title="İ-KORT klasman puanı (son yayınlanan hafta)">Klasman</th><th class="rk-wl" onclick="sortTable(this)" style="cursor:pointer">G-M</th><th class="rk-club" onclick="sortTable(this)" style="cursor:pointer">Kulüp</th></tr></thead><tbody>
     ${rows.map(p=>{
       const rk=p[rankField]!=null?p[rankField]:p.overall_rank;
       const undef=p.losses===0&&p.wins>=10?' <span class="undef" title="namağlup">★</span>':'';
@@ -1322,7 +1359,7 @@ async function rankings(params){
     <div class="filters">
       <input id="fQ" placeholder="oyuncu ara…" autocomplete="off" value="${esc(qstr)}" style="font-size:16px;min-width:140px">
       <select id="fKat">${katOpts.map(k=>`<option value="${k}" ${k===kat?'selected':''}>${katLabel(k)}</option>`).join('')}</select>
-      <select id="fYear"><option value="">Tüm Doğum Yılları</option></select>
+      <div class="ymulti" id="fYear" data-value="${esc(by)}"><button type="button" class="ym-btn">${by?esc(by.split(',').join(', ')):'Tüm Doğum Yılları'}</button></div>
       <div class="picker" style="position:relative;flex:1;min-width:140px">
         <input id="fClub" placeholder="kulüp ara…" autocomplete="off" value="${esc(cnm)}" style="width:100%;font-size:16px">
         <div class="results" id="fClubRes"></div>
@@ -1334,10 +1371,9 @@ async function rankings(params){
   let _cid=cid, _cnm=cnm;
   const nav=(newCid,newCnm)=>{
     if(newCid!==undefined){_cid=newCid;_cnm=newCnm||'';}
-    location.hash='#/rankings'+qs({kat:$('#fKat').value,birth_year:$('#fYear').value,club_id:_cid,club_name:_cnm,active_only:$('#fActiveOnly').checked?'1':'',q:$('#fQ').value.trim()});
+    location.hash='#/rankings'+qs({kat:$('#fKat').value,birth_year:ymVal('#fYear'),club_id:_cid,club_name:_cnm,active_only:$('#fActiveOnly').checked?'1':'',q:$('#fQ').value.trim()});
   };
   $('#fKat').onchange=()=>nav();
-  $('#fYear').onchange=()=>nav();
   $('#fActiveOnly').onchange=()=>nav();
   let qt;
   $('#fQ').oninput=()=>{clearTimeout(qt); qt=setTimeout(()=>nav(),350);};
@@ -1358,7 +1394,7 @@ async function rankings(params){
   };
   clubInp.onblur=()=>setTimeout(()=>clubRes.classList.remove('show'),200);
   const r=await api('/rankings'+qs({age_group:ag,gender:gn,birth_year:by,club_id:cid,active_only:activeOnly,q:qstr,limit,offset}));
-  $('#fYear').innerHTML='<option value="">Tüm Doğum Yılları</option>'+(r.years||[]).map(y=>`<option value="${y}" ${y==by?'selected':''}>${y}</option>`).join('');
+  yearMulti($('#fYear'),r.years||[],by,'Tüm Doğum Yılları',()=>nav());
   const rankField=ag?'age_group_rank':(gn?'gender_rank':'overall_rank');
   const labelParts=[kat?katLabel(kat):'',by?by+' doğumlu':'',cnm].filter(Boolean);
   const label=labelParts.join(' · ')||'Genel';
@@ -2479,23 +2515,23 @@ async function players_dir(params){
     <div class="filters">
       <input id="pQ" value="${esc(term)}" placeholder="oyuncu ara…" style="background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:10px 14px;border-radius:10px;outline:none;font-size:15px;flex:1;min-width:160px">
       <select id="pGen"><option value="">Tüm Cinsiyet</option><option value="Erkek" ${gn=='Erkek'?'selected':''}>Erkek</option><option value="Kadın" ${gn=='Kadın'?'selected':''}>Kadın</option></select>
-      <select id="pYear"><option value="">Tüm Doğum Yılı</option></select>
+      <div class="ymulti" id="pYear" data-value="${esc(by)}"><button type="button" class="ym-btn">${by?esc(by.split(',').join(', ')):'Tüm Doğum Yılı'}</button></div>
       <select id="pAg"><option value="">Tüm Kategori</option></select>
       <div id="pClub" style="position:relative"></div>
     </div>
     <div id="pl" class="loading">yükleniyor…</div>`;
   const d=await api('/players'+qs({q:term,gender:gn,birth_year:by,age_group:ag,club_id:cid,limit,offset}));
-  $('#pYear').innerHTML='<option value="">Tüm Doğum Yılı</option>'+d.years.map(y=>`<option value="${y}" ${y==by?'selected':''}>${y}</option>`).join('');
+  yearMulti($('#pYear'),d.years,by,'Tüm Doğum Yılı',()=>nav());
   $('#pAg').innerHTML='<option value="">Tüm Kategori</option>'+(d.age_groups||[]).map(a=>`<option value="${a}" ${a==ag?'selected':''}>${a} Yaş</option>`).join('');
-  const nav=()=>location.hash='#/players'+qs({q:$('#pQ').value,gender:$('#pGen').value,birth_year:$('#pYear').value,age_group:$('#pAg').value,club_id:cid,club_name:cn});
-  $('#pGen').onchange=nav; $('#pYear').onchange=nav; $('#pAg').onchange=nav;
+  const nav=()=>location.hash='#/players'+qs({q:$('#pQ').value,gender:$('#pGen').value,birth_year:ymVal('#pYear'),age_group:$('#pAg').value,club_id:cid,club_name:cn});
+  $('#pGen').onchange=nav; $('#pAg').onchange=nav;
   let t;$('#pQ').oninput=e=>{clearTimeout(t);t=setTimeout(nav,350);};
   // club picker
   const pClub=$('#pClub');
   const renderClubPicker=()=>{
     if(cid&&cn){
       pClub.innerHTML=`<div class="picked" style="white-space:nowrap"><b>${esc(cn)}</b><span class="x" title="kaldır" style="cursor:pointer;margin-left:6px">✕</span></div>`;
-      pClub.querySelector('.x').onclick=()=>{location.hash='#/players'+qs({q:$('#pQ').value,gender:$('#pGen').value,birth_year:$('#pYear').value});};
+      pClub.querySelector('.x').onclick=()=>{location.hash='#/players'+qs({q:$('#pQ').value,gender:$('#pGen').value,birth_year:ymVal('#pYear')});};
     } else {
       pClub.innerHTML=`<div class="picker"><input placeholder="kulüp ara…" autocomplete="off" style="background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:10px 14px;border-radius:10px;outline:none;font-size:15px"><div class="results"></div></div>`;
       const inp=pClub.querySelector('input'),res=pClub.querySelector('.results');
@@ -2505,7 +2541,7 @@ async function players_dir(params){
           res.innerHTML=s.clubs.length?s.clubs.map(c=>`<div class="r" data-id="${c.club_id}" data-name="${esc(c.name)}">${esc(c.name)}<span class="muted" style="margin-left:6px;font-size:12px">${esc(c.city||'')}</span></div>`).join(''):'<div class="r muted">sonuç yok</div>';
           res.classList.add('show');
           res.querySelectorAll('.r[data-id]').forEach(el=>el.onclick=()=>{
-            location.hash='#/players'+qs({q:$('#pQ').value,gender:$('#pGen').value,birth_year:$('#pYear').value,club_id:el.dataset.id,club_name:el.dataset.name});
+            location.hash='#/players'+qs({q:$('#pQ').value,gender:$('#pGen').value,birth_year:ymVal('#pYear'),club_id:el.dataset.id,club_name:el.dataset.name});
           });
         },200);
       };
@@ -2519,7 +2555,7 @@ async function players_dir(params){
     return `<div class="flex" style="margin:14px 0;justify-content:center;gap:12px">
       ${mk(page-1,'‹ Önceki',page<=1)}<span class="muted">${page} / ${pages||1}</span>${mk(page+1,'Sonraki ›',page>=pages)}</div>`;})();
   $('#pl').outerHTML=`<div id="pl"><p class="muted" style="margin:0 0 10px">${d.total.toLocaleString('tr')} oyuncu</p>
-    <table><thead><tr><th></th><th onclick="sortTable(this)" style="cursor:pointer">Oyuncu</th><th onclick="sortTable(this)" style="cursor:pointer">Doğum</th><th onclick="sortTable(this)" style="cursor:pointer">Kategori</th><th onclick="sortTable(this)" style="cursor:pointer">Cinsiyet</th><th onclick="sortTable(this)" style="cursor:pointer">Kulüp</th><th onclick="sortTable(this)" style="cursor:pointer">Şehir</th><th onclick="sortTable(this)" style="cursor:pointer">Reyting</th></tr></thead><tbody>
+    <table><thead><tr><th></th><th onclick="sortTable(this)" style="cursor:pointer">Oyuncu</th><th onclick="sortTable(this)" style="cursor:pointer">Doğum</th><th onclick="sortTable(this)" style="cursor:pointer">Kategori</th><th onclick="sortTable(this)" style="cursor:pointer">Cinsiyet</th><th onclick="sortTable(this)" style="cursor:pointer">Kulüp</th><th onclick="sortTable(this)" style="cursor:pointer">Şehir</th><th onclick="sortTable(this)" style="cursor:pointer">Reyting</th><th onclick="sortTable(this)" style="cursor:pointer" title="İ-KORT klasman puanı (son yayınlanan hafta)">Klasman</th></tr></thead><tbody>
     ${d.players.map(p=>{const inSlot=cmpSlots.some(s=>s&&s.id===String(p.player_id));return`<tr>
       <td style="padding:0 4px"><button class="cmp-btn ${inSlot?'in-slot':''}" data-pid="${p.player_id}" data-name="${esc(p.name)}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle">${inSlot?'✓':'⇄'}</button></td>
       <td><a href="#/player/${p.player_id}">${esc(p.name)}</a></td>
@@ -2528,7 +2564,8 @@ async function players_dir(params){
       <td>${genderP(p.gender)}</td>
       <td class="muted">${esc(p.club_name||'')}</td>
       <td class="muted">${esc(p.city||'')}</td>
-      <td class="${p.rating?'rating':'muted'}">${p.rating?Math.round(eloOf(p)):'—'}</td></tr>`;}).join('')}
+      <td class="${p.rating?'rating':'muted'}">${p.rating?Math.round(eloOf(p)):'—'}</td>
+      <td style="font-family:var(--font-mono);font-weight:600;font-variant-numeric:tabular-nums">${p.kp!=null?p.kp:'<span class="muted">—</span>'}</td></tr>`;}).join('')}
     </tbody></table>${pager}</div>`;
 }
 
