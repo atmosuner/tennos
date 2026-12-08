@@ -59,6 +59,8 @@ jobs:
             echo "web DB değişmedi, commit atlandı"
           else
             git commit -m "data: daily refresh $(date -u +%Y-%m-%d)"
+            # code may have been pushed while the refresh ran; only CI touches the gz files
+            git pull --rebase --no-edit origin main
             git push
           fi
 
