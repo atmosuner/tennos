@@ -541,8 +541,10 @@ class Handler(BaseHTTPRequestHandler):
             where.append("pr.matches>=?"); params.append(int(q["min_matches"]))
         limit = min(int(q.get("limit", 50)), 500)
         offset = int(q.get("offset", 0))
-        if q.get("age_group"):
+        if q.get("age_group") and q.get("gender"):
             order_col = "pr.age_group_rank"
+        elif q.get("age_group"):
+            order_col = "pr.overall_rank"  # both genders: Elo order; UI numbers rows 1..n
         elif q.get("gender"):
             order_col = "pr.gender_rank"
         else:

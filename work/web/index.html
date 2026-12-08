@@ -792,7 +792,7 @@ syncPalBtns();
       if(q.active_only){const c=new Date();c.setMonth(c.getMonth()-6);const cs=c.getFullYear()+String(c.getMonth()+1).padStart(2,'0')+String(c.getDate()).padStart(2,'0');w.push(`SUBSTR(pr.last_match_date,7,4)||SUBSTR(pr.last_match_date,4,2)||SUBSTR(pr.last_match_date,1,2)>='${cs}'`);}
       if(q.min_matches!=null){w.push('pr.matches>=?');p.push(+q.min_matches);}
       const lim=Math.min(+(q.limit||50),500), off=+(q.offset||0);
-      const ord=q.age_group?'pr.age_group_rank':(q.gender?'pr.gender_rank':'pr.overall_rank');
+      const ord=q.age_group&&q.gender?'pr.age_group_rank':(q.gender?'pr.gender_rank':'pr.overall_rank');
       const wc=w.join(' AND ');
       const agSel=q.age_group
         ? `,(SELECT count(*) FROM matches WHERE winner_id=p.player_id AND age_group=${+q.age_group} AND result_type='completed') ag_wins,(SELECT count(*) FROM matches WHERE loser_id=p.player_id AND age_group=${+q.age_group} AND result_type='completed') ag_losses`
@@ -1346,19 +1346,18 @@ function rankTable(rows, rankField){
 
 // ---------- Rankings ----------
 async function rankings(params){
-  // kat = "12_Erkek" style; fall back to legacy age_group+gender params
-  const kat=params.kat||(params.age_group&&params.gender?params.age_group+'_'+params.gender:'');
-  const [ag,gn]=kat?kat.split('_'):[(params.age_group||''),(params.gender||'')];
+  // separate age_group / gender params; legacy kat="12_Erkek" links still work
+  const [ag,gn]=params.kat?params.kat.split('_'):[(params.age_group||''),(params.gender||'')];
   const by=params.birth_year||'', cid=params.club_id||'', cnm=params.club_name||'', activeOnly=params.active_only||'', qstr=params.q||'';
   const limit=50, page=Math.max(1,parseInt(params.page||'1')), offset=(page-1)*limit;
-  const katOpts=['',...[8,9,10,12,14].flatMap(a=>['Erkek','Kadın'].map(g=>`${a}_${g}`))];
-  const katLabel=k=>k?(k.split('_')[0]+' Yaş '+k.split('_')[1]):'Tüm Kategoriler';
+  const agOpts=['',8,9,10,12,14], gnOpts=['','Erkek','Kadın'];
   app().innerHTML=`
     <div style="font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:4px">OYUNCU DİZİNİ &amp; REYTİNG</div>
     <h1 style="margin:0 0 16px">Oyuncular</h1>
     <div class="filters">
       <input id="fQ" placeholder="oyuncu ara…" autocomplete="off" value="${esc(qstr)}" style="font-size:16px;min-width:140px">
-      <select id="fKat">${katOpts.map(k=>`<option value="${k}" ${k===kat?'selected':''}>${katLabel(k)}</option>`).join('')}</select>
+      <select id="fAg" title="Kategori doğum yılına göre (TTF sezon kuralı)">${agOpts.map(a=>`<option value="${a}" ${String(a)===String(ag)?'selected':''}>${a?a+' Yaş':'Tüm Kategoriler'}</option>`).join('')}</select>
+      <select id="fGen">${gnOpts.map(g=>`<option value="${g}" ${g===gn?'selected':''}>${g||'Tüm Cinsiyetler'}</option>`).join('')}</select>
       <div class="ymulti" id="fYear" data-value="${esc(by)}"><button type="button" class="ym-btn">${by?esc(by.split(',').join(', ')):'Tüm Doğum Yılları'}</button></div>
       <div class="picker" style="position:relative;flex:1;min-width:140px">
         <input id="fClub" placeholder="kulüp ara…" autocomplete="off" value="${esc(cnm)}" style="width:100%;font-size:16px">
@@ -1371,9 +1370,10 @@ async function rankings(params){
   let _cid=cid, _cnm=cnm;
   const nav=(newCid,newCnm)=>{
     if(newCid!==undefined){_cid=newCid;_cnm=newCnm||'';}
-    location.hash='#/rankings'+qs({kat:$('#fKat').value,birth_year:ymVal('#fYear'),club_id:_cid,club_name:_cnm,active_only:$('#fActiveOnly').checked?'1':'',q:$('#fQ').value.trim()});
+    location.hash='#/rankings'+qs({age_group:$('#fAg').value,gender:$('#fGen').value,birth_year:ymVal('#fYear'),club_id:_cid,club_name:_cnm,active_only:$('#fActiveOnly').checked?'1':'',q:$('#fQ').value.trim()});
   };
-  $('#fKat').onchange=()=>nav();
+  $('#fAg').onchange=()=>nav();
+  $('#fGen').onchange=()=>nav();
   $('#fActiveOnly').onchange=()=>nav();
   let qt;
   $('#fQ').oninput=()=>{clearTimeout(qt); qt=setTimeout(()=>nav(),350);};
@@ -1395,11 +1395,12 @@ async function rankings(params){
   clubInp.onblur=()=>setTimeout(()=>clubRes.classList.remove('show'),200);
   const r=await api('/rankings'+qs({age_group:ag,gender:gn,birth_year:by,club_id:cid,active_only:activeOnly,q:qstr,limit,offset}));
   yearMulti($('#fYear'),r.years||[],by,'Tüm Doğum Yılları',()=>nav());
-  const rankField=ag?'age_group_rank':(gn?'gender_rank':'overall_rank');
-  const labelParts=[kat?katLabel(kat):'',by?by+' doğumlu':'',cnm].filter(Boolean);
+  let rankField=ag&&gn?'age_group_rank':(gn?'gender_rank':'overall_rank');
+  if(ag&&!gn){let k=offset;(r.rankings||[]).forEach(p=>{p._seq=p.overall_rank!=null?++k:null;});rankField='_seq';}
+  const labelParts=[[ag?ag+' Yaş':'',gn].filter(Boolean).join(' '),by?by+' doğumlu':'',cnm].filter(Boolean);
   const label=labelParts.join(' · ')||'Genel';
   const pages=Math.ceil(r.total/limit);
-  const mk=(p,lbl,dis)=>dis?`<span class="btn" style="opacity:.4">${lbl}</span>`:`<a class="btn" href="#/rankings${qs({kat,birth_year:by,club_id:cid,club_name:cnm,active_only:activeOnly,q:qstr,page:p})}">${lbl}</a>`;
+  const mk=(p,lbl,dis)=>dis?`<span class="btn" style="opacity:.4">${lbl}</span>`:`<a class="btn" href="#/rankings${qs({age_group:ag,gender:gn,birth_year:by,club_id:cid,club_name:cnm,active_only:activeOnly,q:qstr,page:p})}">${lbl}</a>`;
   const pager=pages>1?`<div class="flex" style="margin:14px 0;justify-content:center;gap:12px">${mk(page-1,'‹ Önceki',page<=1)}<span class="muted">${page} / ${pages}</span>${mk(page+1,'Sonraki ›',page>=pages)}</div>`:'';
   $('#rk').outerHTML=`<div id="rk"><p class="muted" style="margin:0 0 10px">${esc(label)} · ${r.total.toLocaleString('tr')} oyuncu</p>${rankTable(r.rankings,rankField)}${pager}</div>`;
 }
