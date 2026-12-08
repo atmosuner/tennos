@@ -97,9 +97,10 @@ last 6 months; log-loss 0.552 → 0.403 → 0.397 with score-aware Elo). If you 
 Missing `birth_year` is inferred from age groups played; full birth dates (see below)
 refine ages. `player_rating_history` stores `rating_before` (incl. age drift), `rating_after` and
 `expected` per player per match. `age_group`
-per player is their own TTF category this season by birth year (`season_category`: age in
-the build year ≤ 8/9/10/12/14; playing up never changes it — owner's rule); players past 14 or
-without a birth year fall back to the highest age group played. Rankings give `overall_rank`,
+per player is the category they currently play in (`current_category`: most of their matches
+in the last 365 days, tie → most recent; no recent match → last match's group). Owner rejected
+both "highest ever played" (one 14 yaş match made MTB-12 kids '14') and birth-year categories
+(younger kids routinely play up). Rankings give `overall_rank`,
 `age_group_rank` (per gender+category), and `gender_rank`. The rankings UI has separate
 category and gender selects; category-only lists are ordered by `overall_rank` and numbered 1..n.
 İ-KORT publishes klasman lists only from 12 yaş (KLASMAN_12 = the two 12-yaş birth years), so

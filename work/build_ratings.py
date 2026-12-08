@@ -158,17 +158,22 @@ def load_birth_dates(path: Path = BIRTH_DATES_PATH) -> dict[int, date]:
     return out
 
 
-SEASON_CATEGORIES = (8, 9, 10, 12, 14)  # current TTF categories (11 yaş last ran in 2021)
+CATEGORY_WINDOW_DAYS = 365
 
 
-def season_category(birth_year: int, season_year: int) -> int | None:
-    """TTF age category for a season: the smallest of AGE_GROUPS with age <= category
-    (age = season_year - birth_year). None past 14 yaş."""
-    age = season_year - birth_year
-    for c in SEASON_CATEGORIES:
-        if age <= c:
-            return c
-    return None
+def current_category(played: list[tuple[int, int]], today: int) -> int | None:
+    """The category a player currently plays in: the age group of most of their matches
+    in the last CATEGORY_WINDOW_DAYS (tie -> the one played most recently); with no
+    recent match, the age group of their last match. A one-off match in an older
+    category doesn't move a child out of the category they actually play."""
+    if not played:
+        return None
+    recent = [ag for d, ag in played if d and today - d <= CATEGORY_WINDOW_DAYS]
+    if not recent:
+        return played[-1][1]
+    cnt = Counter(recent)
+    last_seen = {ag: i for i, ag in enumerate(recent)}
+    return max(cnt, key=lambda ag: (cnt[ag], last_seen[ag]))
 
 
 def tier_of(category: str | None) -> str:
@@ -311,6 +316,7 @@ def main() -> int:
     wins = Counter()
     losses = Counter()
     age_groups: dict[int, Counter] = defaultdict(Counter)
+    ag_played: dict[int, list] = defaultdict(list)  # (day ordinal, age group) per match, chronological
     genders_seen: dict[int, Counter] = defaultdict(Counter)
     first_date: dict[int, str] = {}
     last_date: dict[int, str] = {}
@@ -359,6 +365,7 @@ def main() -> int:
                 last_date[pid] = md
             if r["age_group"]:
                 age_groups[pid][r["age_group"]] += 1
+                ag_played[pid].append((day or 0, r["age_group"]))
             if r["gender"]:
                 genders_seen[pid][r["gender"]] += 1
         wins[w] += 1
@@ -375,19 +382,11 @@ def main() -> int:
         for row in cur.execute("SELECT player_id, name, birth_year, gender, club_id, club_name FROM players").fetchall()
     }
 
-    build_year = date.today().year
+    today_ord = date.today().toordinal()
     records = []
     for pid in rating:
         info = meta.get(pid)
-        # Category = the player's own TTF age category this season (by birth year: age
-        # in the build year <= 8/9/10/12/14), so playing up never moves a child out of
-        # their own category. Older / unknown-birth players fall back to the highest
-        # category they played.
-        by = birth.get(pid)
-        by = by.year if isinstance(by, date) else by
-        primary_age = season_category(by, build_year) if by else None
-        if primary_age is None:
-            primary_age = max(age_groups[pid]) if age_groups[pid] else None
+        primary_age = current_category(ag_played[pid], today_ord)
         gender = (info["gender"] if info and info["gender"] else None) or (
             genders_seen[pid].most_common(1)[0][0] if genders_seen[pid] else None
         )
