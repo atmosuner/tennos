@@ -18,6 +18,7 @@ python3 work/scrape_clubs.py                 # -> outputs/clubs.json + club_abbr
 python3 work/resolve_clubs.py                # match "(ABBREV)" -> club via player profiles -> player_club_overrides.json
 python3 work/scrape_players.py               # player directory by birth year -> outputs/players.json (~31k players)
 python3 work/scrape_klasman_puan.py          # İ-KORT klasman puanı history -> klasman_puan table
+python3 work/scrape_klasman_profiles.py      # klasman puanı of players missing from the lists (profile pages)
 python3 work/build_db.py                     # all JSON -> outputs/tennos.db (SQLite)
 python3 work/scrape_birth_dates.py           # full birth dates -> outputs/birth_dates.json (formula only; see below)
 python3 work/build_ratings.py                # Elo -> player_ratings table in tennos.db
@@ -103,8 +104,11 @@ both "highest ever played" (one 14 yaş match made MTB-12 kids '14') and birth-y
 (younger kids routinely play up). Rankings give `overall_rank`,
 `age_group_rank` (per gender+category), and `gender_rank`. The rankings UI has separate
 category and gender selects; category-only lists are ordered by `overall_rank` and numbered 1..n.
-İ-KORT publishes klasman lists only from 12 yaş (KLASMAN_12 = the two 12-yaş birth years), so
-younger players have no klasman puanı.
+İ-KORT's klasman lists only hold the two birth years of each category (KLASMAN_12 = the 12-yaş
+years), so younger kids playing up are missing there; `scrape_klasman_profiles.py` reads their
+"Genel Klasman Puanı/Sırası" from profile pages (same numbers as the lists) into
+`type='KLASMAN_GENEL'` rows for the latest list week (players with a 12/14 yaş match in 365 d
+and no list row; refresh runs it, ~800 fetches once per published week).
 When the rankings API is called with `age_group` filter, `wins`/`losses` are computed
 from matches in that age group only (not career totals).
 

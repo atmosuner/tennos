@@ -356,6 +356,13 @@ def main() -> int:
             kp_cmd.append("--no-ssl-verify")
         if not run(kp_cmd, args.dry_run):
             print(f"klasman_puan {kp_year} başarısız — eski puanlarla devam", file=sys.stderr)
+    # Players playing 12/14 yaş but not on the lists (e.g. 2016-born playing up): their
+    # klasman puanı from profile pages, once per published list week.
+    kpp_cmd = [sys.executable, str(WORK / "scrape_klasman_profiles.py")]
+    if args.no_ssl_verify:
+        kpp_cmd.append("--no-ssl-verify")
+    if not run(kpp_cmd, args.dry_run):
+        print("klasman profilleri başarısız — devam", file=sys.stderr)
     print("\n[build_ratings]")
     if not run([sys.executable, str(WORK / "build_ratings.py")], args.dry_run):
         return 1

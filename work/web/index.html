@@ -1781,15 +1781,15 @@ async function player(id){
     // Split by type
     const byType={};
     hist.forEach(r=>{(byType[r.type]=byType[r.type]||[]).push(r);});
-    const palette={'KLASMAN_12':'#3b82f6','KLASMAN_14':'#f97316'};
+    const palette={'KLASMAN_12':'#3b82f6','KLASMAN_14':'#f97316','KLASMAN_GENEL':'#16a34a'};
     const datasets=Object.entries(byType).sort(([a],[b])=>a<b?-1:1).map(([type,rows])=>{
       const rowMap={};
       rows.forEach(r=>rowMap[`${r.year}_${String(r.week).padStart(2,'0')}`]=r.puan);
       return{
-        label:type.replace('KLASMAN_','')+ ' Yaş',
+        label:type==='KLASMAN_GENEL'?'Genel (profil)':type.replace('KLASMAN_','')+ ' Yaş',
         data:allKeys.map(k=>rowMap[k]??null),
         borderColor:palette[type]||'#888',
-        borderWidth:2,pointRadius:0,fill:false,tension:.3,spanGaps:false,
+        borderWidth:2,pointRadius:type==='KLASMAN_GENEL'?3:0,fill:false,tension:.3,spanGaps:type==='KLASMAN_GENEL',
       };
     });
     new window.Chart($('#klasmanChart'),{
