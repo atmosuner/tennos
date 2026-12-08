@@ -162,7 +162,7 @@ MU_START = 1500.0
 MU_SCALE = 160.0
 # build_ratings.py constants the Elo report needs (tier + score-margin multipliers);
 # mirrored by ELO_RPT in web/index.html.
-ELO_RPT = {"MOV_BETA": 0.75, "MOV_MEAN": 0.53, "GAMMA": 0.3,
+ELO_RPT = {"MOV_BETA": 0.4, "MOV_MEAN": 0.53, "GAMMA": 0.3, "SCORE_ALPHA": 0.5, "SCORE_GAMMA": 1.25, "SCORE_FLOOR": 0.2,
            "W": {"super": 1.0, "k1": 0.68, "k2": 0.5, "hs": 0.22},
            "SUPER": {"MTB", "Milli Takım Belirleme", "Türkiye Şampiyonası", "Super kategori", "Süper Kategori"}}
 # Age growth, = build_ratings REF_AGE / A_YOUNG / A_OLD / AGE_BREAK. A rating is the
@@ -181,6 +181,14 @@ MU_W = {"h2h": (0.3, 1.5), "common": (0.4, 3.0), "club": (0.0, 3.0), "form": (0.
 MU_ADJ_CAP = 0.8    # max log-odds shift per correction
 MU_TOTAL_CAP = 0.8  # max total shift
 MU_FORM_N = 10
+# Score-aware residuals for the h2h / common-opponent / form corrections: how much better
+# or worse the player did than expected *in games*, not just win/loss. MU_GEXP[i] = mean own
+# game share when the Elo expectation is in [i/20, (i+1)/20) (fit on older matches);
+# MU_SHARE_C scales the share residual to the spread of (won - expected). Backtest (8 Dec
+# 2026, last 6 months, 8k matches): log-loss 0.4365 -> 0.4301 on top of score-aware Elo;
+# matches with a common opponent 0.4049 -> 0.3979. Club correction keeps win/loss.
+MU_GEXP = [0.14, 0.243, 0.287, 0.326, 0.362, 0.386, 0.414, 0.439, 0.462, 0.491, 0.509, 0.538, 0.561, 0.586, 0.614, 0.638, 0.674, 0.713, 0.757, 0.86]
+MU_SHARE_C = 1.77
 
 
 def day_num(d: str | None) -> int | None:
@@ -192,11 +200,16 @@ def day_num(d: str | None) -> int | None:
 
 
 def mu_history(rows) -> list[dict]:
-    """rows: (match_date, rating_before, rating_after, opponent_id, won, expected), chronological."""
+    """rows: (match_date, rating_before, rating_after, opponent_id, won, expected[, game_share]),
+    chronological. resid = won - expected; sres = score-aware residual (falls back to resid)."""
     out = []
-    for md, before, after, opp, won, exp in rows:
+    for row in rows:
+        md, before, after, opp, won, exp = row[:6]
+        share = row[6] if len(row) > 6 else None
         e = min(max(exp, 0.02), 0.98)
-        out.append({"day": day_num(md), "opp": opp, "won": won, "resid": won - exp,
+        sres = (MU_SHARE_C * (share - MU_GEXP[min(19, max(0, int(exp * 20)))])
+                if share is not None else won - exp)
+        out.append({"day": day_num(md), "opp": opp, "won": won, "resid": won - exp, "sres": sres,
                     "before": before, "after": after,
                     "oppR": before + MU_SCALE * math.log10(1 / e - 1)})
     return out
@@ -257,21 +270,21 @@ def matchup_model(ha: list[dict], hb: list[dict], a: int, b: int,
     feats = {}
 
     h2h = [r for r in ha if r["opp"] == b]
-    feats["h2h"] = mu_shrunk([(w(r), r["resid"]) for r in h2h], MU_W["h2h"][1])
+    feats["h2h"] = mu_shrunk([(w(r), r["sres"]) for r in h2h], MU_W["h2h"][1])
 
     common = ({r["opp"] for r in ha} & {r["opp"] for r in hb}) - {a, b}
     cma = [r for r in ha if r["opp"] in common]
     cmb = [r for r in hb if r["opp"] in common]
-    feats["common"] = (mu_shrunk([(w(r), r["resid"]) for r in cma], MU_W["common"][1])
-                       - mu_shrunk([(w(r), r["resid"]) for r in cmb], MU_W["common"][1]))
+    feats["common"] = (mu_shrunk([(w(r), r["sres"]) for r in cma], MU_W["common"][1])
+                       - mu_shrunk([(w(r), r["sres"]) for r in cmb], MU_W["common"][1]))
 
     ca = [r for r in ha if club_b and r["opp"] != b and club_of.get(r["opp"]) == club_b]
     cb = [r for r in hb if club_a and r["opp"] != a and club_of.get(r["opp"]) == club_a]
     feats["club"] = (mu_shrunk([(w(r), r["resid"]) for r in ca], MU_W["club"][1])
                      - mu_shrunk([(w(r), r["resid"]) for r in cb], MU_W["club"][1]))
 
-    feats["form"] = (mu_shrunk([(1, r["resid"]) for r in ha[-MU_FORM_N:]], MU_W["form"][1])
-                     - mu_shrunk([(1, r["resid"]) for r in hb[-MU_FORM_N:]], MU_W["form"][1]))
+    feats["form"] = (mu_shrunk([(1, r["sres"]) for r in ha[-MU_FORM_N:]], MU_W["form"][1])
+                     - mu_shrunk([(1, r["sres"]) for r in hb[-MU_FORM_N:]], MU_W["form"][1]))
 
     adj = {k: max(-MU_ADJ_CAP, min(MU_ADJ_CAP, MU_W[k][0] * 4 * v)) for k, v in feats.items()}
     total = max(-MU_TOTAL_CAP, min(MU_TOTAL_CAP, sum(adj.values())))
@@ -326,7 +339,7 @@ def mu_common_list(cma: list[dict], cmb: list[dict]) -> dict:
 
 def mu_load_history(conn: sqlite3.Connection, pid: int) -> list[dict]:
     rows = conn.execute(
-        "SELECT match_date, rating_before, rating_after, opponent_id, won, expected FROM player_rating_history "
+        "SELECT match_date, rating_before, rating_after, opponent_id, won, expected, game_share FROM player_rating_history "
         "WHERE player_id=? ORDER BY rowid", (pid,)).fetchall()
     return mu_history([tuple(r) for r in rows])
 
@@ -601,7 +614,15 @@ class Handler(BaseHTTPRequestHandler):
                     share = a / (a + b) if m["p1_id"] == m["winner_id"] else b / (a + b)  # winner's share, as build_ratings
             margin_mult = 1.0 if share is None else (1 - R["MOV_BETA"]) + R["MOV_BETA"] * (2 * share - 1) / R["MOV_MEAN"]
             delta = h["rating_after"] - h["rating_before"]
-            res = (1 if h["won"] else 0) - h["expected"]
+            won = 1 if h["won"] else 0
+            if share is None:
+                mscore = float(won)
+            else:
+                own = share if won else 1 - share
+                mscore = (1 - R["SCORE_ALPHA"]) * won + R["SCORE_ALPHA"] * min(1.0, max(0.0, 0.5 + R["SCORE_GAMMA"] * (own - 0.5)))
+            res = mscore - h["expected"]
+            floor = R["SCORE_FLOOR"] * (won - h["expected"])
+            clipped = (res < floor) if won else (res > floor)  # build_ratings' floor binds: step = floor
             opp = h["opponent_id"]
             if opp not in names:
                 nm = conn.execute("SELECT name FROM players WHERE player_id=?", (opp,)).fetchone()
@@ -616,7 +637,8 @@ class Handler(BaseHTTPRequestHandler):
                 "category": cat, "tier": tier, "stage": m["stage"] if m else None, "ageGroup": m["age_group"] if m else None,
                 "score": build_score(conn, m["match_id"], m["p1_id"] == pid) if m else "",
                 "share": share, "tierMult": tier_mult, "marginMult": margin_mult,
-                "k": delta / (res * tier_mult * margin_mult) if abs(res) > 0.02 else None,
+                "matchScore": mscore, "clipped": clipped,
+                "k": (lambda d: delta / (d * tier_mult * margin_mult) if abs(d) > 0.004 else None)(floor if clipped else res),
             })
             prev = h["rating_after"]
         cohort = active = []

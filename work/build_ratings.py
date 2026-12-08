@@ -23,9 +23,17 @@ Junior-specific model (Dec 2026 rework; every knob below was picked by backtest 
   KAPPA * q * g(RD_opp) * RD'^2, so newcomers and players back from a break move fast and
   established ones slowly — replaces the old fixed "first 60 matches / 6-month gap" K rules.
   The stored `expected` is the plain Elo probability (no RD), as used for prediction.
-* **Score margin.** K is scaled by the game-share margin (6-0 6-0 counts more than
-  7-6 6-7 10-8): mult = (1 - MOV_BETA) + MOV_BETA * margin / MOV_MEAN. A match tiebreak
-  counts as one game. Shares are format-independent, so 2X4 needs no special casing.
+* **Score margin.** Two parts. (1) K is scaled by the game-share margin (6-0 6-0 counts
+  more than 7-6 6-7 10-8): mult = (1 - MOV_BETA) + MOV_BETA * margin / MOV_MEAN.
+  (2) The match score itself is partly continuous: score = (1 - SCORE_ALPHA) * won +
+  SCORE_ALPHA * clip(0.5 + SCORE_GAMMA * (own game share - 0.5)), so a tight loss to a much
+  stronger player scores near what was expected. The step is then bounded (owner's rules):
+  the winner never loses points and the loser never gains, and each moves by at least
+  SCORE_FLOOR x the plain win/loss step — a close loss costs little but never nothing, a
+  laboured win over a much weaker player still gains a little. (UTR/WTN let a loser gain;
+  the owner rejected both that and a zero-cost loss.) Floor 0.2 costs ~0.0008 log-loss.
+  A match tiebreak counts as one game. Shares are format-independent, so 2X4 needs no
+  special casing. Backtest (Dec 2026): test log-loss 0.4032 -> 0.3963.
 * **Tournament tier.** K x (tier weight / weekend weight) ** TIER_GAMMA, tier weights from
   TTF's 2026 puan talimatı champion points (Süper/MTB/TŞ 1.0, Kat.1 0.68, Kat.2 0.5,
   Haftasonu 0.22).
@@ -35,8 +43,9 @@ age spread; expected() and anything that turns a rating gap into a probability (
 / dbApi matchup model) must use the same SCALE.
 
 player_rating_history stores, per player per match, rating_before (incl. age drift),
-rating_after and the Elo expected score, so downstream code reads residuals (won - E)
-directly instead of reverse-engineering K.
+rating_after, the Elo expected score and the player's own game share (NULL if unknown),
+so downstream code reads residuals (won - E, share-based) directly instead of
+reverse-engineering K.
 
 Idempotent: drops and rebuilds the player_ratings table on every run.
 
@@ -74,12 +83,15 @@ ACT_FMAX = 1.5           # ... and with >= ACT_NSAT
 RD_START = 100.0         # rating deviation of a new player
 RD_MIN = 60.0            # floor after many matches
 RD_GROWTH = 4.8          # RD^2 grows by RD_GROWTH^2 per idle day
-KAPPA = 1.1              # step-size scale on the Glicko update
+KAPPA = 1.4              # step-size scale on the Glicko update
 RANK_ACTIVE_DAYS = 365   # ranks (overall/gender/age group) only for players active this recently
 ADJ_ACTIVE_DAYS = 365    # display only: percentile pool = played within this many days
 ADJ_WINDOW_YEARS = 0.5   # ... and born within +-6 months of the player (same gender)
 ADJ_MIN_N = 15           # smaller pools get no percentile
-MOV_BETA = 0.75
+MOV_BETA = 0.4
+SCORE_ALPHA = 0.5        # weight of the game share in the match score (rest = win/loss)
+SCORE_GAMMA = 1.25       # game share -> score stretch: clip(0.5 + GAMMA * (share - 0.5))
+SCORE_FLOOR = 0.2        # winner gains / loser loses at least this x the plain win/loss step
 MOV_MEAN = 0.53          # mean game-share margin (2*share-1) of a completed match
 TIER_GAMMA = 0.3
 TIER_WEIGHT = {"super": 1.0, "k1": 0.68, "k2": 0.5, "hs": 0.22}
@@ -170,12 +182,26 @@ def activity_factor(n_recent: int) -> float:
     return ACT_FMIN + (ACT_FMAX - ACT_FMIN) * min(1.0, n_recent / ACT_NSAT)
 
 
-def glicko_step(r: float, rd: float, r_opp: float, rd_opp: float, score: float, mult: float) -> tuple[float, float]:
-    """One-match Glicko-1 update, step scaled by KAPPA * mult (tier x margin). -> (r, rd)."""
+def match_score(won: int, share: float | None) -> float:
+    """Result as a score in [0, 1]: win/loss blended with own game share (see module doc)."""
+    if share is None:
+        return float(won)
+    f = min(1.0, max(0.0, 0.5 + SCORE_GAMMA * (share - 0.5)))
+    return (1.0 - SCORE_ALPHA) * won + SCORE_ALPHA * f
+
+
+def glicko_step(r: float, rd: float, r_opp: float, rd_opp: float, won: int, score: float,
+                mult: float) -> tuple[float, float]:
+    """One-match Glicko-1 update, step scaled by KAPPA * mult (tier x margin), bounded so the
+    winner gains / the loser loses at least SCORE_FLOOR x the plain win/loss step. -> (r, rd)."""
     g = g_rd(rd_opp)
     e = 1.0 / (1.0 + 10 ** (-g * (r - r_opp) / SCALE))
     denom = 1.0 / (rd * rd) + Q * Q * g * g * e * (1.0 - e)
-    return r + KAPPA * Q * g / denom * mult * (score - e), max(RD_MIN, math.sqrt(1.0 / denom))
+    k = KAPPA * Q * g / denom * mult
+    step = k * (score - e)
+    floor = SCORE_FLOOR * k * (won - e)
+    step = max(step, floor) if won else min(step, floor)
+    return r + step, max(RD_MIN, math.sqrt(1.0 / denom))
 
 
 def margin_mult(share: float | None) -> float:
@@ -306,8 +332,9 @@ def main() -> int:
         mult = TIER_MULT[tier_of(r["category"])] * margin_mult(share)
 
         rdw, rdl = rd[w], rd[l]
-        rating[w], rd[w] = glicko_step(rw, rdw, rl, rdl, 1.0, mult)
-        rating[l], rd[l] = glicko_step(rl, rdl, rw, rdw, 0.0, mult)
+        sw = match_score(1, share)
+        rating[w], rd[w] = glicko_step(rw, rdw, rl, rdl, 1, sw, mult)
+        rating[l], rd[l] = glicko_step(rl, rdl, rw, rdw, 0, 1.0 - sw, mult)
         for pid in (w, l):
             games_played[pid] += 1
             if day:
@@ -324,8 +351,10 @@ def main() -> int:
         wins[w] += 1
         losses[l] += 1
         md = r["match_date"]
-        history.append((w, md, round(rw, 1), round(rating[w], 1), l, 1, round(ew, 4)))
-        history.append((l, md, round(rl, 1), round(rating[l], 1), w, 0, round(1.0 - ew, 4)))
+        sh = None if share is None else round(share, 3)
+        history.append((w, md, round(rw, 1), round(rating[w], 1), l, 1, round(ew, 4), sh))
+        history.append((l, md, round(rl, 1), round(rating[l], 1), w, 0, round(1.0 - ew, 4),
+                        None if sh is None else round(1.0 - sh, 3)))
 
     # player metadata
     meta = {
@@ -441,10 +470,10 @@ def main() -> int:
     cur.execute(
         "CREATE TABLE player_rating_history (player_id INTEGER NOT NULL, match_date TEXT, "
         "rating_before REAL NOT NULL, rating_after REAL NOT NULL, opponent_id INTEGER, won INTEGER, "
-        "expected REAL NOT NULL)"
+        "expected REAL NOT NULL, game_share REAL)"
     )
     cur.executemany(
-        "INSERT INTO player_rating_history VALUES (?,?,?,?,?,?,?)", history
+        "INSERT INTO player_rating_history VALUES (?,?,?,?,?,?,?,?)", history
     )
     cur.execute("CREATE INDEX idx_rh_player ON player_rating_history(player_id)")
     conn.commit()

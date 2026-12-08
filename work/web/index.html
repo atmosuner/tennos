@@ -552,7 +552,7 @@ syncPalBtns();
   let DB=null, SQL=null, detailPromise=null;
   // Cache-bust on schema change: bump DB_SCHEMA_VER whenever the web DB columns/tables
   // change, so returning visitors re-download instead of running new SQL on an old DB.
-  const DB_SCHEMA_VER='2026-12-08-adj2';
+  const DB_SCHEMA_VER='2026-12-08-score2';
   // build_web_db.py strips non-PK indexes from both shipped .db files to cut download
   // size (~35% smaller); rebuild them here so query performance matches the source DB.
   // Keep these lists in sync with build_web_db.py's index drop.
@@ -691,18 +691,20 @@ syncPalBtns();
   // (actual - expected), read from player_rating_history's rating_before/expected
   // columns (build_ratings.py). SCALE must equal build_ratings.SCALE.
   const MU={START:1500,SCALE:160,PROV:30,HALF:180,FORM_N:10,ADJ_CAP:0.8,TOTAL_CAP:0.8,
-    W:{h2h:[0.3,1.5],common:[0.4,3],club:[0,3],form:[0.4,4]}};
+    W:{h2h:[0.3,1.5],common:[0.4,3],club:[0,3],form:[0.4,4]},
+    GEXP:[0.14, 0.243, 0.287, 0.326, 0.362, 0.386, 0.414, 0.439, 0.462, 0.491, 0.509, 0.538, 0.561, 0.586, 0.614, 0.638, 0.674, 0.713, 0.757, 0.86],SHARE_C:1.77};  // = serve.py MU_GEXP / MU_SHARE_C (score-aware residuals)
   function muDay(d){const m=/^(\d{2})\.(\d{2})\.(\d{4})/.exec(d||'');return m?Math.round(Date.UTC(+m[3],+m[2]-1,+m[1])/864e5):null;}
   function muHistory(pid){
-    const rows=Q('SELECT match_date,rating_before,rating_after,opponent_id,won,expected FROM player_rating_history WHERE player_id=? ORDER BY rowid',[pid]);
+    const rows=Q('SELECT match_date,rating_before,rating_after,opponent_id,won,expected,game_share FROM player_rating_history WHERE player_id=? ORDER BY rowid',[pid]);
     return rows.map(r=>{const e=Math.min(Math.max(r.expected,0.02),0.98);
-      return {day:muDay(r.match_date),opp:r.opponent_id,won:r.won,resid:r.won-r.expected,before:r.rating_before,after:r.rating_after,
+      const sres=r.game_share!=null?MU.SHARE_C*(r.game_share-MU.GEXP[Math.min(19,Math.max(0,Math.floor(r.expected*20)))]):r.won-r.expected;
+      return {day:muDay(r.match_date),opp:r.opponent_id,won:r.won,resid:r.won-r.expected,sres,before:r.rating_before,after:r.rating_after,
         oppR:r.rating_before+MU.SCALE*Math.log10(1/e-1)};});
   }
   // = serve.py MU_AGE / mu_age_offset / mu_rating_now (days here are epoch days).
   const MU_AGE={ref:11,young:120,old:96,brk:12.5,act_nsat:8,act_fmin:0.85,act_fmax:1.5};
   // build_ratings.py constants the Elo report needs (tier + score-margin multipliers).
-  const ELO_RPT={SCALE:160,MOV_BETA:0.75,MOV_MEAN:0.53,GAMMA:0.3,W:{super:1,k1:0.68,k2:0.5,hs:0.22},
+  const ELO_RPT={SCALE:160,MOV_BETA:0.4,MOV_MEAN:0.53,GAMMA:0.3,SCORE_ALPHA:0.5,SCORE_GAMMA:1.25,SCORE_FLOOR:0.2,W:{super:1,k1:0.68,k2:0.5,hs:0.22},
     SUPER:['MTB','Milli Takım Belirleme','Türkiye Şampiyonası','Super kategori','Süper Kategori']};
   function muAgeOffset(by,day){const age=(day-Date.UTC(by,6,1)/864e5)/365.25;
     return MU_AGE.young*(Math.min(age,MU_AGE.brk)-MU_AGE.ref)+MU_AGE.old*Math.max(age-MU_AGE.brk,0);}
@@ -720,17 +722,17 @@ syncPalBtns();
       formOppAvg:n?Math.round(last.reduce((s,r)=>s+r.oppR,0)/n):null,
       formResid:n?Math.round(last.reduce((s,r)=>s+r.resid,0)/n*1000)/1000:null};}
   function matchupModel(ha,hb,a,b,clubA,clubB,clubOf,today,byA,byB){
-    const w=r=>r.day?Math.pow(0.5,(today-r.day)/MU.HALF):0.5, wr=r=>[w(r),r.resid];
+    const w=r=>r.day?Math.pow(0.5,(today-r.day)/MU.HALF):0.5, wr=r=>[w(r),r.resid], ws=r=>[w(r),r.sres];
     const ra=muRatingNow(ha,byA,today), rb=muRatingNow(hb,byB,today);
     const base=(ra-rb)*Math.LN10/MU.SCALE, f={};
     const h2h=ha.filter(r=>r.opp===b);
-    f.h2h=muShrunk(h2h.map(wr),MU.W.h2h[1]);
+    f.h2h=muShrunk(h2h.map(ws),MU.W.h2h[1]);
     const ob=new Set(hb.map(r=>r.opp)), common=new Set(ha.map(r=>r.opp).filter(o=>ob.has(o)&&o!==a&&o!==b));
     const cma=ha.filter(r=>common.has(r.opp)), cmb=hb.filter(r=>common.has(r.opp));
-    f.common=muShrunk(cma.map(wr),MU.W.common[1])-muShrunk(cmb.map(wr),MU.W.common[1]);
+    f.common=muShrunk(cma.map(ws),MU.W.common[1])-muShrunk(cmb.map(ws),MU.W.common[1]);
     const ca=ha.filter(r=>clubB&&r.opp!==b&&clubOf.get(r.opp)===clubB), cb=hb.filter(r=>clubA&&r.opp!==a&&clubOf.get(r.opp)===clubA);
     f.club=muShrunk(ca.map(wr),MU.W.club[1])-muShrunk(cb.map(wr),MU.W.club[1]);
-    f.form=muShrunk(ha.slice(-MU.FORM_N).map(r=>[1,r.resid]),MU.W.form[1])-muShrunk(hb.slice(-MU.FORM_N).map(r=>[1,r.resid]),MU.W.form[1]);
+    f.form=muShrunk(ha.slice(-MU.FORM_N).map(r=>[1,r.sres]),MU.W.form[1])-muShrunk(hb.slice(-MU.FORM_N).map(r=>[1,r.sres]),MU.W.form[1]);
     const adj={}; let tot=0;
     for(const k in f){adj[k]=Math.max(-MU.ADJ_CAP,Math.min(MU.ADJ_CAP,MU.W[k][0]*4*f[k]));tot+=adj[k];}
     tot=Math.max(-MU.TOTAL_CAP,Math.min(MU.TOTAL_CAP,tot));
@@ -832,13 +834,15 @@ syncPalBtns();
             if(s.set_type==='matchTiebreak'){if(s.p1_games>s.p2_games)a++;else b++;} else {a+=s.p1_games;b+=s.p2_games;}}
           if(a+b>0) share=m.p1_id===m.winner_id?a/(a+b):b/(a+b);}  // winner's game share, as in build_ratings
         const marginMult=share==null?1:(1-R.MOV_BETA)+R.MOV_BETA*(2*share-1)/R.MOV_MEAN;
-        const delta=h.rating_after-h.rating_before, res=(h.won?1:0)-h.expected;
-        const k=Math.abs(res)>0.02?delta/(res*tierMult*marginMult):null;
+        const delta=h.rating_after-h.rating_before, won=h.won?1:0;
+        const mscore=share==null?won:(1-R.SCORE_ALPHA)*won+R.SCORE_ALPHA*Math.min(1,Math.max(0,0.5+R.SCORE_GAMMA*((won?share:1-share)-0.5)));
+        const res=mscore-h.expected, floor=R.SCORE_FLOOR*(won-h.expected), clipped=won?res<floor:res>floor;  // build_ratings' floor binds
+        const dk=clipped?floor:res, k=Math.abs(dk)>0.004?delta/(dk*tierMult*marginMult):null;
         const row={date:h.match_date,won:!!h.won,expected:h.expected,before:h.rating_before,after:h.rating_after,delta,
           drift:prev==null?0:h.rating_before-prev,opponentId:h.opponent_id,opponentName:nameOf(h.opponent_id),
           opponentRating:h.rating_before+R.SCALE*Math.log10(1/e-1),
           tournamentId:m&&m.tournament_id,tournamentName:m&&m.tname,category:m&&m.category,tier,stage:m&&m.stage,ageGroup:m&&m.age_group,
-          score:m?buildScore(m.match_id,m.p1_id===id):'',share,tierMult,marginMult,k};
+          score:m?buildScore(m.match_id,m.p1_id===id):'',share,tierMult,marginMult,k,matchScore:mscore,clipped};
         prev=h.rating_after; return row;
       });
       const cohort=pr.birth_year?Q(`SELECT player_id FROM player_ratings WHERE birth_year=? AND gender IS ? ORDER BY rating DESC`,[pr.birth_year,pr.gender]):[];
@@ -1260,8 +1264,9 @@ async function home(){
         <p style="margin:0">Reyting oyuncunun <b style="color:var(--txt2)">mutlak gücünü</b> gösterir: kim kimi yener. Çocuklar hızlı geliştiği için yaş da hesaba girer. 11 yaşında başlayan oyuncu <b style="color:var(--txt2)">1500</b> ile başlar; daha küçük başlayan daha düşük, daha büyük başlayan daha yüksek puanla başlar.</p>
         <p style="margin:0"><b style="color:var(--txt2)">Ekranda gösterilen Elo yaşa göredir:</b> her yeni oyuncu yaşı ne olursa olsun <b style="color:var(--txt2)">1500</b> ile başlar, kazandıkça yükselir, kaybettikçe düşer. Aktif oyuncuların ortancası her yaşta 1500 civarındadır; 1800 iyi, 2000 üstü çok iyi demektir. Her 160 puan fark, yaşıt bir rakibe karşı yaklaşık 10'a 1 kazanma şansıdır. Yanındaki yüzde, oyuncunun kendisinden en fazla 6 ay büyük ya da küçük aktif oyuncuların yüzde kaçından iyi olduğunu gösterir. Arka planda yaşla birlikte artan bir <b style="color:var(--txt2)">güç</b> puanı tutulur; farklı yaşlardaki çocuklar arasındaki kazanma olasılıkları bununla hesaplanır.</p>
         <p style="margin:0">Maçlar arasında oyuncunun puanı yaşı ilerledikçe kendiliğinden artar (temel hız <b style="color:var(--txt2)">12,5 yaşa kadar yılda +120, sonra +96</b>). Bu artış oyun sıklığına bağlıdır: son 12 ayda 8 ve daha fazla maç oynayan tam hızın 1,5 katı, hiç oynamayan 0,85 katı gelişir — düzenli oynayan çocuk daha hızlı gelişir, ara veren o kadar gelişmez. Bu sayede büyük yaş grubunda oynayan küçük bir oyuncu, büyüklere kaybedince fazla puan kaybetmez; onları yenerse çok puan kazanır.</p>
-        <p style="margin:0">Her maçta kazanılan ya da kaybedilen puan rakibin gücüne göre değişir. Eşit güçte biriyle oynayan yerleşmiş bir oyuncu yaklaşık <b style="color:var(--txt2)">±22</b> puan kazanır ya da kaybeder. Bu miktar maçın skoruna (6-0 6-0 galibiyeti, 7-6 7-6 galibiyetinden daha çok puan getirir) ve turnuvanın seviyesine (Süper Kategori/MTB/TŞ &gt; Kategori 1 &gt; Kategori 2 &gt; Hafta Sonu) göre artar ya da azalır.</p>
-        <p style="margin:0">Her oyuncunun bir de <b style="color:var(--txt2)">belirsizlik</b> payı vardır (profilde ± ile gösterilir). Yeni başlayan ya da uzun süre oynamayan oyuncunun belirsizliği yüksektir ve puanı hızlı değişir (eşit maçta ±47'ye kadar); maç yaptıkça belirsizlik azalır ve puan oturur. Bu, satrançtaki Glicko sistemine benzer.</p>
+        <p style="margin:0">Her maçta kazanılan ya da kaybedilen puan rakibin gücüne göre değişir. Eşit güçte biriyle oynayan yerleşmiş bir oyuncu yaklaşık <b style="color:var(--txt2)">±24</b> puan kazanır ya da kaybeder. Bu miktar maçın skoruna (6-0 6-0 galibiyeti, 7-6 7-6 galibiyetinden daha çok puan getirir) ve turnuvanın seviyesine (Süper Kategori/MTB/TŞ &gt; Kategori 1 &gt; Kategori 2 &gt; Hafta Sonu) göre artar ya da azalır.</p>
+        <p style="margin:0"><b style="color:var(--txt2)">Skor da önemlidir:</b> sonuç yarı yarıya kazanma/kaybetmeye, yarı yarıya alınan oyun payına göre değerlendirilir. Kendinden çok güçlü bir rakibe tiebreak'te kaybeden, beklenenden iyi oynadığı için çok az puan kaybeder; zayıf bir rakibi zorlanarak yenen de az puan alır. Kural nettir: kaybeden asla puan kazanmaz, kazanan asla puan kaybetmez, ve her maçta en az normal değişimin %20'si kadar puan el değiştirir. Elo raporunda bu maçlar "yakın mağlubiyet · asgari kayıp" ya da "zorlu galibiyet · asgari puan" diye işaretlenir.</p>
+        <p style="margin:0">Her oyuncunun bir de <b style="color:var(--txt2)">belirsizlik</b> payı vardır (profilde ± ile gösterilir). Yeni başlayan ya da uzun süre oynamayan oyuncunun belirsizliği yüksektir ve puanı hızlı değişir (eşit maçta ±53'e kadar); maç yaptıkça belirsizlik azalır ve puan oturur. Bu, satrançtaki Glicko sistemine benzer.</p>
         <p style="margin:0">Sadece biten maçlar sayılır — skor girilmemişse, walkover veya emeklilik varsa sayılmaz. Sıralamaya girmek için en az 5 maç gerekir.</p>
       </div>
     </details>`;
@@ -1512,8 +1517,9 @@ function drawEloReport(){
     parts.push(`${tag} — kazanma beklentisi ${eloPct(r.expected)} (rakip ${Math.round(r.opponentRating)}, kendisi ${Math.round(r.before)})`);
     return parts.join('');};
   const chips=r=>`<span class="elo-chip t-${r.tier}">${ELO_TIER[r.tier]} ×${r.tierMult.toFixed(2).replace('.',',')}</span>`+
-    (r.share!=null?`<span class="elo-chip" title="Kazananın oyun payı ${eloPct(r.share)}">skor ×${r.marginMult.toFixed(2).replace('.',',')}</span>`:'')+
-    (r.k!=null?(k=>`<span class="elo-chip" title="Puanın ne kadar hızlı değiştiği: yeni ya da uzun ara vermiş oyuncuda (yüksek belirsizlik) büyük, oturmuş oyuncuda küçük">K ${k}${k>60?' · yüksek belirsizlik':''}</span>`)(eloK(r.k)):'');
+    (r.share!=null?`<span class="elo-chip" title="Kazananın oyun payı ${eloPct(r.share)} · maç puanı ${r.matchScore.toFixed(2).replace('.',',')} (beklenen ${r.expected.toFixed(2).replace('.',',')})">skor ×${r.marginMult.toFixed(2).replace('.',',')}</span>`:'')+
+    (r.clipped?`<span class="elo-chip" title="Skor beklenene yakın ya da daha iyi: kaybeden yalnız asgari puanı (normal kaybın %20'si) kaybeder, kazanan yalnız asgari puanı alır">${r.won?'zorlu galibiyet · asgari puan':'yakın mağlubiyet · asgari kayıp'}</span>`:'')+
+    (r.k!=null?(k=>`<span class="elo-chip" title="Puanın ne kadar hızlı değiştiği: yeni ya da uzun ara vermiş oyuncuda (yüksek belirsizlik) büyük, oturmuş oyuncuda küçük">K ${k}${k>90?' · yüksek belirsizlik':''}</span>`)(eloK(r.k)):'');
   const mcard=r=>`<div class="elo-m"><div class="top"><span class="muted" style="font-size:12px">${esc(r.date)}</span>
       <a href="#/player/${r.opponentId}" style="font-weight:700">${esc(r.opponentName||'')}</a>
       <span style="font-family:var(--font-mono);font-size:12.5px">${esc(r.score||'')}</span><span class="d ${eloCls(r.delta)}">${eloSg(r.delta,1)}</span></div>
@@ -1521,7 +1527,7 @@ function drawEloReport(){
   const best=[...rows].filter(r=>r.delta>0).sort((a,b)=>b.delta-a.delta).slice(0,5);
   const worst=[...rows].filter(r=>r.delta<0).sort((a,b)=>a.delta-b.delta).slice(0,5);
   const topSec=`<div class="elo-sec"><h3>En çok etkileyen maçlar</h3>
-    <p class="sub">Puan değişimi = K × turnuva kademesi × skor farkı × (sonuç − beklenti). Güçlü rakibi, büyük turnuvada, net skorla yenmek en çok kazandırır.</p>
+    <p class="sub">Puan değişimi = K × turnuva kademesi × skor farkı × (maç puanı − beklenti); maç puanı yarı sonuç, yarı oyun payıdır. Güçlü rakibi, büyük turnuvada, net skorla yenmek en çok kazandırır.</p>
     <div class="elo-mt"><div><div class="elo-kick" style="color:var(--win)">En çok kazandıranlar</div>${best.map(mcard).join('')||'<p class="muted">—</p>'}</div>
     <div><div class="elo-kick" style="color:var(--loss)">En çok kaybettirenler</div>${worst.map(mcard).join('')||'<p class="muted">—</p>'}</div></div></div>`;
   // ---- rakip gücüne göre
