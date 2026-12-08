@@ -11,6 +11,7 @@ Run after tournaments have started to pick up new match results:
 from __future__ import annotations
 
 import argparse
+import datetime
 import gzip
 import json
 import os
@@ -343,6 +344,18 @@ def main() -> int:
             bd_cmd.append("--no-ssl-verify")
         if not run(bd_cmd, args.dry_run):
             print("birth_dates scrape başarısız — yıl varsayımıyla devam", file=sys.stderr)
+    # 6c. İ-KORT klasman puanı: fetch every completed week of this year not yet in the
+    # DB (fills gaps, so a missed day catches up). Rows live in tennos.db, which
+    # build_db.py does not drop. In January also finish last year. Failure is non-fatal.
+    print("\n[klasman_puan]")
+    today = datetime.date.today()
+    kp_years = [today.year - 1, today.year] if today.month == 1 else [today.year]
+    for kp_year in kp_years:
+        kp_cmd = [sys.executable, str(WORK / "scrape_klasman_puan.py"), "--year", str(kp_year)]
+        if args.no_ssl_verify:
+            kp_cmd.append("--no-ssl-verify")
+        if not run(kp_cmd, args.dry_run):
+            print(f"klasman_puan {kp_year} başarısız — eski puanlarla devam", file=sys.stderr)
     print("\n[build_ratings]")
     if not run([sys.executable, str(WORK / "build_ratings.py")], args.dry_run):
         return 1

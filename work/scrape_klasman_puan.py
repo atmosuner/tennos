@@ -290,6 +290,9 @@ def main() -> None:
         else:
             max_week = 52
         weeks = list(range(args.from_week, max_week + 1))
+    if not weeks:
+        print(f"year={args.year}: no completed weeks yet — nothing to do")
+        return
 
     combos = [(t, g) for t in TYPES for g in GENDERS]
     total_requests = len(weeks) * len(combos)

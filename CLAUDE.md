@@ -41,8 +41,9 @@ fetches newly-unresolved players), then `build_db.py` + `build_ratings.py` to re
 python3 work/refresh_current.py --no-ssl-verify
 ```
 
-Fetches ikort.com.tr/turnuvalar, re-scrapes active yaş turnuvaları, rebuilds DB + web DB
-in one shot. Run manually when tournament results need updating.
+Fetches ikort.com.tr/turnuvalar, re-scrapes active yaş turnuvaları, fetches any missing
+completed weeks of klasman puanı (public page, no login; current week isn't published yet),
+rebuilds DB + web DB in one shot. Run manually when tournament results need updating.
 
 **Source union:** scrapes two sets merged:
 1. ikort "güncel" tab right now (new + ongoing)
