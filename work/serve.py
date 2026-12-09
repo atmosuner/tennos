@@ -9,7 +9,8 @@ Endpoints:
     GET /api/h2h/{a}/{b}                 head-to-head match list
     GET /api/clubs?q=&limit=             clubs with player/match counts
     GET /api/search?q=                   players + clubs by name
-    GET /api/matchup?p=ID&opps=1,2,3     win probability of p vs each opponent (Analiz)
+    GET /api/matchup?p=ID&opps=1,2,3[&asof=YYYY-MM-DD]  win probability of p vs each opponent (Analiz);
+                                         asof = only matches before that day, ratings aged to it
     GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
 Everything else is served from work/web/ (index.html is the SPA).
 """
@@ -1153,17 +1154,23 @@ class Handler(BaseHTTPRequestHandler):
         from datetime import date
         pid = int(q["p"])
         opps = [int(x) for x in (q.get("opps") or "").split(",") if x.strip().isdigit() and int(x) != pid]
-        today = date.today().toordinal()
+        asof = q.get("asof")
+        today = date.fromisoformat(asof).toordinal() if asof else date.today().toordinal()
+
+        def hist(x):
+            h = mu_load_history(conn, x)
+            return [r for r in h if r["day"] and r["day"] < today] if asof else h
+
         info = {r["player_id"]: dict(r) for r in conn.execute(
             f"""SELECT p.player_id, p.name, p.club_id, p.birth_year, cl.abbrev club_abbrev, cl.name club_name
                 FROM players p LEFT JOIN clubs cl ON cl.club_id=p.club_id
                 WHERE p.player_id IN ({','.join('?' * (len(opps) + 1))})""", [pid, *opps])}
         club_of = {r[0]: r[1] for r in conn.execute("SELECT player_id, club_id FROM players")}
-        ha = mu_load_history(conn, pid)
+        ha = hist(pid)
         me = info.get(pid, {"player_id": pid})
         out = []
         for o in opps:
-            hb = mu_load_history(conn, o)
+            hb = hist(o)
             oi = info.get(o, {})
             m = matchup_model(ha, hb, pid, o, me.get("club_id"), oi.get("club_id"), club_of, today,
                               me.get("birth_year"), oi.get("birth_year"))
