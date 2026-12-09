@@ -343,6 +343,14 @@
   table.an-mini tr.start td{background:var(--panel2)}
   .an-run{display:inline-block;width:46px;height:5px;border-radius:3px;background:var(--line);overflow:hidden;vertical-align:middle;margin-right:7px}
   .an-run i{display:block;height:100%;background:var(--accent)}
+  /* Tooltip — the single pattern for every hint in the app. Any element with title="…"
+     (or data-tip) gets it; the handler at the top of the app script moves title to
+     data-tip so the browser's own bubble never shows. Charts use chartTip() (same look). */
+  .tt{position:fixed;left:0;top:0;z-index:1000;max-width:min(300px,calc(100vw - 16px));padding:7px 10px;border-radius:8px;
+    background:var(--txt);color:var(--panel);font:500 12.5px/1.45 var(--font-body);letter-spacing:.01em;white-space:pre-line;
+    box-shadow:var(--shadow-pop);pointer-events:none;opacity:0;transition:opacity .12s}
+  .tt.on{opacity:1}
+  [data-tip]:not(a):not(button):not(select):not(input):not(tr){cursor:help}
   .an-chip{display:inline-block;padding:2px 8px;border-radius:7px;font-size:12px;font-weight:700;background:var(--panel2);color:var(--dim);white-space:nowrap}
   .an-chip.pos{background:var(--win-soft);color:var(--win)}
   .an-chip.neg{background:var(--loss-soft);color:var(--loss)}
@@ -1160,6 +1168,35 @@ syncPalBtns();
 
 <script>
 const $=s=>document.querySelector(s), app=()=>$('#app');
+// ---------- Tooltip (one pattern app-wide, see .tt CSS) ----------
+// Delegated, so dynamically rendered title="…" attributes work without extra code.
+// Hover/focus shows it; on touch a tap shows it for a few seconds.
+(function(){
+  const tip=document.createElement('div'); tip.className='tt'; tip.setAttribute('role','tooltip');
+  let cur=null, tm=null;
+  const target=t=>t&&t.closest?t.closest('[title],[data-tip]'):null;
+  const text=el=>{ if(el.hasAttribute('title')){const t=el.getAttribute('title'); el.removeAttribute('title'); if(t) el.dataset.tip=t;} return el.dataset.tip||''; };
+  const place=el=>{ const r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+    const x=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8)); let y=r.top-h-8; if(y<8) y=r.bottom+8;
+    tip.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`; };
+  const show=el=>{ const t=text(el); if(!t){hide();return;} if(!tip.isConnected) document.body.append(tip);
+    cur=el; tip.textContent=t; tip.classList.add('on'); place(el); };
+  const hide=()=>{ cur=null; tip.classList.remove('on'); clearTimeout(tm); };
+  document.addEventListener('mouseover',e=>{ const el=target(e.target); if(el!==cur){ el?show(el):hide(); } });
+  document.addEventListener('mouseout',e=>{ if(cur&&!(e.relatedTarget&&cur.contains(e.relatedTarget))&&target(e.relatedTarget)!==cur) hide(); });
+  document.addEventListener('focusin',e=>{ const el=target(e.target); el?show(el):hide(); });
+  document.addEventListener('focusout',hide);
+  document.addEventListener('touchstart',e=>{ const el=target(e.target); if(!el){hide();return;} show(el); clearTimeout(tm); tm=setTimeout(hide,3000); },{passive:true});
+  addEventListener('scroll',hide,true); addEventListener('hashchange',hide);
+})();
+// Chart.js tooltips in the same look as .tt (colors read from the current theme).
+function chartTip(extra){
+  const cs=getComputedStyle(document.documentElement), v=n=>cs.getPropertyValue(n).trim();
+  const font={family:v('--font-body')||'sans-serif',size:12.5};
+  return {backgroundColor:v('--txt'),titleColor:v('--panel'),bodyColor:v('--panel'),footerColor:v('--panel'),
+    titleFont:{...font,weight:'700'},bodyFont:{...font,weight:'500'},padding:{x:10,y:7},cornerRadius:8,
+    caretSize:5,boxPadding:4,borderWidth:0,displayColors:true,...(extra||{})};
+}
 const api=p=>window.dbApi(p);
 const esc=s=>(s==null?'':String(s)).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function pagerHtml(page,pages,fn){
@@ -1806,7 +1843,7 @@ async function player(id){
     const data=hist.map(h=>h.rating_after);
     const isDark=document.documentElement.getAttribute('data-theme')==='dark';
     const accentColor=getComputedStyle(document.documentElement).getPropertyValue('--score-ink').trim()||'#1f8a3b';
-    new window.Chart($('#ratingChart'),{type:'line',data:{labels,datasets:[{data,borderColor:accentColor,borderWidth:2,pointRadius:0,fill:true,backgroundColor:accentColor+'18',tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`Reyting: ${Math.round(ctx.parsed.y)}`}}},scales:{x:{display:false},y:{grid:{color:isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)'},ticks:{color:'var(--dim)',font:{size:11}}}},animation:{duration:600}}});
+    new window.Chart($('#ratingChart'),{type:'line',data:{labels,datasets:[{data,borderColor:accentColor,borderWidth:2,pointRadius:0,fill:true,backgroundColor:accentColor+'18',tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:chartTip({displayColors:false,callbacks:{label:ctx=>`Reyting: ${Math.round(ctx.parsed.y)}`}})},scales:{x:{display:false},y:{grid:{color:isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)'},ticks:{color:'var(--dim)',font:{size:11}}}},animation:{duration:600}}});
   }
   async function drawKlasmanChart(){
     const hist=d.klasmanHistory;
@@ -1850,10 +1887,10 @@ async function player(id){
         interaction:{mode:'index',intersect:false},
         plugins:{
           legend:{display:datasets.length>1,labels:{color:'var(--dim)',font:{size:11},boxWidth:14}},
-          tooltip:{callbacks:{
+          tooltip:chartTip({callbacks:{
             title:ctx=>ctx[0].label,
             label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y!=null?ctx.parsed.y+' puan':'—'}`,
-          }},
+          }}),
         },
         scales:{
           x:{
@@ -3066,7 +3103,7 @@ async function drawCompareChart(da,db,aName,bName,metric){
       {label:bName.split(' ')[0],data:sb,borderColor:'#f97316',borderWidth:2,pointRadius:0,tension:.3,fill:false,spanGaps:true}]},
     options:{responsive:true,maintainAspectRatio:false,parsing:false,interaction:{mode:'nearest',intersect:false},
       plugins:{legend:{labels:{color:'var(--dim)',font:{size:11},boxWidth:14}},
-        tooltip:{callbacks:{title:c=>Math.floor(c[0].parsed.x/xdiv)+'',label:c=>`${c.dataset.label}: ${yround?Math.round(c.parsed.y):c.parsed.y}${unit}`}}},
+        tooltip:chartTip({callbacks:{title:c=>Math.floor(c[0].parsed.x/xdiv)+'',label:c=>`${c.dataset.label}: ${yround?Math.round(c.parsed.y):c.parsed.y}${unit}`}})},
       scales:{x:{type:'linear',grid:{color:isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)'},ticks:{color:'var(--dim)',font:{size:11},maxRotation:0,callback:v=>Math.floor(v/xdiv)}},
         y:{grid:{color:isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)'},ticks:{color:'var(--dim)',font:{size:11}}}},
       animation:{duration:500}}});

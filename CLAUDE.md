@@ -174,6 +174,11 @@ Melbourne) since two are hard court. Controls: 4-swatch row in the sidebar + top
 tournament logos in `work/web/logos/*.svg` on a white chip — trademarked, kept at the
 owner's request.
 
+**Tooltips:** one pattern app-wide. Write hints as plain `title="…"` (or `data-tip`); a
+delegated handler (top of the app script) moves them to `data-tip` and shows the `.tt`
+bubble on hover/focus/tap — never add another tooltip style. Chart.js tooltips use
+`chartTip({...})` for the same look.
+
 **Elo raporu** (profile → click the Elo box, or `#/player/{id}?elo=1`): popup built from
 `/elo_report/{id}` (`api_elo_report` in serve.py ↔ `elo_report` in dbApi). Per match it
 recomputes the tier and score-margin multipliers (`ELO_RPT` constants — keep equal to
