@@ -134,7 +134,7 @@ rebuilds are idempotent.
 `work/serve.py` is a stdlib `http.server` JSON API + static SPA (`work/web/index.html`,
 vanilla JS, hash routing). Endpoints: `/api/stats`, `/api/rankings`, `/api/player/{id}`,
 `/api/h2h/{a}/{b}`, `/api/common/{a}/{b}`, `/api/players`, `/api/tournaments`,
-`/api/tournament/{id}`, `/api/clubs`, `/api/search`, `/api/matchup`, `/api/elo_report/{id}`. Opens DB read-only. Port 8001.
+`/api/tournament/{id}`, `/api/clubs`, `/api/search`, `/api/matchup`, `/api/field_strength`, `/api/elo_report/{id}`. Opens DB read-only. Port 8001.
 Static files under `work/web/` are served by `send_file`, which sets MIME from a small
 extension map (`.html/.js/.css/.svg/.png/.json`) — anything else is `octet-stream`, so a
 new static asset type that must render in-browser (e.g. `.svg`) needs adding there.
@@ -198,6 +198,16 @@ already counts aren't double-counted. H2H, common-opponent and form use *score-a
 club keeps win/loss. `MU_GEXP`/`MU_SHARE_C` identical in serve.py and dbApi.
 Weights were tuned by backtest; if you change them, re-run a backtest (fit on older
 matches, check on the last 6 months) rather than eyeballing.
+Extras on the Analiz screen (display only, never fed into `p`): **sahadaki yerin** (player's
+güç rank vs KS rank in the field; `Alternatif` entrants are excluded from ranks), **saha gücü**
+(top-16 mean `ratingNow` vs `/field_strength` = same age/gender fields of the last 365 days),
+per-opponent **KS vs güç mismatch** chip, **puan kaynağı** (on demand: worker
+`/ikort/{pid}/klasman`, counted rows bucketed K1/K2 · MTB/TŞ/Master · Haftasonu · Gelişim Ligi ·
+Yurtdışı · Çift; cached 24 h in localStorage) and **tablo yolu** (worker
+`/ikort/fixture/{main|eleme}/{groupId}` → bracket slots; `anSimBlock` propagates who-reaches-
+each-slot distributions, player's matches use the Analiz `p`, other pairings plain Elo on
+`ratingNow`; unplayed eleme → main-draw empty slots = mix of eleme group winners). Weekend
+tournaments use round-robin performance groups, so they get no tablo yolu.
 
 Player search (`/search` + `dbApi.search`) joins `clubs` for `club_abbrev`; the compare
 picker shows it in parens after the name, falling back to `(FERDI)` when the player has

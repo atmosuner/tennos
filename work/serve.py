@@ -10,6 +10,7 @@ Endpoints:
     GET /api/clubs?q=&limit=             clubs with player/match counts
     GET /api/search?q=                   players + clubs by name
     GET /api/matchup?p=ID&opps=1,2,3     win probability of p vs each opponent (Analiz)
+    GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
 Everything else is served from work/web/ (index.html is the SPA).
 """
 
@@ -431,6 +432,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_club_vs_club(conn, q))
             elif path == "/api/matchup":
                 self.send_json(self.api_matchup(conn, q))
+            elif path == "/api/field_strength":
+                self.send_json(self.api_field_strength(conn, q))
             elif path.startswith("/api/ikort/") and path.endswith("/klasman"):
                 self.send_json(self.api_ikort_klasman(int(path.split("/")[-2])))
             elif path.startswith("/api/ikort/"):
@@ -1165,7 +1168,8 @@ class Handler(BaseHTTPRequestHandler):
             m = matchup_model(ha, hb, pid, o, me.get("club_id"), oi.get("club_id"), club_of, today,
                               me.get("birth_year"), oi.get("birth_year"))
             out.append({"playerId": o, "name": oi.get("name"), "clubId": oi.get("club_id"),
-                        "clubAbbrev": oi.get("club_abbrev"), **mu_summary(hb, today), **m})
+                        "clubAbbrev": oi.get("club_abbrev"), **mu_summary(hb, today),
+                        "ratingNow": js_round(mu_rating_now(hb, oi.get("birth_year"), today)), **m})
         ids = sorted({c["opp"] for r in out for c in r["commonList"]})
         names = {r[0]: r[1] for r in conn.execute(
             f"SELECT player_id, name FROM players WHERE player_id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
@@ -1173,7 +1177,35 @@ class Handler(BaseHTTPRequestHandler):
             for c in r["commonList"]:
                 c["name"] = names.get(c["opp"])
         out.sort(key=lambda r: r["p"])
-        return {"player": {**me, **mu_summary(ha, today)}, "opponents": out}
+        return {"player": {**me, **mu_summary(ha, today),
+                           "ratingNow": js_round(mu_rating_now(ha, me.get("birth_year"), today))},
+                "opponents": out}
+
+    def api_field_strength(self, conn, q):
+        """/api/field_strength?ag=12&g=Erkek — Analiz 'saha gücü' baseline: for each singles
+        tournament of that age group/gender in the last 365 days, the mean rating_before
+        (at their first match there) of the 16 strongest players who played."""
+        from datetime import date, timedelta
+        cutoff = (date.today() - timedelta(days=365)).strftime("%Y%m%d")
+        rows = conn.execute(
+            """WITH m AS (SELECT tournament_id t, match_date d, winner_id a, loser_id b FROM matches
+                          WHERE result_type='completed' AND is_double=0 AND age_group=? AND gender=?
+                            AND substr(match_date,7,4)||substr(match_date,4,2)||substr(match_date,1,2) >= ?),
+                    pl AS (SELECT t, a pid, d FROM m UNION ALL SELECT t, b, d FROM m)
+               SELECT pl.t, pl.pid, MIN(h.rating_before) r FROM pl
+               JOIN player_rating_history h ON h.player_id=pl.pid AND h.match_date=pl.d
+               GROUP BY pl.t, pl.pid""",
+            (int(q.get("ag") or 0), q.get("g") or "", cutoff)).fetchall()
+        by_t: dict = {}
+        for t, _, r in rows:
+            by_t.setdefault(t, []).append(r)
+        top16 = []
+        for rs in by_t.values():
+            if len(rs) >= 8:
+                rs.sort(reverse=True)
+                top = rs[:16]
+                top16.append(js_round(sum(top) / len(top)))
+        return {"top16": sorted(top16)}
 
     def api_search(self, conn, q):
         term = q.get("q", "").strip()

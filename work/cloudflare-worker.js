@@ -46,7 +46,10 @@ async function tournamentGroups(tid) {
     seen.add(link[1]);
     const cells = [...row.matchAll(/<(?:th|td)\b[^>]*>([\s\S]*?)<\/(?:th|td)>/gi)].map(m => strip(m[1]));
     const count = parseInt(cells[2], 10);
-    groups.push({ groupId: +link[1], name: cells[0] || "", count: Number.isFinite(count) ? count : null });
+    groups.push({
+      groupId: +link[1], name: cells[0] || "", count: Number.isFinite(count) ? count : null,
+      elemeFixture: /turnuvaya-fikstur-eleme\/\d+/.test(row), mainFixture: /turnuva-fikstur\/\d+/.test(row),
+    });
   }
   return { tournamentId: +tid, groups };
 }
@@ -68,6 +71,36 @@ async function participants(gid) {
   }
   return { groupId: +gid, participants: out };
 }
+
+// Draw of one group. kind "main" = turnuva-fikstur (one bracket, one tab per round),
+// "eleme" = turnuvaya-fikstur-eleme (one small bracket per qualifying group). Each bracket
+// is returned as its slots in page order: the n first-round positions, then the n/2
+// second-round entrants, ... down to the winner (2n-1 slots; later ones empty until
+// played). won = the slot's player won the match that slot entered. Empty pid = bye or
+// not yet known.
+function parseFixture(html) {
+  const blocks = [];
+  for (const part of html.split(/id="tournamenttab1"/).slice(1)) {
+    const slots = [];
+    const segs = part.split(/class="\s*tournament-(?=(?:winner)?divbg)/).slice(1);
+    for (const seg of segs) {
+      const a = seg.match(/oyuncu-profil\/(\d+)"[^>]*>([\s\S]*?)<\/a>/);
+      // a segment runs to the next slot, so only trust a link before the next round label
+      slots.push({ pid: a ? +a[1] : null, name: a ? strip(a[2]) : "", won: /^winnerdivbg/.test(seg) });
+    }
+    if (slots.length) blocks.push({ slots });
+  }
+  return blocks;
+}
+
+async function fixture(gid, kind) {
+  const url = kind === "eleme"
+    ? `https://www.ikort.com.tr/turnuvaya-fikstur-eleme/${gid}`
+    : `https://www.ikort.com.tr/turnuva-fikstur/${gid}`;
+  return { groupId: +gid, kind, blocks: parseFixture(await ikortPage(url)) };
+}
+
+export { parseFixture };
 
 export default {
   async fetch(req, env) {
@@ -91,9 +124,11 @@ export default {
       const pathname = new URL(req.url).pathname;
       const mTour = pathname.match(/^\/ikort\/tournament\/(\d+)$/);
       const mPart = pathname.match(/^\/ikort\/participants\/(\d+)$/);
-      if (mTour || mPart) {
+      const mFix = pathname.match(/^\/ikort\/fixture\/(main|eleme)\/(\d+)$/);
+      if (mTour || mPart || mFix) {
         try {
-          const body = mTour ? await tournamentGroups(mTour[1]) : await participants(mPart[1]);
+          const body = mTour ? await tournamentGroups(mTour[1])
+            : mPart ? await participants(mPart[1]) : await fixture(mFix[2], mFix[1]);
           return json(body, 200);
         } catch (e) {
           return json({ error: { message: e.message } }, 502);

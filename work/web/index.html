@@ -297,6 +297,14 @@
   .an-pbar .bar i{display:block;height:100%}
   .an-pbar b{font-family:var(--font-mono);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
   tr.an-row{cursor:pointer} tr.an-row:hover td{background:var(--panel2)}
+  .an-chip.gold{color:var(--gold)} .an-chip.dim{color:var(--dim)}
+  .an-src{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--panel2);margin-top:4px;width:120px}
+  .an-src i{display:block;height:100%}
+  .an-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:6px 0 2px}
+  .an-leg span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c);vertical-align:-1px}
+  .an-path{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0}
+  .an-path table{box-shadow:none;font-size:13.5px} .an-path td,.an-path th{padding:7px 10px}
+  .an-path .num{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
   tr.an-detail td{background:var(--panel2);white-space:normal}
   tr.an-row.open td{background:var(--panel2);border-bottom-color:transparent}
   tr.an-detail>td{padding:6px 16px 18px}
@@ -1069,12 +1077,27 @@ syncPalBtns();
       const ha=muHistory(pid), me=info[pid]||{player_id:pid};
       const out=opps.map(o=>{const hb=muHistory(o),oi=info[o]||{};
         return {playerId:o,name:oi.name||null,clubId:oi.club_id||null,clubAbbrev:oi.club_abbrev||null,...muSummary(hb,today),
-          ...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,muClubOf,today,me.birth_year,oi.birth_year)};});
+          ratingNow:Math.round(muRatingNow(hb,oi.birth_year,today)),...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,muClubOf,today,me.birth_year,oi.birth_year)};});
       const cids=[...new Set(out.flatMap(r=>r.commonList.map(c=>c.opp)))], names={};
       if(cids.length) for(const r of Q(`SELECT player_id,name FROM players WHERE player_id IN (${cids.map(()=>'?').join(',')})`,cids)) names[r.player_id]=r.name;
       for(const r of out) for(const c of r.commonList) c.name=names[c.opp]??null;
       out.sort((x,y)=>x.p-y.p);
-      return {player:{...me,...muSummary(ha,today)},opponents:out};
+      return {player:{...me,...muSummary(ha,today),ratingNow:Math.round(muRatingNow(ha,me.birth_year,today))},opponents:out};
+    },
+    // = serve.py api_field_strength: top-16 mean rating_before of each singles field
+    // (age group + gender) over the last 365 days — Analiz 'saha gücü' baseline.
+    field_strength(q){
+      const d=new Date(Date.now()-365*864e5), cutoff=d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate();
+      const rows=Q(`WITH m AS (SELECT tournament_id t, match_date d, winner_id a, loser_id b FROM matches
+                      WHERE result_type='completed' AND is_double=0 AND age_group=? AND gender=?
+                        AND substr(match_date,7,4)||substr(match_date,4,2)||substr(match_date,1,2) >= ?),
+                pl AS (SELECT t, a pid, d FROM m UNION ALL SELECT t, b, d FROM m)
+           SELECT pl.t, pl.pid, MIN(h.rating_before) r FROM pl
+           JOIN player_rating_history h ON h.player_id=pl.pid AND h.match_date=pl.d
+           GROUP BY pl.t, pl.pid`,[+(q.ag||0),q.g||'',String(cutoff)]);
+      const byT=new Map(); for(const r of rows){if(!byT.has(r.t))byT.set(r.t,[]);byT.get(r.t).push(r.r);}
+      const top16=[]; for(const rs of byT.values()) if(rs.length>=8){rs.sort((a,b)=>b-a);const t=rs.slice(0,16);top16.push(Math.round(t.reduce((s,x)=>s+x,0)/t.length));}
+      return {top16:top16.sort((a,b)=>a-b)};
     }
   };
 
@@ -1085,7 +1108,7 @@ syncPalBtns();
     const r=parts[0];
     // These touch matches/sets/klasman_puan/player_rating_history, only present in the
     // lazily-fetched detail db (see window.ensureDetail in the bootDB block above).
-    const NEEDS_DETAIL=new Set(['rankings','players','player','elo_report','h2h','common','tournament','club_opponents','club_vs_club','matchup']);
+    const NEEDS_DETAIL=new Set(['rankings','players','player','elo_report','h2h','common','tournament','club_opponents','club_vs_club','matchup','field_strength']);
     if(NEEDS_DETAIL.has(r)) await window.ensureDetail();
     if(r==='stats') return ep.stats();
     if(r==='homeInsights') return ep.homeInsights();
@@ -1103,6 +1126,7 @@ syncPalBtns();
     if(r==='club_opponents') return ep.club_opponents(q);
     if(r==='club_vs_club') return ep.club_vs_club(q);
     if(r==='matchup') return ep.matchup(q);
+    if(r==='field_strength') return ep.field_strength(q);
     return {error:'not found'};
   };
 })();
@@ -3247,6 +3271,7 @@ async function anFetch(path){
   return d;
 }
 const anPct=p=>'%'+Math.round(p*100);
+const MU_SCALE_UI=160;  // = MU.SCALE in dbApi / build_ratings SCALE
 const anBucket=o=>o.matches===0?'nodata':o.p>=0.65?'fav':o.p>=0.35?'even':'hard';
 const AN_COL={fav:'var(--win)',even:'var(--gold)',hard:'var(--loss)',nodata:'var(--dim)'};
 
@@ -3346,8 +3371,12 @@ async function anRun(p,t,g){
     if(!player) player=(await api('/matchup'+qs({p,opps:''}))).player;
     const byId=Object.fromEntries(opps.map(x=>[x.playerId,x]));
     const rows=res.map(o=>({...o,ik:byId[o.playerId]||{}}));
-    window._anState={p,t,player,rows,groups,chosen,inList,sort:'hard'};
+    const meIk=parts.find(x=>String(x.playerId)===String(p))||null;
+    window._anState={p,t,player,rows,groups,chosen,inList,meIk,sort:'hard'};
+    anRanks(window._anState);
     anRender();
+    anLoadField(window._anState);
+    anLoadPath(window._anState);
   }catch(e){
     out.innerHTML=`<div class="an-status">Analiz yapılamadı: ${esc(e.message)}<br><span class="muted" style="font-size:13px">ikort'a ulaşılamamış olabilir; biraz sonra tekrar dene.</span></div>`;
   }
@@ -3365,6 +3394,192 @@ function anCommonCell(o){
 }
 function anFormText(r){ if(r==null) return ''; return r>0.05?'Elo beklentisinin üstünde':r<-0.05?'Elo beklentisinin altında':'Elo beklentisine yakın'; }
 
+// Entry-list ranks: güç rank (rated players, ratingNow desc) and KS rank (ikort list
+// order) over every entrant incl. the player when listed. mis = KS rank − güç rank:
+// large positive = stronger than their points (dangerous), negative = points above güç.
+function anRanks(S){
+  const P=S.player, ent=S.rows.map(o=>({id:o.playerId,r:o.matches?o.ratingNow:null,ks:o.ik.ks,durum:o.ik.durum,o}));
+  const me={id:+S.p,r:P.matches?P.ratingNow:null,ks:S.meIk?S.meIk.ks:null,durum:S.meIk?S.meIk.durum:null,o:null};
+  // Alternatif (waiting list) entrants are not in the draw: rank only the real field
+  // (Anatablo + Eleme) when the list has one.
+  const alt=x=>/^Alternatif/i.test(x.durum||''), all0=S.inList?[...ent,me]:ent;
+  const all=all0.filter(x=>!alt(x)).length>=2?all0.filter(x=>!alt(x)):all0;
+  const rank=(arr,key,dir)=>{const m=new Map();arr.filter(x=>x[key]!=null).sort((a,b)=>dir*(a[key]-b[key])).forEach((x,i)=>m.set(x.id,i+1));return m;};
+  const gR=rank(all.includes(me)?all:[...all,me],'r',-1), kR=rank(all,'ks',1);  // güç rank always places the player, listed or not
+  const N=all.length, T=Math.max(4,Math.round(N*0.2));
+  S.N=N; S.alt=all0.length-all.length; S.direct=all.filter(x=>/^Anatablo/i.test(x.durum||'')).length; S.eleme=all.filter(x=>/^Eleme/i.test(x.durum||'')).length;
+  S.meG=gR.get(+S.p)??null; S.meK=kR.get(+S.p)??null; S.gN=gR.size;
+  for(const x of ent){const o=x.o; o.gR=gR.get(x.id)??null; o.kR=kR.get(x.id)??null;
+    o.mis=o.gR!=null&&o.kR!=null?o.kR-o.gR:null; o.misTag=o.mis==null?'':o.mis>=T?'up':o.mis<=-T?'down':'';}
+}
+function anMisChip(o){
+  if(o.misTag==='up') return `<span class="an-chip gold" title="Güç sırası (${o.gR}) klasman sırasından (${o.kR}) çok daha iyi: puanının gösterdiğinden güçlü">puanından güçlü</span>`;
+  if(o.misTag==='down') return `<span class="an-chip dim" title="Klasman sırası (${o.kR}) güç sırasından (${o.gR}) çok daha iyi: puanı gücünden yüksek (az katılımlı turnuva, Gelişim Ligi vb.)">puanı gücünden yüksek</span>`;
+  return '';
+}
+
+// ---- Saha gücü + sahadaki yerin ----
+async function anLoadField(S){
+  const el=$('#anField'); if(!el) return;
+  const ag=anGroupAge(S.chosen.name), gd=anGroupGender(S.chosen.name);
+  const inField=o=>!(S.alt&&/^Alternatif/i.test(o.ik.durum||''));
+  const rs=[...S.rows.filter(o=>o.matches&&inField(o)).map(o=>o.ratingNow), ...(S.inList&&S.player.matches?[S.player.ratingNow]:[])].sort((a,b)=>b-a);
+  const top=rs.slice(0,16), mean=top.length?Math.round(top.reduce((s,x)=>s+x,0)/top.length):null;
+  let base=null; try{ if(ag&&gd) base=(await api('/field_strength'+qs({ag,g:gd}))).top16; }catch(e){}
+  if(!document.body.contains(el)) return;
+  S.field={mean,base,ag,gd}; anFieldCards(S);
+}
+function anFieldCards(S){
+  const el=$('#anField'); if(!el) return;
+  const P=S.player, f=S.field||{}, D=S.direct;
+  const big=(v,sub)=>`<div style="font-family:var(--font-disp);font-size:30px;font-weight:700">${v}${sub?`<span class="tag" style="margin-left:6px">${sub}</span>`:''}</div>`;
+  let verdict='';
+  if(S.meG!=null&&D&&D<S.N){
+    const gIn=S.meG<=D, kIn=S.meK!=null&&S.meK<=D;
+    verdict=gIn&&!kIn?'Güce göre ana tablo seviyesindesin, klasman yüzünden elemede.'
+      :!gIn&&kIn?'Klasmanla ana tablodasın, güce göre çizginin altındasın.'
+      :gIn?'Güce göre de ana tablo seviyesindesin.':`Güce göre ana tablo çizgisinin (${D}) altındasın.`;
+  }
+  const you=`<div class="card"><div class="tag">Sahadaki yerin</div>
+      ${big(S.meG!=null?S.meG+'.':'—',S.meG!=null?`/ ${S.gN} güce göre`:'maç geçmişi yok')}
+      <div class="tag">${S.meK!=null?`KS sırası ${S.meK}`:'KS sırası —'}${D?` · ana tabloya doğrudan ilk ${D}`:''}${S.eleme?` · ${S.eleme} eleme`:''}</div>
+      ${verdict?`<div class="tag">${verdict}</div>`:''}
+      ${S.src&&S.src[S.p]?`<div class="tag" style="margin-top:4px">Puan kaynağın: ${anSrcText(S.src[S.p])}</div>`:''}</div>`;
+  let pctTxt='';
+  if(f.base&&f.base.length>=5&&f.mean!=null){
+    const pct=Math.round(100*f.base.filter(x=>x<f.mean).length/f.base.length);
+    pctTxt=`Son 1 yılın ${f.ag} yaş ${esc(f.gd.toLowerCase())} turnuvalarının %${pct}'inden güçlü (${f.base.length} turnuva)`;
+  }
+  const diff=f.mean!=null&&P.matches?P.ratingNow-f.mean:null;
+  const field=`<div class="card"><div class="tag">Saha gücü · ilk 16 ort.</div>
+      ${big(f.mean??'—','güç')}
+      <div class="tag">${S.N} oyuncu${D?` · ${D} ana tablo`:''}${S.eleme?` · ${S.eleme} eleme`:''}${S.alt?` · ${S.alt} yedek`:''}</div>
+      ${pctTxt?`<div class="tag">${pctTxt}</div>`:''}
+      ${diff!=null?`<div class="tag">Senin gücün ilk 16 ortalamasının ${Math.abs(diff)} ${diff>=0?'üstünde':'altında'}</div>`:''}</div>`;
+  el.innerHTML=you+field;
+}
+
+// ---- Puan kaynağı (ikort profil "Klasman Puan Detayları", sayılan satırlar) ----
+const AN_SRC=[['kat','K1/K2','var(--accent)'],['big','MTB/TŞ/Master','var(--accent-ink)'],['hs','Haftasonu','var(--gold)'],
+  ['gl','Gelişim Ligi','var(--loss)'],['intl','Yurtdışı','var(--win)'],['cift','Çift','var(--dim)'],['other','Diğer','var(--line)']];
+function anSrcParse(d){
+  const b={kat:0,big:0,hs:0,gl:0,intl:0,cift:0,other:0}; let sec='';
+  for(const r of (d.rows||[])){
+    if(r.type==='header'){sec=r.cells[0]||'';continue;}
+    if(!r.counted) continue;
+    const c=r.cells, di=c.findIndex(x=>/\d{2}[-./]\d{2}[-./]\d{4}/.test(x)); if(di<0) continue;
+    const name=c[di+1]||'', type=c[di+3]||'', tek=parseInt(c[di+4],10)||0, cift=parseInt(c[di+5],10)||0;
+    if(/Çift Yaş/i.test(sec)){b.cift+=cift;continue;}
+    const t=type+' '+name;
+    const k=/GEL[İI]ŞİM L[İI]G|IL_BIRINC|B[ÖO]LGE/i.test(t)?'gl':/^Haftasonu/i.test(type)?'hs':/Kategori\s*[12]/i.test(type)?'kat'
+      :/Milli Tak|MTB|Türkiye Şampiyon|Master|S[üu]per/i.test(t)?'big':/\bTE\d|ITF|Tennis Europe|Uluslararas/i.test(t)?'intl':'other';
+    b[k]+=tek;
+  }
+  b.total=Object.values(b).reduce((s,x)=>s+x,0); return b;
+}
+function anSrcText(b){ if(!b||!b.total) return '0 puan';
+  return AN_SRC.filter(([k])=>b[k]).map(([k,l])=>`${l} ${b[k]}`).join(' · '); }
+function anSrcBar(b){ if(!b||!b.total) return '';
+  return `<div class="an-src" title="${esc(anSrcText(b))}">${AN_SRC.filter(([k])=>b[k]).map(([k,,c])=>`<i style="width:${100*b[k]/b.total}%;background:${c}"></i>`).join('')}</div>`; }
+async function anLoadSrc(){
+  const S=window._anState, btn=$('#anSrcBtn'); if(!S||S.srcLoading) return;
+  S.srcLoading=true; S.src=S.src||{};
+  const ids=[...(S.inList?[S.p]:[]),...S.rows.filter(o=>o.ik.puan>0).map(o=>o.playerId)].map(String).filter(id=>!S.src[id]);
+  const TTL=24*3600e3, local=location.hostname==='localhost'||location.hostname==='127.0.0.1';
+  let done=0, i=0;
+  const one=async id=>{
+    try{ const c=JSON.parse(localStorage.getItem('kpsrc:'+id)||'null');
+      if(c&&Date.now()-c.ts<TTL){S.src[id]=c.b;return;} }catch(e){}
+    try{ const r=await fetch(local?`/api/ikort/${id}/klasman`:`${AI_PROXY_URL}/ikort/${id}/klasman`); const d=await r.json();
+      if(!d.error){const b=anSrcParse(d);S.src[id]=b;try{localStorage.setItem('kpsrc:'+id,JSON.stringify({ts:Date.now(),b}));}catch(e){}} }catch(e){}
+  };
+  const worker=async()=>{while(i<ids.length){const id=ids[i++];await one(id);done++;if(btn)btn.textContent=`Puan kaynakları yükleniyor… ${done}/${ids.length}`;}};
+  await Promise.all([0,1,2,3].map(worker));
+  S.srcLoading=false;
+  if(window._anState!==S) return;
+  const b2=$('#anSrcBtn'); if(b2) b2.remove();
+  $('#anSrcLeg').innerHTML=AN_SRC.map(([,l,c])=>`<span style="--c:${c}">${l}</span>`).join('')+'<span class="muted" style="margin-left:auto">ikort profilindeki sayılan puanlar</span>';
+  anFieldCards(S); anBody();
+}
+
+// ---- Tablo yolu: kura ağacından tur tur rakip ve çıkma olasılığı ----
+// Brackets come as slot lists (first-round positions, then each later round's entrants;
+// see parseFixture in cloudflare-worker.js). Each position carries a distribution over
+// who is there; known later-round slots override it. Player-vs-opponent uses the full
+// Analiz probability, any other pairing plain Elo on ratingNow.
+function anSimBlock(slots,P,init){
+  const n=(slots.length+1)/2; if(!Number.isInteger(Math.log2(n))) return null;
+  const one=pid=>new Map([[pid,1]]);
+  let cur=slots.slice(0,n).map(s=>s.pid?one(s.pid):(init?init():null));
+  const levels=[{dist:cur,slots:slots.slice(0,n)}]; let off=0,size=n;
+  while(size>1){
+    off+=size; const ns=slots.slice(off,off+size/2), nxt=[];
+    for(let j=0;j<size/2;j++){
+      const A=cur[2*j],B=cur[2*j+1],k=ns[j]&&ns[j].pid; let d;
+      if(k) d=one(k); else if(!A&&!B) d=null; else if(!A) d=B; else if(!B) d=A;
+      else{ d=new Map();
+        for(const [x,px] of A){let w=0;for(const [y,py] of B) w+=py*P(x,y);d.set(x,(d.get(x)||0)+px*w);}
+        for(const [y,py] of B){let w=0;for(const [x,px] of A) w+=px*P(y,x);d.set(y,(d.get(y)||0)+py*w);} }
+      nxt.push(d);
+    }
+    cur=nxt; size/=2; levels.push({dist:cur,slots:ns});
+  }
+  return levels;
+}
+function anMyPath(levels,me,label){
+  const j0=levels[0].slots.findIndex(s=>s.pid===me); if(j0<0) return null;
+  const out=[];
+  for(let k=0;k<levels.length-1;k++){
+    const j=j0>>k, reach=(levels[k].dist[j]&&levels[k].dist[j].get(me))||0, opp=levels[k].dist[j^1];
+    const nxt=levels[k+1].slots[j>>1], res=nxt&&nxt.pid?(nxt.pid===me?'W':(reach>0.999?'L':'')):'';
+    out.push({label:label(k),reach,opp:opp?[...opp].sort((a,b)=>b[1]-a[1]):[],res});
+    if(res==='L') break;  // knocked out: later rounds would only show 0%
+  }
+  const L=levels[levels.length-1].dist[0];
+  return {rounds:out,win:(L&&L.get(me))||0};
+}
+async function anLoadPath(S){
+  const el=$('#anPath'), g=S.chosen; if(!el||!(g.elemeFixture||g.mainFixture)) return;
+  el.innerHTML='<div class="an-path muted">Kura ağacı ikort\'tan alınıyor…</div>';
+  let el2=null, main=null;
+  try{
+    [el2,main]=await Promise.all([g.elemeFixture?anFetch(`/ikort/fixture/eleme/${g.groupId}`).catch(()=>null):null,
+      g.mainFixture?anFetch(`/ikort/fixture/main/${g.groupId}`).catch(()=>null):null]);
+  }catch(e){}
+  if(window._anState!==S||!document.body.contains(el)) return;
+  const me=+S.p, pMe=new Map(S.rows.map(o=>[o.playerId,o.p])), R=new Map(S.rows.map(o=>[o.playerId,o.ratingNow]));
+  R.set(me,S.player.ratingNow);
+  const rs=[...R.values()].filter(x=>x!=null).sort((a,b)=>a-b), med=rs.length?rs[rs.length>>1]:1500;
+  const nm=new Map(S.rows.map(o=>[o.playerId,o.name||o.ik.name]));
+  for(const f of [el2,main]) for(const b of (f&&f.blocks)||[]) for(const s of b.slots) if(s.pid&&!nm.has(s.pid)) nm.set(s.pid,s.name);
+  const P=(a,b)=>{ if(a===me&&pMe.has(b)) return pMe.get(b); if(b===me&&pMe.has(a)) return 1-pMe.get(a);
+    const ra=R.get(a)??med, rb=R.get(b)??med; return 1/(1+Math.exp(-(ra-rb)*Math.LN10/MU_SCALE_UI)); };
+  const eb=((el2&&el2.blocks)||[]).map(b=>anSimBlock(b.slots,P)).filter(Boolean);
+  // Main-draw slots still empty while the eleme runs = qualifiers: model them as the
+  // mix of each eleme group's likely winner.
+  let init=null;
+  const elemeDone=eb.every(L=>{const s=L[L.length-1].slots[0];return s&&s.pid;});
+  if(eb.length&&!elemeDone){ const mix=new Map();
+    for(const L of eb){const d=L[L.length-1].dist[0]; if(d) for(const [x,p] of d) mix.set(x,(mix.get(x)||0)+p/eb.length);}
+    init=()=>mix; }
+  const mb=main&&main.blocks&&main.blocks[0]?anSimBlock(main.blocks[0].slots,P,init):null;
+  const mainLbl=n=>k=>{const m=n>>k;return m===2?'Final':m===4?'Yarı final':m===8?'Çeyrek final':`Son ${m}`;};
+  const parts=[];
+  const block=(title,path,endLbl)=>{
+    const opp=r=>{ if(!r.opp.length) return '<span class="muted">bay</span>';
+      return r.opp.slice(0,3).map(([x,p])=>`<a href="#/player/${x}">${esc(nm.get(x)||('#'+x))}</a>${r.opp.length>1?` <span class="muted">%${Math.round(p*100)}</span>`:''} <span class="an-chip ${P(me,x)>=0.5?'pos':'neg'}" title="Bu rakibe karşı kazanma olasılığın">${anPct(P(me,x))}</span>`).join('<br>'); };
+    return `<div class="an-h">${title}</div><table><thead><tr><th>Tur</th><th class="num" title="Bu tura çıkma olasılığın">Çıkma</th><th>Olası rakip (rakip olma ihtimali) · kazanma</th><th>Sonuç</th></tr></thead><tbody>
+      ${path.rounds.map(r=>`<tr><td>${r.label}</td><td class="num">${anPct(r.reach)}</td><td>${opp(r)}</td><td>${r.res==='W'?'<span class="an-chip pos">kazandı</span>':r.res==='L'?'<span class="an-chip neg">elendi</span>':''}</td></tr>`).join('')}
+      <tr class="tot"><td><b>${endLbl}</b></td><td class="num"><b>${anPct(path.win)}</b></td><td></td><td></td></tr></tbody></table>`;
+  };
+  for(const L of eb){const p=anMyPath(L,me,k=>k===L.length-2?'Eleme finali':`Eleme ${k+1}. tur`); if(p) parts.push(block('Eleme yolu',p,'Ana tabloya çıkış'));}
+  if(mb){const n=(main.blocks[0].slots.length+1)/2, p=anMyPath(mb,me,mainLbl(n)); if(p) parts.push(block('Ana tablo yolu',p,'Şampiyonluk'));}
+  const any=((el2&&el2.blocks)||[]).length||(main&&main.blocks&&main.blocks.length);
+  el.innerHTML=parts.length?`<div class="an-path">${parts.join('<div style="height:12px"></div>')}
+      <p class="muted" style="font-size:12px;margin:8px 2px 0">Senin maçların Analiz olasılığıyla, diğer eşleşmeler yalnız güçle hesaplandı. Oynanmış maçlar sonuçlarıyla sabit.${init?' Henüz belli olmayan elemeden gelecek yerler, eleme gruplarının olası kazananlarının karışımı sayıldı.':''}</p></div>`
+    :`<div class="an-path muted">${any?`${esc(S.player.name||'Oyuncu')} kura ağacında yok.`:'Kura henüz çekilmemiş.'}</div>`;
+}
+
 function anRender(){
   const S=window._anState, P=S.player, out=$('#anOut');
   const gp=S.groups.map(x=>`<a href="javascript:void 0" data-g="${x.groupId}" class="${x.groupId===S.chosen.groupId?'on':''}">${esc(x.name)}${x.count!=null?` <span class="muted">${x.count}</span>`:''}</a>`).join('');
@@ -3373,20 +3588,26 @@ function anRender(){
   out.innerHTML=`
     <div class="an-groups">${gp}</div>
     ${S.inList?'':`<div class="an-warn">${esc(P.name||'Oyuncu')} bu grubun katılımcı listesinde yok. Analiz yine de listedeki herkese karşı yapıldı.</div>`}
+    <div class="cards" id="anField"></div>
+    <div id="anPath"></div>
     <div class="cards" id="anCards"></div>
     <div class="filters" style="align-items:center"><h2 style="margin:0" id="anCount"></h2>
+      <button class="btn" id="anSrcBtn" type="button" style="font-size:13px;padding:6px 12px" title="Her rakibin ikort profilinden klasman puanının hangi turnuvalardan geldiğini çeker">Puan kaynaklarını yükle</button>
       <select id="anDurum" style="margin-left:auto"><option value="">Tüm durumlar (${S.rows.length})</option>
         ${catList.map(c=>`<option value="${esc(c)}">${esc(c)} (${cats[c]})</option>`).join('')}</select>
       <select id="anSort">
         <option value="hard">Zor → kolay</option><option value="easy">Kolay → zor</option>
-        <option value="ks">ikort sırası (KS)</option><option value="common">Ortak rakip avantajı</option><option value="elo">Güç</option></select></div>
-    <table><thead><tr><th>Rakip</th><th>Durum</th><th title="Mutlak güç (bugüne yaşlandırılmış): kazanma olasılığı bununla hesaplanır">Güç</th><th>Son 10</th><th>H2H</th><th title="Ortak rakiplere karşı sonuçlar: sen / rakip. Ok, modelin bu nedenle olasılığı yukarı mı aşağı mı çektiğini gösterir.">Ortak rakip</th><th>Kazanma olasılığı</th><th>Güven</th></tr></thead>
+        <option value="ks">ikort sırası (KS)</option><option value="common">Ortak rakip avantajı</option><option value="elo">Güç</option><option value="mis">Puanından güçlü önce</option></select></div>
+    <div class="an-leg" id="anSrcLeg"></div>
+    <table><thead><tr><th>Rakip</th><th>Durum</th><th title="Mutlak güç (bugüne yaşlandırılmış): kazanma olasılığı bununla hesaplanır">Güç</th><th title="ikort klasman puanı · bu listede KS sırası / güç sırası">Klasman</th><th>Son 10</th><th>H2H</th><th title="Ortak rakiplere karşı sonuçlar: sen / rakip. Ok, modelin bu nedenle olasılığı yukarı mı aşağı mı çektiğini gösterir.">Ortak rakip</th><th>Kazanma olasılığı</th><th>Güven</th></tr></thead>
       <tbody id="anBody"></tbody></table>
     <p class="muted" style="font-size:12.5px;margin-top:14px">Model: Elo kazanma olasılığı + H2H, ortak rakipler, rakibin kulübüne karşı sonuçlar ve son 10 maç formu düzeltmeleri.
       Son 6 aydan 8 bin maçlık örnekte geriye dönük test: doğruluk %78,8; olasılıklar yalnız Elo'dan daha isabetli (log-loss 0,464 → 0,441). Satıra tıklayınca döküm açılır.</p>`;
   out.querySelectorAll('.an-groups a').forEach(a=>a.onclick=()=>anGo({g:a.dataset.g,run:'1'}));
   const sel=$('#anSort'); sel.value=S.sort; sel.onchange=()=>{S.sort=sel.value;anBody();};
   const dsel=$('#anDurum'); dsel.value=S.durum||''; dsel.onchange=()=>{S.durum=dsel.value;anBody();};
+  if(S.src&&!S.srcLoading){$('#anSrcBtn').remove();} else $('#anSrcBtn').onclick=anLoadSrc;
+  if(S.field) anFieldCards(S);
   anBody();
 }
 
@@ -3396,7 +3617,7 @@ function anBody(){
   const card=(lbl,n,col,sub)=>`<div class="card"><div class="tag">${lbl}</div><div style="font-family:var(--font-disp);font-size:30px;font-weight:700;color:${col}">${n}</div><div class="tag">${sub}</div></div>`;
   $('#anCards').innerHTML=`
       <div class="card"><div class="tag">${esc(P.name||'')}</div>
-        <div style="font-family:var(--font-disp);font-size:30px;font-weight:700" title="Mutlak güç (bugüne yaşlandırılmış)">${P.rating??'—'}<span class="tag" style="margin-left:6px">güç</span></div>
+        <div style="font-family:var(--font-disp);font-size:30px;font-weight:700" title="Mutlak güç (bugüne yaşlandırılmış)">${P.matches?P.ratingNow:'—'}<span class="tag" style="margin-left:6px">güç</span></div>
         <div class="tag">${P.matches} maç · son 10: ${fmtWL(P.formW,P.formL)}${P.formOppAvg?` · rakip ort. ${P.formOppAvg}`:''}</div>
         <div class="tag">${anFormText(P.formResid)}</div></div>
       ${card('Favori',cnt.fav,AN_COL.fav,'kazanma ≥ %65')}
@@ -3405,7 +3626,8 @@ function anBody(){
       ${cnt.nodata?card('Veri yok',cnt.nodata,AN_COL.nodata,'maç geçmişi yok'):''}`;
   $('#anCount').textContent=`${rows.length} rakip`+(S.durum?` · ${S.durum}`:'');
   const nul=v=>v==null?1e9:v;
-  const by={hard:(a,b)=>a.p-b.p, easy:(a,b)=>b.p-a.p, ks:(a,b)=>nul(a.ik.ks)-nul(b.ik.ks), elo:(a,b)=>(b.rating||0)-(a.rating||0), common:(a,b)=>b.adj.common-a.adj.common}[S.sort];
+  const by={hard:(a,b)=>a.p-b.p, easy:(a,b)=>b.p-a.p, ks:(a,b)=>nul(a.ik.ks)-nul(b.ik.ks), elo:(a,b)=>(b.matches?b.ratingNow:0)-(a.matches?a.ratingNow:0), common:(a,b)=>b.adj.common-a.adj.common,
+    mis:(a,b)=>(b.mis??-1e9)-(a.mis??-1e9)}[S.sort];
   rows.sort(by);
   $('#anBody').innerHTML=rows.map(o=>{
     const b=anBucket(o), nm=o.name||o.ik.name||('#'+o.playerId), club=o.ik.club||o.clubAbbrev||'';
@@ -3413,7 +3635,9 @@ function anBody(){
     return `<tr class="an-row" data-id="${o.playerId}">
       <td><a href="#/player/${o.playerId}" onclick="event.stopPropagation()">${esc(nm)}</a> <span class="muted">${esc(club)}</span></td>
       <td class="muted">${durum}</td>
-      <td>${o.rating??'<span class="muted">—</span>'}</td>
+      <td>${o.matches?o.ratingNow:'<span class="muted">—</span>'}</td>
+      <td><b>${o.ik.puan??'—'}</b> <span class="muted" style="font-size:12px">${o.kR!=null?`KS ${o.kR}`:''}${o.gR!=null?` · güç ${o.gR}`:''}</span> ${anMisChip(o)}
+        ${S.src&&S.src[o.playerId]?anSrcBar(S.src[o.playerId])+(S.src[o.playerId].gl&&S.src[o.playerId].gl/S.src[o.playerId].total>=0.15?` <span class="an-chip dim" title="Klasman puanının bu kadarı Gelişim Ligi takım sonucundan">GL %${Math.round(100*S.src[o.playerId].gl/S.src[o.playerId].total)}</span>`:''):''}</td>
       <td>${o.matches?fmtWL(o.formW,o.formL):'<span class="muted">—</span>'}</td>
       <td>${o.h2hW+o.h2hL?fmtWL(o.h2hW,o.h2hL):'<span class="muted">—</span>'}</td>
       <td>${anCommonCell(o)}</td>
@@ -3440,9 +3664,9 @@ function anToggle(tr){
     return `<tr><td>${lbl}</td><td class="num ${hi==='a'?'hi':''}">${va}</td><td class="num ${hi==='b'?'hi':''}">${vb}</td><td class="num">${e}</td><td class="num">${run(q)}</td></tr>`;};
   const better=(x,y)=>x>y?'a':y>x?'b':'';
   const wl=(w,l)=>w+l?`${w}-${l}`:dash, rate=(w,l)=>w+l?w/(w+l):-1;
-  const ra=P.rating??1500, rb=o.rating??1500;
+  const ra=P.ratingNow??1500, rb=o.ratingNow??1500;
   const rows=[
-    row('Güç', P.rating??'—', o.rating??'yaş*', better(ra,rb), null),
+    row('Güç', P.matches?P.ratingNow:'yaş*', o.matches?o.ratingNow:'yaş*', better(ra,rb), null),
     row('Aralarındaki maçlar', o.h2hW+o.h2hL?o.h2hW:dash, o.h2hW+o.h2hL?o.h2hL:dash, better(o.h2hW,o.h2hL), 'h2h'),
     row(`<span title="Ortak rakiplerden kaçına karşı daha iyi sonuç aldı">Ortak rakip</span>${o.commonCount?` <span class="muted">(${o.commonCount})</span>`:''}`, o.commonCount?o.commonABetter:dash, o.commonCount?o.commonBBetter:dash, better(o.commonABetter,o.commonBBetter), 'common'),
     row('<span title="Karşı tarafın kulübündeki oyunculara karşı sonuç">Kulübe karşı</span>', wl(o.clubW,o.clubL), wl(o.clubBW,o.clubBL), better(rate(o.clubW,o.clubL),rate(o.clubBW,o.clubBL)), 'club'),
@@ -3459,12 +3683,12 @@ function anToggle(tr){
       <td>${c.better==='a'?`<span class="an-chip pos">${esc(me)}</span>`:c.better==='b'?`<span class="an-chip neg">${esc(op)}</span>`:'<span class="an-chip">Eşit</span>'}</td></tr>`).join('')}
     </tbody></table>`:'<p class="muted" style="margin:0">Ortak rakip yok.</p>';
   const det=document.createElement('tr'); det.className='an-detail';
-  det.innerHTML=`<td colspan="8"><div class="an-pin"><div class="an-exp">
+  det.innerHTML=`<td colspan="9"><div class="an-pin"><div class="an-exp">
       <div><div class="an-h">Olasılık nasıl hesaplandı?</div>
         <table class="an-mini an-fixed"><colgroup><col><col class="c-n"><col class="c-n"><col class="c-e"><col class="c-p"></colgroup>
           <thead><tr><th>Faktör</th><th class="num">${esc(me)}</th><th class="num">${esc(op)}</th><th class="num">Etki</th><th class="num"><span class="lg">Olasılık</span><span class="sm">%</span></th></tr></thead>
           <tbody>${rows.join('')}</tbody></table>
-        <p class="muted" style="font-size:12px;margin:6px 2px 0">Elo farkından başlangıç olasılığı çıkar; her satır onu artırır (yeşil) ya da azaltır (kırmızı). Etki yüzde puan.${o.rating==null?' *Maç geçmişi yok, yaşına göre başlangıç puanı varsayıldı.':''}</p></div>
+        <p class="muted" style="font-size:12px;margin:6px 2px 0">Elo farkından başlangıç olasılığı çıkar; her satır onu artırır (yeşil) ya da azaltır (kırmızı). Etki yüzde puan.${!o.matches||!P.matches?' *Maç geçmişi yok, yaşına göre başlangıç puanı varsayıldı.':''}</p></div>
       <div><div class="an-h">Ortak rakipler${cl.length?` · ${cl.length}`:''}</div>${common}</div>
     </div>
     <div style="margin-top:12px"><a class="btn" href="#/compare?a=${S.p}&b=${o.playerId}" style="font-size:13px;padding:6px 12px">${esc(me)} – ${esc(op)} karşılaştır →</a></div></div></td>`;
