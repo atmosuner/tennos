@@ -207,8 +207,10 @@ Yurtdışı · Çift; cached 24 h in localStorage) and **tablo yolu** (worker
 `/ikort/fixture/{main|eleme}/{groupId}` → bracket slots; `anSimBlock` propagates who-reaches-
 each-slot distributions, player's matches use the Analiz `p`, other pairings plain Elo on
 `ratingNow`; unplayed eleme → main-draw empty slots = mix of eleme group winners). Weekend
-tournaments use round-robin performance groups, so they get no tablo yolu. Path table shows "Kurada" (results
-ignored, eleme winners' main slots = their group's forecast) next to "Şu an". For a tournament
+tournaments use round-robin performance groups, so they get no tablo yolu. In the path table, played rounds show the
+probability *at that match* (`/matchup?asof=<match day>`, both sides' earlier tournament matches
+included), unplayed rounds use today's data; one line gives the draw-time forecast (results
+ignored, eleme winners' main slots = their group's forecast, data as of the first day). For a tournament
 that has started, Analiz calls `/matchup?...&asof=<start date>&t=<tid>` (both serve.py and dbApi):
 histories cut to matches before that day (or the tournament's first match if earlier — eleme starts days before ikort's start date) and ratings aged to it, so its results don't leak.
 

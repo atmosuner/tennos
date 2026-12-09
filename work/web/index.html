@@ -3565,18 +3565,17 @@ function anSimBlock(slots,P,init,ignore){
   }
   return levels;
 }
-function anMyPath(levels,me,label,pre){
+function anMyPath(levels,me,label){
   const j0=levels[0].slots.findIndex(s=>s.pid===me); if(j0<0) return null;
   const out=[];
   for(let k=0;k<levels.length-1;k++){
     const j=j0>>k, reach=(levels[k].dist[j]&&levels[k].dist[j].get(me))||0, opp=levels[k].dist[j^1];
     const nxt=levels[k+1].slots[j>>1], res=nxt&&nxt.pid?(nxt.pid===me?'W':(reach>0.999?'L':'')):'';
-    const pr=pre&&pre[k].dist[j]?(pre[k].dist[j].get(me)||0):null;
-    out.push({label:label(k),reach,pre:pr,opp:opp?[...opp].sort((a,b)=>b[1]-a[1]):[],res});
+    out.push({label:label(k),reach,opp:opp?[...opp].sort((a,b)=>b[1]-a[1]):[],res});
     if(res==='L') break;  // knocked out: later rounds would only show 0%
   }
-  const L=levels[levels.length-1].dist[0], L0=pre&&pre[pre.length-1].dist[0];
-  return {rounds:out,win:(L&&L.get(me))||0,preWin:pre?((L0&&L0.get(me))||0):null};
+  const L=levels[levels.length-1].dist[0];
+  return {rounds:out,win:(L&&L.get(me))||0};
 }
 async function anLoadPath(S){
   const el=$('#anPath'), g=S.chosen; if(!el||!(g.elemeFixture||g.mainFixture)) return;
@@ -3587,46 +3586,73 @@ async function anLoadPath(S){
       g.mainFixture?anFetch(`/ikort/fixture/main/${g.groupId}`).catch(()=>null):null]);
   }catch(e){}
   if(window._anState!==S||!document.body.contains(el)) return;
-  const me=+S.p, pMe=new Map(S.rows.map(o=>[o.playerId,o.p])), R=new Map(S.rows.map(o=>[o.playerId,o.ratingNow]));
-  R.set(me,S.player.ratingNow);
-  const rs=[...R.values()].filter(x=>x!=null).sort((a,b)=>a-b), med=rs.length?rs[rs.length>>1]:1500;
-  const nm=new Map(S.rows.map(o=>[o.playerId,o.name||o.ik.name]));
-  for(const f of [el2,main]) for(const b of (f&&f.blocks)||[]) for(const s of b.slots) if(s.pid&&!nm.has(s.pid)) nm.set(s.pid,s.name);
-  const P=(a,b)=>{ if(a===me&&pMe.has(b)) return pMe.get(b); if(b===me&&pMe.has(a)) return 1-pMe.get(a);
-    const ra=R.get(a)??med, rb=R.get(b)??med; return 1/(1+Math.exp(-(ra-rb)*Math.LN10/MU_SCALE_UI)); };
-  const eBlocks=((el2&&el2.blocks)||[]).filter(b=>anSimBlock(b.slots,P));
-  const eb=eBlocks.map(b=>anSimBlock(b.slots,P)), ebPre=eBlocks.map(b=>anSimBlock(b.slots,P,null,true));
-  // Main-draw slots still empty while the eleme runs = qualifiers: model them as the
-  // mix of each eleme group's likely winner.
-  let init=null;
-  const elemeDone=eb.every(L=>{const s=L[L.length-1].slots[0];return s&&s.pid;});
-  if(eb.length&&!elemeDone){ const mix=new Map();
-    for(const L of eb){const d=L[L.length-1].dist[0]; if(d) for(const [x,p] of d) mix.set(x,(mix.get(x)||0)+p/eb.length);}
-    init=s=>s.pid?null:mix; }
-  // As of the draw: a main-draw slot held by an eleme group's winner becomes that group's
-  // forecast winner distribution (still-empty slots: the mix, as above).
-  const winBlock=new Map(); eb.forEach((L,i)=>{const s=L[L.length-1].slots[0]; if(s&&s.pid) winBlock.set(s.pid,i);});
-  const initPre=s=>s.pid?(winBlock.has(s.pid)?ebPre[winBlock.get(s.pid)].at(-1).dist[0]:null):(init?init(s):null);
-  const mSlots=main&&main.blocks&&main.blocks[0]&&main.blocks[0].slots;
-  const mb=mSlots?anSimBlock(mSlots,P,init):null, mbPre=mSlots?anSimBlock(mSlots,P,initPre,true):null;
-  const mainLbl=n=>k=>{const m=n>>k;return m===2?'Final':m===4?'Yarı final':m===8?'Çeyrek final':`Son ${m}`;};
-  const parts=[];
-  const block=(title,path,endLbl)=>{
-    const top=r=>r.opp.slice(0,3);
-    const opp=r=>!r.opp.length?'<span class="muted">bay</span>':top(r).map(([x,p])=>`<div class="opp"><a href="#/player/${x}" title="${esc(nm.get(x)||'')}">${esc(nm.get(x)||('#'+x))}</a>${r.opp.length>1?`<span class="muted" style="font-size:12px" title="Bu turda rakibin olma ihtimali">%${Math.round(p*100)}</span>`:''}</div>`).join('');
-    const win=r=>top(r).map(([x])=>`<div class="wp"><span class="an-chip ${P(me,x)>=0.5?'pos':'neg'}">${anPct(P(me,x))}</span></div>`).join('');
-    const res=r=>r.res==='W'?'<span class="an-chip pos">kazandı</span>':r.res==='L'?'<span class="an-chip neg">elendi</span>':'';
-    const played=path.rounds.some(r=>r.res)||path.rounds.some(r=>r.pre!=null&&Math.abs(r.pre-r.reach)>0.005);
-    const preTd=v=>played?`<td class="num muted">${v==null?'':anPct(v)}</td>`:'';
-    return `<div class="an-h">${title}</div><table><thead><tr><th>Tur</th>${played?'<th class="num" title="Kura çekildiği anda, hiçbir maç oynanmamışken bu tura gelme olasılığın">Kurada</th>':''}<th class="num" title="Oynanmış maçların sonuçlarıyla bu tura gelme olasılığın: kazandığın turlar %100 olur">${played?'Şu an':'Bu tura gelme'}</th><th title="Bu turda karşına çıkabilecek oyuncular; yanındaki yüzde: o oyuncunun rakibin olma ihtimali">Olası rakip · ihtimal</th><th class="num" title="Bu rakibe karşı kazanma olasılığın">Kazanma</th><th></th></tr></thead><tbody>
-      ${path.rounds.map(r=>`<tr><td class="an-nw">${r.label}</td>${preTd(r.pre)}<td class="num">${anPct(r.reach)}</td><td>${opp(r)}</td><td class="num">${win(r)}</td><td class="an-nw">${res(r)}</td></tr>`).join('')}
-      <tr class="tot"><td class="an-nw"><b>${endLbl}</b></td>${preTd(path.preWin)}<td class="num"><b>${anPct(path.win)}</b></td><td></td><td></td><td></td></tr></tbody></table>`;
+  const me=+S.p, nm=new Map(S.rows.map(o=>[o.playerId,o.name||o.ik.name])), ids=new Set();
+  for(const f of [el2,main]) for(const b of (f&&f.blocks)||[]) for(const s of b.slots) if(s.pid){ids.add(s.pid); if(!nm.has(s.pid)) nm.set(s.pid,s.name);}
+  // P(a beats b) from one /matchup result: the player's own matches use the Analiz p,
+  // any other pairing plain Elo on ratingNow.
+  const mkP=(rows,meR)=>{
+    const pMe=new Map(rows.map(o=>[o.playerId,o.p])), R=new Map(rows.map(o=>[o.playerId,o.ratingNow])); R.set(me,meR);
+    const rs=[...R.values()].filter(x=>x!=null).sort((a,b)=>a-b), med=rs.length?rs[rs.length>>1]:1500;
+    return (a,b)=>{ if(a===me&&pMe.has(b)) return pMe.get(b); if(b===me&&pMe.has(a)) return 1-pMe.get(a);
+      const ra=R.get(a)??med, rb=R.get(b)??med; return 1/(1+Math.exp(-(ra-rb)*Math.LN10/MU_SCALE_UI)); };
   };
-  eb.forEach((L,i)=>{const p=anMyPath(L,me,k=>k===L.length-2?'Eleme finali':`Eleme ${k+1}. tur`,ebPre[i]); if(p) parts.push(block('Eleme yolu',p,'Ana tabloya çıkış'));});
-  if(mb){const n=(mSlots.length+1)/2, p=anMyPath(mb,me,mainLbl(n),mbPre); if(p) parts.push(block('Ana tablo yolu',p,'Şampiyonluk'));}
+  const P0=mkP(S.rows,S.player.ratingNow);  // as of the tournament's first day (= the table)
+  // Started tournament: rounds still to play use today's data (in-tournament results included).
+  let P=P0;
+  if(S.asof&&ids.size){
+    el.innerHTML='<div class="an-path muted">Güncel güçler hesaplanıyor…</div>';
+    try{ const d=await api('/matchup'+qs({p:me,opps:[...ids].filter(x=>x!==me).join(',')})); P=mkP(d.opponents,d.player.ratingNow); }catch(e){}
+    if(window._anState!==S||!document.body.contains(el)) return;
+  }
+  const sims=(P,ignore)=>{
+    const eBl=((el2&&el2.blocks)||[]).filter(b=>anSimBlock(b.slots,P));
+    const eb=eBl.map(b=>anSimBlock(b.slots,P,null,ignore));
+    // main-draw slots still empty while the eleme runs = mix of each eleme group's likely winner
+    let mix=null;
+    const elemeDone=((el2&&el2.blocks)||[]).every(b=>b.slots.at(-1).pid);
+    if(eb.length&&(ignore||!elemeDone)){ mix=new Map();
+      for(const L of eb){const d=L.at(-1).dist[0]; if(d) for(const [x,p] of d) mix.set(x,(mix.get(x)||0)+p/eb.length);} }
+    // as of the draw, a slot held by an eleme group's winner = that group's forecast winner
+    const winBlock=new Map(); eBl.forEach((b,i)=>{const w=b.slots.at(-1).pid; if(w) winBlock.set(w,i);});
+    const init=s=>s.pid?(ignore&&winBlock.has(s.pid)?eb[winBlock.get(s.pid)].at(-1).dist[0]:null):mix;
+    const mSlots=main&&main.blocks&&main.blocks[0]&&main.blocks[0].slots;
+    return {eb,mb:mSlots?anSimBlock(mSlots,P,init,ignore):null,n:mSlots?(mSlots.length+1)/2:0,mixed:!!mix&&!ignore};
+  };
+  const now=sims(P,false), pre=sims(P0,true);
+  const mainLbl=n=>k=>{const m=n>>k;return m===2?'Final':m===4?'Yarı final':m===8?'Çeyrek final':`Son ${m}`;};
+  const paths=[];
+  now.eb.forEach((L,i)=>{const p=anMyPath(L,me,k=>k===L.length-2?'Eleme finali':`Eleme ${k+1}. tur`); if(p) paths.push({title:'Eleme yolu',end:'Ana tabloya çıkış',p,pre:anMyPath(pre.eb[i],me,()=>'')});});
+  if(now.mb){const p=anMyPath(now.mb,me,mainLbl(now.n)); if(p) paths.push({title:'Ana tablo yolu',end:'Şampiyonluk',p,pre:pre.mb&&anMyPath(pre.mb,me,()=>'')});}
+  // Played matches: the probability at that match — both histories cut at its day.
+  const played=paths.flatMap(x=>x.p.rounds).filter(r=>r.res&&r.opp.length);
+  if(played.length){
+    let h2h={}; try{ const opps=[...new Set(played.map(r=>r.opp[0][0]))];
+      await Promise.all(opps.map(async o=>{h2h[o]=(await api(`/h2h/${me}/${o}`)).matches||[];})); }catch(e){}
+    await Promise.all(played.map(async r=>{
+      const o=r.opp[0][0], m=(h2h[o]||[]).find(x=>String(x.tournamentId)===String(S.t)), d=m&&/(\d{2})\.(\d{2})\.(\d{4})/.exec(m.date||'');
+      if(!d){r.pAt=P0(me,o);return;}
+      try{ const x=await api('/matchup'+qs({p:me,opps:o,asof:`${d[3]}-${d[2]}-${d[1]}`})); r.pAt=x.opponents[0].p; r.atDate=m.date; r.rMe=x.player.ratingNow; r.rOpp=x.opponents[0].ratingNow; }
+      catch(e){ r.pAt=P0(me,o); }
+    }));
+    if(window._anState!==S||!document.body.contains(el)) return;
+  }
+  const pf=v=>v<0.01&&v>0?'%'+(v*100).toFixed(1).replace('.',','):anPct(v);
+  const chip=v=>`<span class="an-chip ${v>=0.5?'pos':'neg'}">${pf(v)}</span>`;
+  const block=({title,end,p})=>{
+    const top=r=>r.opp.slice(0,3), out=p.rounds.some(r=>r.res==='L');
+    const opp=r=>!r.opp.length?'<span class="muted">bay</span>':top(r).map(([x,q])=>`<div class="opp"><a href="#/player/${x}" title="${esc(nm.get(x)||'')}">${esc(nm.get(x)||('#'+x))}</a>${r.opp.length>1?`<span class="muted" style="font-size:12px" title="Bu turda rakibin olma ihtimali">%${Math.round(q*100)}</span>`:''}</div>`).join('');
+    const win=r=>r.res&&r.pAt!=null?`<div class="wp" title="Maç anındaki verilerle${r.atDate?` (${esc(r.atDate)}; güç ${r.rMe} – ${r.rOpp})`:''}">${chip(r.pAt)}</div>`
+      :top(r).map(([x])=>`<div class="wp">${chip(P(me,x))}</div>`).join('');
+    const res=r=>r.res==='W'?'<span class="an-chip pos">kazandı</span>':r.res==='L'?'<span class="an-chip neg">elendi</span>':'';
+    return `<div class="an-h">${title}</div><table><thead><tr><th>Tur</th><th class="num" title="Oynanmamış turlar için: o tura kadar tüm maçlarını kazanma olasılığın">Bu tura gelme</th><th title="Bu turda karşına çıkabilecek oyuncular; yanındaki yüzde: o oyuncunun rakibin olma ihtimali">Rakip</th><th class="num" title="Oynanmış maçta: maç anındaki olasılık. Oynanmamış turda: güncel verilerle.">Kazanma</th><th></th></tr></thead><tbody>
+      ${p.rounds.map(r=>`<tr><td class="an-nw">${r.label}</td><td class="num">${r.res?'<span class="muted">oynandı</span>':pf(r.reach)}</td><td>${opp(r)}</td><td class="num">${win(r)}</td><td class="an-nw">${res(r)}</td></tr>`).join('')}
+      ${out?'':`<tr class="tot"><td class="an-nw"><b>${end}</b></td><td class="num"><b>${pf(p.win)}</b></td><td></td><td></td><td></td></tr>`}</tbody></table>`;
+  };
+  const preLine=paths.filter(x=>x.pre).map(x=>`${x.end.toLowerCase()} ${pf(x.pre.win)}`).join(' · ');
   const any=((el2&&el2.blocks)||[]).length||(main&&main.blocks&&main.blocks.length);
-  el.innerHTML=parts.length?`<div class="an-path">${parts.join('<div style="height:12px"></div>')}
-      <p class="muted" style="font-size:12px;margin:8px 2px 0">Bu tura gelme: o tura kadar tüm maçlarını kazanma olasılığın. Kurada = hiç maç oynanmamışken tahmin; Şu an = oynanan maçların sonuçlarıyla (kazandığın tur %100, elendiğin turdan sonrası yok). Olası rakip yanındaki yüzde: o oyuncunun o turda rakibin olma ihtimali (karşı taraftaki maçların sonucuna bağlı). Kazanma: o rakibi yenme olasılığın. Senin maçların Analiz olasılığıyla, diğer eşleşmeler yalnız güçle hesaplandı. Oynanmış maçlar sonuçlarıyla sabit.${init?' Henüz belli olmayan elemeden gelecek yerler, eleme gruplarının olası kazananlarının karışımı sayıldı.':''}</p></div>`
+  el.innerHTML=paths.length?`<div class="an-path">${paths.map(block).join('<div style="height:12px"></div>')}
+      ${preLine&&played.length?`<p style="font-size:13px;margin:10px 2px 0">Kura anındaki tahmin (turnuva başındaki verilerle): ${preLine}</p>`:''}
+      <p class="muted" style="font-size:12px;margin:8px 2px 0">Oynanmış maçlarda kazanma olasılığı o maç günündeki verilerle (iki tarafın turnuvadaki önceki maçları dahil); oynanmamış turlar güncel verilerle. Bu tura gelme: o tura kadar tüm maçlarını kazanma olasılığın. Rakip yanındaki yüzde: o oyuncunun o turda rakibin olma ihtimali. Senin maçların Analiz olasılığıyla, diğer eşleşmeler yalnız güçle hesaplandı.${now.mixed?' Henüz belli olmayan elemeden gelecek yerler, eleme gruplarının olası kazananlarının karışımı sayıldı.':''}</p></div>`
     :`<div class="an-path muted">${any?`${esc(S.player.name||'Oyuncu')} kura ağacında yok.`:'Kura henüz çekilmemiş.'}</div>`;
 }
 
