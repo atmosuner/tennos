@@ -302,10 +302,13 @@
   .an-kl{display:flex;gap:6px;align-items:baseline;white-space:nowrap}
   .an-kl+.an-kl{margin-top:3px}
   td.an-nw{white-space:nowrap}
+  .an-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.an-tbl th,table.an-tbl td{white-space:nowrap;padding-left:10px;padding-right:10px}
+  table.an-tbl .an-pbar{min-width:96px} table.an-tbl .an-pbar .bar{max-width:60px}
   #anField{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
   #anField .tag{line-height:1.45}
   #anField .an-src{width:100%;height:8px;margin-top:8px}
-  .an-path td{vertical-align:top}
+  .an-path td{vertical-align:top} .an-path th{white-space:nowrap}
   .an-path .opp{display:flex;gap:6px;align-items:baseline;white-space:nowrap;min-width:0}
   .an-path .opp a{overflow:hidden;text-overflow:ellipsis;max-width:220px}
   .an-path .opp,.an-path .wp{height:24px;display:flex;align-items:center}
@@ -3403,7 +3406,7 @@ function anCommonCell(o){
   if(!o.commonCount) return '<span class="muted">—</span>';
   const a=o.commonABetter, b=o.commonBBetter;
   const [lbl,cls]=a>b?['Sen öndesin','pos']:b>a?['Rakip önde','neg']:['Eşit',''];
-  return `<span class="an-chip ${cls}" title="${o.commonCount} ortak rakip · daha iyi olan: sen ${a}, rakip ${b}, eşit ${o.commonCount-a-b}">${lbl}</span> <span class="muted" style="font-size:12px">${o.commonCount} ortak</span>`;
+  return `<span class="an-chip ${cls}" title="${o.commonCount} ortak rakip · daha iyi olan: sen ${a}, rakip ${b}, eşit ${o.commonCount-a-b}">${lbl}</span> <span class="muted" style="font-size:12px" title="ortak rakip sayısı">${o.commonCount}</span>`;
 }
 function anFormText(r){ if(r==null) return ''; return r>0.05?'Elo beklentisinin üstünde':r<-0.05?'Elo beklentisinin altında':'Elo beklentisine yakın'; }
 
@@ -3591,7 +3594,7 @@ async function anLoadPath(S){
     const opp=r=>!r.opp.length?'<span class="muted">bay</span>':top(r).map(([x,p])=>`<div class="opp"><a href="#/player/${x}" title="${esc(nm.get(x)||'')}">${esc(nm.get(x)||('#'+x))}</a>${r.opp.length>1?`<span class="muted" style="font-size:12px" title="Bu turda rakibin olma ihtimali">%${Math.round(p*100)}</span>`:''}</div>`).join('');
     const win=r=>top(r).map(([x])=>`<div class="wp"><span class="an-chip ${P(me,x)>=0.5?'pos':'neg'}">${anPct(P(me,x))}</span></div>`).join('');
     const res=r=>r.res==='W'?'<span class="an-chip pos">kazandı</span>':r.res==='L'?'<span class="an-chip neg">elendi</span>':'';
-    return `<div class="an-h">${title}</div><table><thead><tr><th>Tur</th><th class="num" title="Bu tura çıkma olasılığın">Çıkma</th><th title="Bu turdaki olası rakiplerin; yanında rakip olma ihtimali">Olası rakip</th><th class="num" title="Bu rakibe karşı kazanma olasılığın">Kazanma</th><th></th></tr></thead><tbody>
+    return `<div class="an-h">${title}</div><table><thead><tr><th>Tur</th><th class="num" title="Bu tura kadar gelme olasılığın">Bu tura gelme</th><th title="Bu turda karşına çıkabilecek oyuncular; yanındaki yüzde: o oyuncunun rakibin olma ihtimali">Olası rakip · ihtimal</th><th class="num" title="Bu rakibe karşı kazanma olasılığın">Kazanma</th><th></th></tr></thead><tbody>
       ${path.rounds.map(r=>`<tr><td class="an-nw">${r.label}</td><td class="num">${anPct(r.reach)}</td><td>${opp(r)}</td><td class="num">${win(r)}</td><td class="an-nw">${res(r)}</td></tr>`).join('')}
       <tr class="tot"><td class="an-nw"><b>${endLbl}</b></td><td class="num"><b>${anPct(path.win)}</b></td><td></td><td></td><td></td></tr></tbody></table>`;
   };
@@ -3599,7 +3602,7 @@ async function anLoadPath(S){
   if(mb){const n=(main.blocks[0].slots.length+1)/2, p=anMyPath(mb,me,mainLbl(n)); if(p) parts.push(block('Ana tablo yolu',p,'Şampiyonluk'));}
   const any=((el2&&el2.blocks)||[]).length||(main&&main.blocks&&main.blocks.length);
   el.innerHTML=parts.length?`<div class="an-path">${parts.join('<div style="height:12px"></div>')}
-      <p class="muted" style="font-size:12px;margin:8px 2px 0">Senin maçların Analiz olasılığıyla, diğer eşleşmeler yalnız güçle hesaplandı. Oynanmış maçlar sonuçlarıyla sabit.${init?' Henüz belli olmayan elemeden gelecek yerler, eleme gruplarının olası kazananlarının karışımı sayıldı.':''}</p></div>`
+      <p class="muted" style="font-size:12px;margin:8px 2px 0">Bu tura gelme: o tura kadar tüm maçlarını kazanma olasılığın. Olası rakip yanındaki yüzde: o oyuncunun o turda rakibin olma ihtimali (karşı taraftaki maçların sonucuna bağlı). Kazanma: o rakibi yenme olasılığın. Senin maçların Analiz olasılığıyla, diğer eşleşmeler yalnız güçle hesaplandı. Oynanmış maçlar sonuçlarıyla sabit.${init?' Henüz belli olmayan elemeden gelecek yerler, eleme gruplarının olası kazananlarının karışımı sayıldı.':''}</p></div>`
     :`<div class="an-path muted">${any?`${esc(S.player.name||'Oyuncu')} kura ağacında yok.`:'Kura henüz çekilmemiş.'}</div>`;
 }
 
@@ -3622,8 +3625,8 @@ function anRender(){
         <option value="hard">Zor → kolay</option><option value="easy">Kolay → zor</option>
         <option value="ks">ikort sırası (KS)</option><option value="common">Ortak rakip avantajı</option><option value="elo">Güç</option><option value="mis">Puanından güçlü önce</option></select></div>
     <div class="an-leg" id="anSrcLeg"></div>
-    <table><thead><tr><th>Rakip</th><th>Durum</th><th title="Mutlak güç (bugüne yaşlandırılmış): kazanma olasılığı bununla hesaplanır">Güç</th><th title="ikort klasman puanı · bu listede KS sırası / güç sırası">Klasman</th><th>Son 10</th><th>H2H</th><th title="Ortak rakiplere karşı sonuçlar: sen / rakip. Ok, modelin bu nedenle olasılığı yukarı mı aşağı mı çektiğini gösterir.">Ortak rakip</th><th>Kazanma olasılığı</th><th>Güven</th></tr></thead>
-      <tbody id="anBody"></tbody></table>
+    <div class="an-scroll"><table class="an-tbl"><thead><tr><th>Rakip</th><th>Durum</th><th title="Mutlak güç (bugüne yaşlandırılmış): kazanma olasılığı bununla hesaplanır">Güç</th><th title="ikort klasman puanı · bu listede KS sırası / güç sırası">Klasman</th><th>Son 10</th><th>H2H</th><th title="Ortak rakiplere karşı sonuçlar: kimin daha iyi olduğu ve ortak rakip sayısı">Ortak rakip</th><th>Kazanma</th><th>Güven</th></tr></thead>
+      <tbody id="anBody"></tbody></table></div>
     <p class="muted" style="font-size:12.5px;margin-top:14px">Model: Elo kazanma olasılığı + H2H, ortak rakipler, rakibin kulübüne karşı sonuçlar ve son 10 maç formu düzeltmeleri.
       Son 6 aydan 8 bin maçlık örnekte geriye dönük test: doğruluk %78,8; olasılıklar yalnız Elo'dan daha isabetli (log-loss 0,464 → 0,441). Satıra tıklayınca döküm açılır.</p>`;
   out.querySelectorAll('.an-groups a').forEach(a=>a.onclick=()=>anGo({g:a.dataset.g,run:'1'}));
@@ -3656,7 +3659,7 @@ function anBody(){
     const b=anBucket(o), nm=o.name||o.ik.name||('#'+o.playerId), club=o.ik.club||o.clubAbbrev||'';
     const durum=o.ik.durum?`${esc(o.ik.durum)}`:'—';
     return `<tr class="an-row" data-id="${o.playerId}">
-      <td><a href="#/player/${o.playerId}" onclick="event.stopPropagation()">${esc(nm)}</a> <span class="muted">${esc(club)}</span></td>
+      <td><a href="#/player/${o.playerId}" onclick="event.stopPropagation()">${esc(nm)}</a>${club?`<div class="muted" style="font-size:12px">${esc(club)}</div>`:''}</td>
       <td class="muted">${durum}</td>
       <td>${o.matches?o.ratingNow:'<span class="muted">—</span>'}</td>
       <td>${anKlCell(o,S)}</td>
