@@ -315,6 +315,8 @@
   .an-path .opp+.opp,.an-path .wp+.wp{margin-top:4px}
   .an-path .wp{white-space:nowrap;justify-content:flex-end}
   .an-path tr.tot td{border-top:2px solid var(--line);background:var(--panel2)}
+  .an-path th.an-grp{text-align:center;padding-bottom:2px;border-bottom:none}
+  .an-path .an-sep{border-left:1px solid var(--line)}
   .an-src i{display:block;height:100%}
   .an-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:6px 0 2px}
   .an-leg span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c);vertical-align:-1px}
@@ -3544,17 +3546,19 @@ async function anLoadSrc(){
 // see parseFixture in cloudflare-worker.js). Each position carries a distribution over
 // who is there; known later-round slots override it. Player-vs-opponent uses the full
 // Analiz probability, any other pairing plain Elo on ratingNow.
-function anSimBlock(slots,P,init,ignore){
-  // init(slot, j) → first-round distribution override (null = default). ignore = forget
-  // played results (later-round slots), i.e. the forecast as of the draw.
+function anSimBlock(slots,P,init,cut=Infinity){
+  // init(slot, j) → first-round distribution override (null = default). cut = how many
+  // later rounds' known entrants to trust (0 = forget all results: the draw-time forecast;
+  // k = results known up to round k, i.e. the picture just before round-k matches).
   const n=(slots.length+1)/2; if(!Number.isInteger(Math.log2(n))) return null;
   const one=pid=>new Map([[pid,1]]);
   let cur=slots.slice(0,n).map((s,j)=>(init&&init(s,j))||(s.pid?one(s.pid):null));
   const levels=[{dist:cur,slots:slots.slice(0,n)}]; let off=0,size=n;
+  let lv=0;
   while(size>1){
-    off+=size; const ns=slots.slice(off,off+size/2), nxt=[];
+    off+=size; lv++; const ns=slots.slice(off,off+size/2), nxt=[];
     for(let j=0;j<size/2;j++){
-      const A=cur[2*j],B=cur[2*j+1],k=!ignore&&ns[j]&&ns[j].pid; let d;
+      const A=cur[2*j],B=cur[2*j+1],k=lv<=cut&&ns[j]&&ns[j].pid; let d;
       if(k) d=one(k); else if(!A&&!B) d=null; else if(!A) d=B; else if(!B) d=A;
       else{ d=new Map();
         for(const [x,px] of A){let w=0;for(const [y,py] of B) w+=py*P(x,y);d.set(x,(d.get(x)||0)+px*w);}
@@ -3585,74 +3589,97 @@ async function anLoadPath(S){
     [el2,main]=await Promise.all([g.elemeFixture?anFetch(`/ikort/fixture/eleme/${g.groupId}`).catch(()=>null):null,
       g.mainFixture?anFetch(`/ikort/fixture/main/${g.groupId}`).catch(()=>null):null]);
   }catch(e){}
-  if(window._anState!==S||!document.body.contains(el)) return;
+  const alive=()=>window._anState===S&&document.body.contains(el);
+  if(!alive()) return;
   const me=+S.p, nm=new Map(S.rows.map(o=>[o.playerId,o.name||o.ik.name])), ids=new Set();
   for(const f of [el2,main]) for(const b of (f&&f.blocks)||[]) for(const s of b.slots) if(s.pid){ids.add(s.pid); if(!nm.has(s.pid)) nm.set(s.pid,s.name);}
+  const oppIds=[...ids].filter(x=>x!==me).join(',');
   // P(a beats b) from one /matchup result: the player's own matches use the Analiz p,
   // any other pairing plain Elo on ratingNow.
   const mkP=(rows,meR)=>{
     const pMe=new Map(rows.map(o=>[o.playerId,o.p])), R=new Map(rows.map(o=>[o.playerId,o.ratingNow])); R.set(me,meR);
     const rs=[...R.values()].filter(x=>x!=null).sort((a,b)=>a-b), med=rs.length?rs[rs.length>>1]:1500;
-    return (a,b)=>{ if(a===me&&pMe.has(b)) return pMe.get(b); if(b===me&&pMe.has(a)) return 1-pMe.get(a);
+    const f=(a,b)=>{ if(a===me&&pMe.has(b)) return pMe.get(b); if(b===me&&pMe.has(a)) return 1-pMe.get(a);
       const ra=R.get(a)??med, rb=R.get(b)??med; return 1/(1+Math.exp(-(ra-rb)*Math.LN10/MU_SCALE_UI)); };
+    f.r=x=>x===me?meR:R.get(x); return f;
   };
+  const Pd={}, getP=async asof=>Pd[asof]||(Pd[asof]=await api('/matchup'+qs({p:me,opps:oppIds,asof})).then(d=>mkP(d.opponents,d.player.ratingNow)));
   const P0=mkP(S.rows,S.player.ratingNow);  // as of the tournament's first day (= the table)
-  // Started tournament: rounds still to play use today's data (in-tournament results included).
-  let P=P0;
-  if(S.asof&&ids.size){
-    el.innerHTML='<div class="an-path muted">Güncel güçler hesaplanıyor…</div>';
-    try{ const d=await api('/matchup'+qs({p:me,opps:[...ids].filter(x=>x!==me).join(',')})); P=mkP(d.opponents,d.player.ratingNow); }catch(e){}
-    if(window._anState!==S||!document.body.contains(el)) return;
-  }
-  const sims=(P,ignore)=>{
-    const eBl=((el2&&el2.blocks)||[]).filter(b=>anSimBlock(b.slots,P));
-    const eb=eBl.map(b=>anSimBlock(b.slots,P,null,ignore));
-    // main-draw slots still empty while the eleme runs = mix of each eleme group's likely winner
-    let mix=null;
-    const elemeDone=((el2&&el2.blocks)||[]).every(b=>b.slots.at(-1).pid);
-    if(eb.length&&(ignore||!elemeDone)){ mix=new Map();
-      for(const L of eb){const d=L.at(-1).dist[0]; if(d) for(const [x,p] of d) mix.set(x,(mix.get(x)||0)+p/eb.length);} }
-    // as of the draw, a slot held by an eleme group's winner = that group's forecast winner
-    const winBlock=new Map(); eBl.forEach((b,i)=>{const w=b.slots.at(-1).pid; if(w) winBlock.set(w,i);});
-    const init=s=>s.pid?(ignore&&winBlock.has(s.pid)?eb[winBlock.get(s.pid)].at(-1).dist[0]:null):mix;
-    const mSlots=main&&main.blocks&&main.blocks[0]&&main.blocks[0].slots;
-    return {eb,mb:mSlots?anSimBlock(mSlots,P,init,ignore):null,n:mSlots?(mSlots.length+1)/2:0,mixed:!!mix&&!ignore};
-  };
-  const now=sims(P,false), pre=sims(P0,true);
+  let P=P0;  // rounds still to play: today's data once the tournament has started
+  if(S.asof&&ids.size){ el.innerHTML='<div class="an-path muted">Güncel güçler hesaplanıyor…</div>';
+    try{ P=await getP(''); }catch(e){} if(!alive()) return; }
+  // Blocks the player is in: eleme group, then main draw. init = first-round override
+  // (main-draw slots still empty while the eleme runs = mix of each group's likely winner;
+  // at the draw, a slot held by a group's eventual winner = that group's forecast).
+  const eBl=((el2&&el2.blocks)||[]).filter(b=>anSimBlock(b.slots,P0));
+  const elemeDone=eBl.every(b=>b.slots.at(-1).pid);
+  const mixOf=(P,cut)=>{ if(!eBl.length) return null; const mix=new Map();
+    for(const b of eBl){const d=anSimBlock(b.slots,P,null,cut).at(-1).dist[0]; if(d) for(const [x,p] of d) mix.set(x,(mix.get(x)||0)+p/eBl.length);} return mix; };
+  const winBlock=new Map(); eBl.forEach((b,i)=>{const w=b.slots.at(-1).pid; if(w) winBlock.set(w,i);});
+  const mainInit=(P,cut)=>{ const mix=cut===0||!elemeDone?mixOf(P,cut):null;
+    return s=>s.pid?(cut===0&&winBlock.has(s.pid)?anSimBlock(eBl[winBlock.get(s.pid)].slots,P,null,0).at(-1).dist[0]:null):mix; };
+  const mSlots=main&&main.blocks&&main.blocks[0]&&main.blocks[0].slots;
   const mainLbl=n=>k=>{const m=n>>k;return m===2?'Final':m===4?'Yarı final':m===8?'Çeyrek final':`Son ${m}`;};
   const paths=[];
-  now.eb.forEach((L,i)=>{const p=anMyPath(L,me,k=>k===L.length-2?'Eleme finali':`Eleme ${k+1}. tur`); if(p) paths.push({title:'Eleme yolu',end:'Ana tabloya çıkış',p,pre:anMyPath(pre.eb[i],me,()=>'')});});
-  if(now.mb){const p=anMyPath(now.mb,me,mainLbl(now.n)); if(p) paths.push({title:'Ana tablo yolu',end:'Şampiyonluk',p,pre:pre.mb&&anMyPath(pre.mb,me,()=>'')});}
-  // Played matches: the probability at that match — both histories cut at its day.
-  const played=paths.flatMap(x=>x.p.rounds).filter(r=>r.res&&r.opp.length);
+  for(const b of eBl){ const L=anSimBlock(b.slots,P), p=anMyPath(L,me,k=>k===L.length-2?'Eleme finali':`Eleme ${k+1}. tur`);
+    if(p) paths.push({title:'Eleme yolu',goal:'Ana tabloya çıkış',p,sim:(P,cut)=>anSimBlock(b.slots,P,null,cut)}); }
+  if(mSlots){ const n=(mSlots.length+1)/2, L=anSimBlock(mSlots,P,mainInit(P,Infinity)), p=anMyPath(L,me,mainLbl(n));
+    if(p) paths.push({title:'Ana tablo yolu',goal:'Şampiyonluk',p,sim:(P,cut)=>anSimBlock(mSlots,P,mainInit(P,cut),cut)}); }
+  const winOf=L=>{const d=L&&L.at(-1).dist[0];return (d&&d.get(me))||0;};
+  // same results, pre-tournament data (for the side-by-side "T. öncesi" chance)
+  const o0=p=>paths.find(x=>x.p===p).sim(P0,Infinity);
+  // Draw-time forecast (data as of the first day, no results) for the whole run.
+  const preEl=paths.find(x=>x.title==='Eleme yolu'), preMain=mSlots?anSimBlock(mSlots,P0,mainInit(P0,0),0):null;
+  // Played rounds: date from the h2h list, then everyone's data as of that day:
+  // that match's probability + the goal chance just before it (results up to that round).
+  const played=paths.flatMap(x=>x.p.rounds.map((r,k)=>({x,r,k}))).filter(o=>o.r.res&&o.r.opp.length);
   if(played.length){
-    let h2h={}; try{ const opps=[...new Set(played.map(r=>r.opp[0][0]))];
-      await Promise.all(opps.map(async o=>{h2h[o]=(await api(`/h2h/${me}/${o}`)).matches||[];})); }catch(e){}
-    await Promise.all(played.map(async r=>{
-      const o=r.opp[0][0], m=(h2h[o]||[]).find(x=>String(x.tournamentId)===String(S.t)), d=m&&/(\d{2})\.(\d{2})\.(\d{4})/.exec(m.date||'');
-      if(!d){r.pAt=P0(me,o);return;}
-      try{ const x=await api('/matchup'+qs({p:me,opps:o,asof:`${d[3]}-${d[2]}-${d[1]}`})); r.pAt=x.opponents[0].p; r.atDate=m.date; r.rMe=x.player.ratingNow; r.rOpp=x.opponents[0].ratingNow; }
-      catch(e){ r.pAt=P0(me,o); }
+    el.innerHTML='<div class="an-path muted">Maç günlerindeki güçler hesaplanıyor…</div>';
+    await Promise.all(played.map(async o=>{
+      const opp=o.r.opp[0][0]; o.r.oppId=opp; o.r.p0=P0(me,opp);
+      try{ const m=((await api(`/h2h/${me}/${opp}`)).matches||[]).find(x=>String(x.tournamentId)===String(S.t));
+        const d=m&&/(\d{2})\.(\d{2})\.(\d{4})/.exec(m.date||''); if(!d) return;
+        const Pk=await getP(`${d[3]}-${d[2]}-${d[1]}`);
+        o.r.date=m.date; o.r.pAt=Pk(me,opp); o.r.rMe=Pk.r(me); o.r.rOpp=Pk.r(opp);
+        o.r.goalBefore=winOf(o.x.sim(Pk,o.k));
+      }catch(e){}
+      try{ o.r.goalBefore0=winOf(o.x.sim(P0,o.k));
+      }catch(e){}
     }));
-    if(window._anState!==S||!document.body.contains(el)) return;
+    if(!alive()) return;
   }
-  const pf=v=>v<0.01&&v>0?'%'+(v*100).toFixed(1).replace('.',','):anPct(v);
-  const chip=v=>`<span class="an-chip ${v>=0.5?'pos':'neg'}">${pf(v)}</span>`;
-  const block=({title,end,p})=>{
+  const pf=v=>v==null?'':v<0.01&&v>0?'%'+(v*100).toFixed(1).replace('.',','):anPct(v);
+  const chip=(v,t)=>v==null?'<span class="muted">—</span>':`<span class="an-chip ${v>=0.5?'pos':'neg'}"${t?` title="${esc(t)}"`:''}>${pf(v)}</span>`;
+  const block=({title,goal,p})=>{
     const top=r=>r.opp.slice(0,3), out=p.rounds.some(r=>r.res==='L');
     const opp=r=>!r.opp.length?'<span class="muted">bay</span>':top(r).map(([x,q])=>`<div class="opp"><a href="#/player/${x}" title="${esc(nm.get(x)||'')}">${esc(nm.get(x)||('#'+x))}</a>${r.opp.length>1?`<span class="muted" style="font-size:12px" title="Bu turda rakibin olma ihtimali">%${Math.round(q*100)}</span>`:''}</div>`).join('');
-    const win=r=>r.res&&r.pAt!=null?`<div class="wp" title="Maç anındaki verilerle${r.atDate?` (${esc(r.atDate)}; güç ${r.rMe} – ${r.rOpp})`:''}">${chip(r.pAt)}</div>`
-      :top(r).map(([x])=>`<div class="wp">${chip(P(me,x))}</div>`).join('');
-    const res=r=>r.res==='W'?'<span class="an-chip pos">kazandı</span>':r.res==='L'?'<span class="an-chip neg">elendi</span>':'';
-    return `<div class="an-h">${title}</div><table><thead><tr><th>Tur</th><th class="num" title="Oynanmamış turlar için: o tura kadar tüm maçlarını kazanma olasılığın">Bu tura gelme</th><th title="Bu turda karşına çıkabilecek oyuncular; yanındaki yüzde: o oyuncunun rakibin olma ihtimali">Rakip</th><th class="num" title="Oynanmış maçta: maç anındaki olasılık. Oynanmamış turda: güncel verilerle.">Kazanma</th><th></th></tr></thead><tbody>
-      ${p.rounds.map(r=>`<tr><td class="an-nw">${r.label}</td><td class="num">${r.res?'<span class="muted">oynandı</span>':pf(r.reach)}</td><td>${opp(r)}</td><td class="num">${win(r)}</td><td class="an-nw">${res(r)}</td></tr>`).join('')}
-      ${out?'':`<tr class="tot"><td class="an-nw"><b>${end}</b></td><td class="num"><b>${pf(p.win)}</b></td><td></td><td></td><td></td></tr>`}</tbody></table>`;
+    const pre=r=>r.res?`<div class="wp">${chip(r.p0)}</div>`:top(r).map(([x])=>`<div class="wp">${chip(P0(me,x))}</div>`).join('');
+    const at=r=>r.res?`<div class="wp">${chip(r.pAt,r.date?`${r.date} · güç ${r.rMe} – ${r.rOpp}`:'')}</div>`:top(r).map(([x])=>`<div class="wp">${chip(P(me,x))}</div>`).join('');
+    const res=r=>r.res==='W'?'<span class="an-chip pos">kazandı</span>':r.res==='L'?'<span class="an-chip neg">elendi</span>':`<span class="muted" title="Bu tura gelme olasılığın">gelme ${pf(r.reach)}</span>`;
+    let firstFuture=true;
+    const g2=(a,b)=>`<td class="num an-sep">${a}</td><td class="num">${b}</td>`;
+    const goalTd=r=>{ if(r.res) return g2(pf(r.goalBefore0),pf(r.goalBefore));
+      if(firstFuture){firstFuture=false;const w=winOf(o0(p));return g2(pf(w),`<b>${pf(p.win)}</b>`);} return '<td class="an-sep"></td><td></td>'; };
+    const T1='title="Turnuva başındaki verilerle"', T2='title="Oynanmış maçta: maç günündeki verilerle (turnuvadaki önceki maçlar dahil). Oynanmamış turda: güncel verilerle."';
+    return `<div class="an-h">${title}</div><table><thead>
+      <tr><th rowspan="2">Tur</th><th rowspan="2" title="Bu turda karşına çıkan / çıkabilecek oyuncular; yanındaki yüzde: rakibin olma ihtimali">Rakip</th>
+        <th colspan="2" class="an-grp an-sep" title="Bu rakibi yenme olasılığın">Kazanma</th><th rowspan="2">Sonuç</th>
+        <th colspan="2" class="an-grp an-sep" title="Bu maçtan hemen önce ${goal.toLowerCase()} olasılığın (önceki sonuçlar biliniyor)">${goal} şansı</th></tr>
+      <tr><th class="num an-sep" ${T1}>T. öncesi</th><th class="num" ${T2}>Maç anı</th><th class="num an-sep" ${T1}>T. öncesi</th><th class="num" ${T2}>Maç anı</th></tr></thead><tbody>
+      ${p.rounds.map(r=>`<tr><td class="an-nw">${r.label}</td><td>${opp(r)}</td><td class="num an-sep">${pre(r)}</td><td class="num">${at(r)}</td><td class="an-nw">${res(r)}</td>${goalTd(r)}</tr>`).join('')}
+      ${out?'':`<tr class="tot"><td class="an-nw" colspan="5"><b>${p.rounds.every(r=>r.res==='W')?goal+' ✓':'Şu an'}</b></td>${g2(pf(winOf(o0(p))),`<b>${pf(p.win)}</b>`)}</tr>`}</tbody></table>`;
   };
-  const preLine=paths.filter(x=>x.pre).map(x=>`${x.end.toLowerCase()} ${pf(x.pre.win)}`).join(' · ');
+  // Summary: chance at the draw vs now, and the chance of the wins that actually happened.
+  const won=played.filter(o=>o.r.res==='W'&&o.r.p0!=null), streak=won.reduce((s,o)=>s*o.r.p0,1);
+  const per=v=>v>=0.1?anPct(v):v>=0.001?`binde ${(v*1000).toFixed(v<0.01?1:0).replace('.',',')}`:`on binde ${(v*1e4).toFixed(1).replace('.',',')}`;
+  const sum=[];
+  if(preEl) sum.push(`Ana tabloya çıkış: kurada ${pf(winOf(preEl.sim(P0,0)))} → şu an ${pf(preEl.p.win)}`);
+  if(preMain&&paths.some(x=>x.title==='Ana tablo yolu')) sum.push(`Şampiyonluk: kurada ${pf(winOf(preMain))} → şu an ${pf(paths.find(x=>x.title==='Ana tablo yolu').p.win)}`);
+  if(won.length>1) sum.push(`Kazandığın ${won.length} maçı turnuva öncesi tahminle art arda kazanma ihtimali: ${won.map(o=>pf(o.r.p0)).join(' × ')} = ${per(streak)}`);
   const any=((el2&&el2.blocks)||[]).length||(main&&main.blocks&&main.blocks.length);
   el.innerHTML=paths.length?`<div class="an-path">${paths.map(block).join('<div style="height:12px"></div>')}
-      ${preLine&&played.length?`<p style="font-size:13px;margin:10px 2px 0">Kura anındaki tahmin (turnuva başındaki verilerle): ${preLine}</p>`:''}
-      <p class="muted" style="font-size:12px;margin:8px 2px 0">Oynanmış maçlarda kazanma olasılığı o maç günündeki verilerle (iki tarafın turnuvadaki önceki maçları dahil); oynanmamış turlar güncel verilerle. Bu tura gelme: o tura kadar tüm maçlarını kazanma olasılığın. Rakip yanındaki yüzde: o oyuncunun o turda rakibin olma ihtimali. Senin maçların Analiz olasılığıyla, diğer eşleşmeler yalnız güçle hesaplandı.${now.mixed?' Henüz belli olmayan elemeden gelecek yerler, eleme gruplarının olası kazananlarının karışımı sayıldı.':''}</p></div>`
+      ${sum.length?`<div style="font-size:13.5px;margin:12px 2px 0;line-height:1.6">${sum.join('<br>')}</div>`:''}
+      <p class="muted" style="font-size:12px;margin:8px 2px 0">Turnuva öncesi: turnuvanın ilk günündeki verilerle. Maç anında: o maç günündeki verilerle (iki tarafın turnuvadaki önceki maçları dahil); oynanmamış turlarda güncel veriyle. Şans sütunları: o maçtan hemen önce hedefe ulaşma olasılığı (önceki sonuçlar biliniyor); kazandıkça yükselir. Rakip yanındaki yüzde: o oyuncunun o turda rakibin olma ihtimali. Senin maçların Analiz olasılığıyla, diğer eşleşmeler yalnız güçle hesaplandı.${mSlots&&!elemeDone&&eBl.length?' Henüz belli olmayan elemeden gelecek yerler, eleme gruplarının olası kazananlarının karışımı sayıldı.':''}</p></div>`
     :`<div class="an-path muted">${any?`${esc(S.player.name||'Oyuncu')} kura ağacında yok.`:'Kura henüz çekilmemiş.'}</div>`;
 }
 
