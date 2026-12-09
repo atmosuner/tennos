@@ -54,19 +54,27 @@ async function tournamentGroups(tid) {
   return { tournamentId: +tid, groups };
 }
 
-// Entry list of one group. Columns: KS, Puan, Durum, Ad Soyad, Kulüp, Şehir, Cinsiyet, Doğum.
+// Entry list of one group. Columns are read by header name: cups have
+// KS, Puan, Durum, Ad Soyad, Kulüp, Şehir, Cinsiyet, Doğum; weekend tournaments have no
+// Durum column (no eleme), so fixed positions would misread them.
 async function participants(gid) {
   const html = await ikortPage(`https://www.ikort.com.tr/turnuvaya-katilanlar-listesi/${gid}`);
   const out = [];
+  const head = (html.match(/<thead\b[\s\S]*?<\/thead>/i) || [""])[0];
+  const hs = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/gi)].map(m => strip(m[1]).toLocaleLowerCase("tr"));
+  const col = (re, def) => { const i = hs.findIndex(h => re.test(h)); return i >= 0 ? i : def; };
+  const iKs = col(/^ks$/, 0), iPuan = col(/^puan/, 1), iDurum = col(/^durum/, -1), iName = col(/ad soyad/, hs.length ? -1 : 3),
+    iClub = col(/kul[üu]p/, 4), iCity = col(/şehir|sehir/, 5), iGen = col(/cinsiyet/, 6), iDob = col(/do[ğg]um/, 7);
   for (const [, row] of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const pid = row.match(/oyuncu-profil\/(\d+)/);
     if (!pid) continue;
     const c = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m => strip(m[1]));
-    if (c.length < 8) continue;
+    if (c.length < 5) continue;
     const int = s => { const n = parseInt(s, 10); return Number.isFinite(n) ? n : null; };
+    const at = i => (i >= 0 && i < c.length ? c[i] : "");
     out.push({
-      playerId: +pid[1], ks: int(c[0]), puan: int(c[1]), durum: c[2], name: c[3],
-      club: c[4], city: c[5], gender: c[6], birthYear: int((c[7].match(/\d{4}/) || [])[0]),
+      playerId: +pid[1], ks: int(at(iKs)), puan: int(at(iPuan)), durum: at(iDurum), name: at(iName),
+      club: at(iClub), city: at(iCity), gender: at(iGen), birthYear: int((at(iDob).match(/\d{4}/) || [])[0]),
     });
   }
   return { groupId: +gid, participants: out };
