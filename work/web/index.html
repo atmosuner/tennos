@@ -298,7 +298,20 @@
   .an-pbar b{font-family:var(--font-mono);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
   tr.an-row{cursor:pointer} tr.an-row:hover td{background:var(--panel2)}
   .an-chip.gold{color:var(--gold)} .an-chip.dim{color:var(--dim)}
-  .an-src{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--panel2);margin-top:4px;width:120px}
+  .an-src{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--panel2);margin-top:5px;width:120px}
+  .an-kl{display:flex;gap:6px;align-items:baseline;white-space:nowrap}
+  .an-kl+.an-kl{margin-top:3px}
+  td.an-nw{white-space:nowrap}
+  #anField{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  #anField .tag{line-height:1.45}
+  #anField .an-src{width:100%;height:8px;margin-top:8px}
+  .an-path td{vertical-align:top}
+  .an-path .opp{display:flex;gap:6px;align-items:baseline;white-space:nowrap;min-width:0}
+  .an-path .opp a{overflow:hidden;text-overflow:ellipsis;max-width:220px}
+  .an-path .opp,.an-path .wp{height:24px;display:flex;align-items:center}
+  .an-path .opp+.opp,.an-path .wp+.wp{margin-top:4px}
+  .an-path .wp{white-space:nowrap;justify-content:flex-end}
+  .an-path tr.tot td{border-top:2px solid var(--line);background:var(--panel2)}
   .an-src i{display:block;height:100%}
   .an-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:6px 0 2px}
   .an-leg span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c);vertical-align:-1px}
@@ -3412,9 +3425,16 @@ function anRanks(S){
   for(const x of ent){const o=x.o; o.gR=gR.get(x.id)??null; o.kR=kR.get(x.id)??null;
     o.mis=o.gR!=null&&o.kR!=null?o.kR-o.gR:null; o.misTag=o.mis==null?'':o.mis>=T?'up':o.mis<=-T?'down':'';}
 }
+function anKlCell(o,S){
+  const sb=S.src&&S.src[o.playerId], gl=sb&&sb.total&&sb.gl/sb.total>=0.15
+    ?`<span class="an-chip dim" title="Klasman puanının bu kadarı Gelişim Ligi takım sonucundan">GL %${Math.round(100*sb.gl/sb.total)}</span>`:'';
+  const chips=anMisChip(o)+gl;
+  return `<div class="an-kl"><b>${o.ik.puan??'—'}</b><span class="muted" style="font-size:12px" title="Bu listedeki KS sırası · güç sırası">${o.kR!=null?`KS ${o.kR}`:''}${o.gR!=null?` · güç ${o.gR}`:''}</span></div>
+    ${chips?`<div class="an-kl">${chips}</div>`:''}${sb?anSrcBar(sb):''}`;
+}
 function anMisChip(o){
   if(o.misTag==='up') return `<span class="an-chip gold" title="Güç sırası (${o.gR}) klasman sırasından (${o.kR}) çok daha iyi: puanının gösterdiğinden güçlü">puanından güçlü</span>`;
-  if(o.misTag==='down') return `<span class="an-chip dim" title="Klasman sırası (${o.kR}) güç sırasından (${o.gR}) çok daha iyi: puanı gücünden yüksek (az katılımlı turnuva, Gelişim Ligi vb.)">puanı gücünden yüksek</span>`;
+  if(o.misTag==='down') return `<span class="an-chip dim" title="Klasman sırası (${o.kR}) güç sırasından (${o.gR}) çok daha iyi: puanı gücünden yüksek (az katılımlı turnuva, Gelişim Ligi vb.)">puanı yüksek</span>`;
   return '';
 }
 
@@ -3440,22 +3460,23 @@ function anFieldCards(S){
       :!gIn&&kIn?'Klasmanla ana tablodasın, güce göre çizginin altındasın.'
       :gIn?'Güce göre de ana tablo seviyesindesin.':`Güce göre ana tablo çizgisinin (${D}) altındasın.`;
   }
-  const you=`<div class="card"><div class="tag">Sahadaki yerin</div>
-      ${big(S.meG!=null?S.meG+'.':'—',S.meG!=null?`/ ${S.gN} güce göre`:'maç geçmişi yok')}
-      <div class="tag">${S.meK!=null?`KS sırası ${S.meK}`:'KS sırası —'}${D?` · ana tabloya doğrudan ilk ${D}`:''}${S.eleme?` · ${S.eleme} eleme`:''}</div>
+  const mySrc=S.src&&S.src[S.p];
+  const you=`<div class="card"><div class="tag">Sahadaki yerin · güce göre</div>
+      ${big(S.meG!=null?S.meG+'.':'—',S.meG!=null?`/ ${S.gN}`:'maç geçmişi yok')}
+      <div class="tag">KS sırası ${S.meK??'—'}${D?` · ana tablo ilk ${D}`:''}</div>
       ${verdict?`<div class="tag">${verdict}</div>`:''}
-      ${S.src&&S.src[S.p]?`<div class="tag" style="margin-top:4px">Puan kaynağın: ${anSrcText(S.src[S.p])}</div>`:''}</div>`;
+      ${mySrc&&mySrc.total?anSrcBar(mySrc):''}</div>`;
   let pctTxt='';
   if(f.base&&f.base.length>=5&&f.mean!=null){
     const pct=Math.round(100*f.base.filter(x=>x<f.mean).length/f.base.length);
-    pctTxt=`Son 1 yılın ${f.ag} yaş ${esc(f.gd.toLowerCase())} turnuvalarının %${pct}'inden güçlü (${f.base.length} turnuva)`;
+    pctTxt=`<span title="Son 1 yılın ${f.base.length} adet ${f.ag} yaş ${esc(f.gd.toLowerCase())} turnuvasıyla kıyas">Son 1 yılın ${f.ag} yaş sahalarının %${pct}'inden güçlü</span>`;
   }
   const diff=f.mean!=null&&P.matches?P.ratingNow-f.mean:null;
   const field=`<div class="card"><div class="tag">Saha gücü · ilk 16 ort.</div>
       ${big(f.mean??'—','güç')}
-      <div class="tag">${S.N} oyuncu${D?` · ${D} ana tablo`:''}${S.eleme?` · ${S.eleme} eleme`:''}${S.alt?` · ${S.alt} yedek`:''}</div>
       ${pctTxt?`<div class="tag">${pctTxt}</div>`:''}
-      ${diff!=null?`<div class="tag">Senin gücün ilk 16 ortalamasının ${Math.abs(diff)} ${diff>=0?'üstünde':'altında'}</div>`:''}</div>`;
+      ${diff!=null?`<div class="tag">Sen: ${diff>=0?'+':'−'}${Math.abs(diff)}</div>`:''}
+      <div class="tag">${S.N} oyuncu${D?` · ${D} ana tablo`:''}${S.eleme?` · ${S.eleme} eleme`:''}${S.alt?` · ${S.alt} yedek`:''}</div></div>`;
   el.innerHTML=you+field;
 }
 
@@ -3566,11 +3587,13 @@ async function anLoadPath(S){
   const mainLbl=n=>k=>{const m=n>>k;return m===2?'Final':m===4?'Yarı final':m===8?'Çeyrek final':`Son ${m}`;};
   const parts=[];
   const block=(title,path,endLbl)=>{
-    const opp=r=>{ if(!r.opp.length) return '<span class="muted">bay</span>';
-      return r.opp.slice(0,3).map(([x,p])=>`<a href="#/player/${x}">${esc(nm.get(x)||('#'+x))}</a>${r.opp.length>1?` <span class="muted">%${Math.round(p*100)}</span>`:''} <span class="an-chip ${P(me,x)>=0.5?'pos':'neg'}" title="Bu rakibe karşı kazanma olasılığın">${anPct(P(me,x))}</span>`).join('<br>'); };
-    return `<div class="an-h">${title}</div><table><thead><tr><th>Tur</th><th class="num" title="Bu tura çıkma olasılığın">Çıkma</th><th>Olası rakip (rakip olma ihtimali) · kazanma</th><th>Sonuç</th></tr></thead><tbody>
-      ${path.rounds.map(r=>`<tr><td>${r.label}</td><td class="num">${anPct(r.reach)}</td><td>${opp(r)}</td><td>${r.res==='W'?'<span class="an-chip pos">kazandı</span>':r.res==='L'?'<span class="an-chip neg">elendi</span>':''}</td></tr>`).join('')}
-      <tr class="tot"><td><b>${endLbl}</b></td><td class="num"><b>${anPct(path.win)}</b></td><td></td><td></td></tr></tbody></table>`;
+    const top=r=>r.opp.slice(0,3);
+    const opp=r=>!r.opp.length?'<span class="muted">bay</span>':top(r).map(([x,p])=>`<div class="opp"><a href="#/player/${x}" title="${esc(nm.get(x)||'')}">${esc(nm.get(x)||('#'+x))}</a>${r.opp.length>1?`<span class="muted" style="font-size:12px" title="Bu turda rakibin olma ihtimali">%${Math.round(p*100)}</span>`:''}</div>`).join('');
+    const win=r=>top(r).map(([x])=>`<div class="wp"><span class="an-chip ${P(me,x)>=0.5?'pos':'neg'}">${anPct(P(me,x))}</span></div>`).join('');
+    const res=r=>r.res==='W'?'<span class="an-chip pos">kazandı</span>':r.res==='L'?'<span class="an-chip neg">elendi</span>':'';
+    return `<div class="an-h">${title}</div><table><thead><tr><th>Tur</th><th class="num" title="Bu tura çıkma olasılığın">Çıkma</th><th title="Bu turdaki olası rakiplerin; yanında rakip olma ihtimali">Olası rakip</th><th class="num" title="Bu rakibe karşı kazanma olasılığın">Kazanma</th><th></th></tr></thead><tbody>
+      ${path.rounds.map(r=>`<tr><td class="an-nw">${r.label}</td><td class="num">${anPct(r.reach)}</td><td>${opp(r)}</td><td class="num">${win(r)}</td><td class="an-nw">${res(r)}</td></tr>`).join('')}
+      <tr class="tot"><td class="an-nw"><b>${endLbl}</b></td><td class="num"><b>${anPct(path.win)}</b></td><td></td><td></td><td></td></tr></tbody></table>`;
   };
   for(const L of eb){const p=anMyPath(L,me,k=>k===L.length-2?'Eleme finali':`Eleme ${k+1}. tur`); if(p) parts.push(block('Eleme yolu',p,'Ana tabloya çıkış'));}
   if(mb){const n=(main.blocks[0].slots.length+1)/2, p=anMyPath(mb,me,mainLbl(n)); if(p) parts.push(block('Ana tablo yolu',p,'Şampiyonluk'));}
@@ -3636,11 +3659,10 @@ function anBody(){
       <td><a href="#/player/${o.playerId}" onclick="event.stopPropagation()">${esc(nm)}</a> <span class="muted">${esc(club)}</span></td>
       <td class="muted">${durum}</td>
       <td>${o.matches?o.ratingNow:'<span class="muted">—</span>'}</td>
-      <td><b>${o.ik.puan??'—'}</b> <span class="muted" style="font-size:12px">${o.kR!=null?`KS ${o.kR}`:''}${o.gR!=null?` · güç ${o.gR}`:''}</span> ${anMisChip(o)}
-        ${S.src&&S.src[o.playerId]?anSrcBar(S.src[o.playerId])+(S.src[o.playerId].gl&&S.src[o.playerId].gl/S.src[o.playerId].total>=0.15?` <span class="an-chip dim" title="Klasman puanının bu kadarı Gelişim Ligi takım sonucundan">GL %${Math.round(100*S.src[o.playerId].gl/S.src[o.playerId].total)}</span>`:''):''}</td>
+      <td>${anKlCell(o,S)}</td>
       <td>${o.matches?fmtWL(o.formW,o.formL):'<span class="muted">—</span>'}</td>
       <td>${o.h2hW+o.h2hL?fmtWL(o.h2hW,o.h2hL):'<span class="muted">—</span>'}</td>
-      <td>${anCommonCell(o)}</td>
+      <td class="an-nw">${anCommonCell(o)}</td>
       <td><div class="an-pbar"><div class="bar"><i style="width:${Math.round(o.p*100)}%;background:${AN_COL[b]}"></i></div><b style="color:${AN_COL[b]}">${anPct(o.p)}</b></div></td>
       <td class="muted">${o.confidence}</td></tr>`;}).join('');
   $('#anBody').querySelectorAll('tr.an-row').forEach(tr=>tr.onclick=()=>anToggle(tr));
