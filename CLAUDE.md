@@ -209,8 +209,8 @@ each-slot distributions, player's matches use the Analiz `p`, other pairings pla
 `ratingNow`; unplayed eleme → main-draw empty slots = mix of eleme group winners). Weekend
 tournaments use round-robin performance groups, so they get no tablo yolu. Path table shows "Kurada" (results
 ignored, eleme winners' main slots = their group's forecast) next to "Şu an". For a tournament
-that has started, Analiz calls `/matchup?...&asof=<start date>` (both serve.py and dbApi):
-histories cut to matches before that day and ratings aged to it, so its results don't leak.
+that has started, Analiz calls `/matchup?...&asof=<start date>&t=<tid>` (both serve.py and dbApi):
+histories cut to matches before that day (or the tournament's first match if earlier — eleme starts days before ikort's start date) and ratings aged to it, so its results don't leak.
 
 Player search (`/search` + `dbApi.search`) joins `clubs` for `club_abbrev`; the compare
 picker shows it in parens after the name, falling back to `(FERDI)` when the player has

@@ -1086,7 +1086,12 @@ syncPalBtns();
     matchup(q){
       const pid=+q.p, opps=(q.opps||'').split(',').filter(x=>/^\d+$/.test(x)).map(Number).filter(x=>x!==pid);
       // asof=YYYY-MM-DD (= serve.py): only matches before that day, ratings aged to it
-      const am=/^(\d{4})-(\d{2})-(\d{2})$/.exec(q.asof||'');
+      // t=TID (= serve.py): also cut at that tournament's first match (eleme starts days
+      // before ikort's start date)
+      let asof=q.asof||'';
+      if(q.t){const f=Q("SELECT MIN(substr(match_date,7,4)||'-'||substr(match_date,4,2)||'-'||substr(match_date,1,2)) f FROM matches WHERE tournament_id=?",[+q.t])[0];
+        if(f&&f.f&&(!asof||f.f<asof)) asof=f.f;}
+      const am=/^(\d{4})-(\d{2})-(\d{2})$/.exec(asof);
       const today=am?Math.round(Date.UTC(+am[1],+am[2]-1,+am[3])/864e5):Math.floor(Date.now()/864e5);
       const hist=x=>{const h=muHistory(x);return am?h.filter(r=>r.day&&r.day<today):h;};
       if(!muClubOf){muClubOf=new Map();for(const r of Q('SELECT player_id,club_id FROM players'))muClubOf.set(r.player_id,r.club_id);}
@@ -1101,7 +1106,7 @@ syncPalBtns();
       if(cids.length) for(const r of Q(`SELECT player_id,name FROM players WHERE player_id IN (${cids.map(()=>'?').join(',')})`,cids)) names[r.player_id]=r.name;
       for(const r of out) for(const c of r.commonList) c.name=names[c.opp]??null;
       out.sort((x,y)=>x.p-y.p);
-      return {player:{...me,...muSummary(ha,today),ratingNow:Math.round(muRatingNow(ha,me.birth_year,today))},opponents:out};
+      return {player:{...me,...muSummary(ha,today),ratingNow:Math.round(muRatingNow(ha,me.birth_year,today)),asof:am?asof:null},opponents:out};
     },
     // = serve.py api_field_strength: top-16 mean rating_before of each singles field
     // (age group + gender) over the last 365 days — Analiz 'saha gücü' baseline.
@@ -3389,14 +3394,14 @@ async function anRun(p,t,g){
     for(let i=0;i<opps.length;i+=CH){
       st(`Rakipler analiz ediliyor… ${i}/${opps.length}`, i/Math.max(opps.length,1));
       await new Promise(r=>setTimeout(r,0));
-      const d=await api('/matchup'+qs({p,opps:opps.slice(i,i+CH).map(x=>x.playerId).join(','),asof}));
+      const d=await api('/matchup'+qs({p,opps:opps.slice(i,i+CH).map(x=>x.playerId).join(','),asof,t:asof?t:''}));
       player=d.player; res.push(...d.opponents);
     }
-    if(!player) player=(await api('/matchup'+qs({p,opps:'',asof}))).player;
+    if(!player) player=(await api('/matchup'+qs({p,opps:'',asof,t:asof?t:''}))).player;
     const byId=Object.fromEntries(opps.map(x=>[x.playerId,x]));
     const rows=res.map(o=>({...o,ik:byId[o.playerId]||{}}));
     const meIk=parts.find(x=>String(x.playerId)===String(p))||null;
-    window._anState={p,t,player,rows,groups,chosen,inList,meIk,asof,sort:'hard'};
+    window._anState={p,t,player,rows,groups,chosen,inList,meIk,asof:player.asof||asof,sort:'hard'};
     anRanks(window._anState);
     anRender();
     anLoadField(window._anState);

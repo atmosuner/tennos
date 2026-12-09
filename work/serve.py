@@ -9,8 +9,10 @@ Endpoints:
     GET /api/h2h/{a}/{b}                 head-to-head match list
     GET /api/clubs?q=&limit=             clubs with player/match counts
     GET /api/search?q=                   players + clubs by name
-    GET /api/matchup?p=ID&opps=1,2,3[&asof=YYYY-MM-DD]  win probability of p vs each opponent (Analiz);
-                                         asof = only matches before that day, ratings aged to it
+    GET /api/matchup?p=ID&opps=1,2,3[&asof=YYYY-MM-DD][&t=TID]  win probability of p vs each opponent
+                                         (Analiz); asof = only matches before that day, ratings aged to it;
+                                         t = also cut at that tournament's first match (eleme starts
+                                         days before ikort's start date)
     GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
 Everything else is served from work/web/ (index.html is the SPA).
 """
@@ -1155,6 +1157,12 @@ class Handler(BaseHTTPRequestHandler):
         pid = int(q["p"])
         opps = [int(x) for x in (q.get("opps") or "").split(",") if x.strip().isdigit() and int(x) != pid]
         asof = q.get("asof")
+        if q.get("t"):
+            first = conn.execute(
+                "SELECT MIN(substr(match_date,7,4)||'-'||substr(match_date,4,2)||'-'||substr(match_date,1,2)) "
+                "FROM matches WHERE tournament_id=?", (int(q["t"]),)).fetchone()[0]
+            if first and (not asof or first < asof):
+                asof = first
         today = date.fromisoformat(asof).toordinal() if asof else date.today().toordinal()
 
         def hist(x):
@@ -1185,7 +1193,8 @@ class Handler(BaseHTTPRequestHandler):
                 c["name"] = names.get(c["opp"])
         out.sort(key=lambda r: r["p"])
         return {"player": {**me, **mu_summary(ha, today),
-                           "ratingNow": js_round(mu_rating_now(ha, me.get("birth_year"), today))},
+                           "ratingNow": js_round(mu_rating_now(ha, me.get("birth_year"), today)),
+                           "asof": asof or None},
                 "opponents": out}
 
     def api_field_strength(self, conn, q):
