@@ -123,6 +123,10 @@ age groups) come from `web_precomputed` key `facets` (`build_web_db.compute_face
 `active_only` is **opt-in** (last 6 months); default shows everyone. Each row also carries
 `club_abbrev` (from `clubs.abbrev`) and `kp` (latest İ-KORT klasman puanı).
 
+**Backfilled players' gender:** players missing from the directory (added from match data by
+`build_db.backfill_missing_players`) get `gender` = majority of the singles events they played,
+so gender-filtered lists don't drop them.
+
 **`clubs.abbrev`** (populated by `build_db.py::populate_club_abbrev`): trusted unique
 abbrev from `club_abbrev_map.json` first, else the most common non-FERDI abbrev seen in
 that club's match data. Used as the inline club tag in rankings.

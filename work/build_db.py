@@ -22,6 +22,7 @@ import hashlib
 import json
 import re
 import sqlite3
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -331,6 +332,22 @@ def backfill_missing_players(cur: sqlite3.Cursor) -> int:
         cur.execute(
             "UPDATE players SET club_name=(SELECT name FROM clubs WHERE clubs.club_id=players.club_id) "
             "WHERE club_name IS NULL AND club_id IS NOT NULL"
+        )
+    # The directory gives gender; backfilled players have none, so gender-filtered lists
+    # (rankings, players) silently dropped them. Take it from the singles events they played
+    # (majority; doubles skipped since mixed doubles exist).
+    missing = {r[0] for r in cur.execute("SELECT player_id FROM players WHERE gender IS NULL OR gender=''")}
+    if missing:
+        seen: dict[int, Counter] = defaultdict(Counter)
+        for p1, p2, g in cur.execute(
+            "SELECT p1_id, p2_id, gender FROM matches WHERE is_double=0 AND gender IN ('Erkek','Kadın')"
+        ):
+            for pid in (p1, p2):
+                if pid in missing:
+                    seen[pid][g] += 1
+        cur.executemany(
+            "UPDATE players SET gender=? WHERE player_id=?",
+            [(c.most_common(1)[0][0], pid) for pid, c in seen.items()],
         )
     return len(rows)
 
