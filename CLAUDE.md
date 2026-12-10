@@ -156,16 +156,33 @@ change in `serve.py` must be mirrored in the `dbApi` block, and vice versa.
 After data changes: run `build_web_db.py` + `gzip -9 -f work/web/tennos-web.db
 work/web/tennos-web-detail.db` to refresh both browser DBs.
 
+**Match-level data comes from Cloudflare D1 (Dec 2026).** Routes in `DB_CORE_ROUTES`
+(player, elo_report, h2h, common, tournament, club_opponents, club_vs_club, matchup) are
+implemented once in `work/web/dbcore.js` (async, `db.all(sql, params)`), loaded by
+index.html *and* imported by the worker. The browser calls the worker's
+`/db/{route}?…&v=<data version>`; the worker runs dbcore on D1 (binding `DB`, database
+`tennos`, smart placement) and edge-caches the answer for a day when D1's `meta.version`
+equals `v` (version = `web_precomputed` key `meta`, written by build_web_db). If the worker
+fails (or `localStorage.kxLocalDb='1'`), the browser falls back to downloading the detail db
+and running the same dbcore code on sql.js — so a first visit normally never downloads the
+~50 MB file. D1 free plan: 50 queries per request (dbcore endpoints use ~6, ids passed via
+`json_each`, never one query per row), 5M rows read and 100k written per day, 10 ms CPU.
+**D1 sync:** `work/sync_d1.py build` makes the snapshot (only the tables/indexes dbcore
+uses); the daily workflow diffs it against the last synced one (release asset
+`d1-synced.db.gz`) and applies only changed rows with `wrangler d1 execute` (secret
+`CLOUDFLARE_API_TOKEN`). A full load (`sync_d1.py full`) reads/writes millions of rows —
+it uses up a free-plan day; avoid it. `field_strength` is precomputed (`web_precomputed`
+key `fieldStrength`), not a D1 route.
+
 **Browser DB is split core/detail for fast first paint.** `tennos-web.db.gz` ("core":
 clubs/players/tournaments/player_ratings + a `web_precomputed` table holding the home
 page's stats, computed once in `build_web_db.py` rather than via live correlated
 subqueries) loads eagerly in `bootDB`. `tennos-web-detail.db.gz` (matches/
 klasman_puan/player_rating_history, plus a self-contained copy of the core tables since
 sql.js can't ATTACH a second DB from bytes) loads lazily via `window.ensureDetail()`,
-triggered by the `NEEDS_DETAIL` route set in the `dbApi` dispatcher (player, elo_report,
-tournament, h2h, common, club_opponents, club_vs_club, matchup, field_strength). If you add an endpoint that
-queries matches/klasman_puan/player_rating_history, add its route name to
-`NEEDS_DETAIL` too, or it'll throw "no such table" against the core-only DB.
+only as the fallback for `DB_CORE_ROUTES` (see above). A new endpoint that queries
+matches/klasman_puan/player_rating_history belongs in dbcore.js (+ `DB_CORE_ROUTES`), or it
+will throw "no such table" against the core-only DB.
 
 **Cache-busting:** `bootDB`/`ensureDetail` fetch `tennos-web(-detail).db.gz?v=<DB_SCHEMA_VER>`.
 When either web DB's shape changes (new column/table/index), **bump `DB_SCHEMA_VER`** —

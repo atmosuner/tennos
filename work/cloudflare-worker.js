@@ -9,6 +9,8 @@
 //
 // Origin allowlist blocks other websites from spending your Groq quota.
 
+import "./web/dbcore.js"; // defines globalThis.makeDbCore / dbCoreCall / DB_CORE_ROUTES
+
 const ALLOWED = new Set([
   "https://atmosuner.github.io",
   "http://localhost:8001",
@@ -17,8 +19,8 @@ const ALLOWED = new Set([
 const MODEL = "llama-3.3-70b-versatile";
 
 // ---- ikort entry lists (Analiz screen) ----
-// Best-effort per-isolate cache: the Cache API is a no-op on *.workers.dev, so keep
-// fetched ikort pages in memory for CACHE_TTL to avoid re-hitting ikort on repeat runs.
+// Best-effort per-isolate cache for fetched ikort pages (CACHE_TTL), so repeat Analiz
+// runs don't re-hit ikort.
 const CACHE_TTL = 10 * 60 * 1000;
 const pageCache = new Map();
 const IKORT_HDRS = { "User-Agent": "Mozilla/5.0", "Accept-Language": "tr" };
@@ -108,10 +110,44 @@ async function fixture(gid, kind) {
   return { groupId: +gid, kind, blocks: parseFixture(await ikortPage(url)) };
 }
 
+// GET /db/{route}/...?...&v=VERSION — match-level data from D1 (binding DB), computed by
+// the same dbcore.js the browser falls back to. v = the web DB's data version: answers are
+// edge-cached for a day only when D1 is on that version (sync_d1.py writes it last), so a
+// cached answer never outlives a data refresh and a lagging D1 is never cached.
+async function dbRoute(req, env, ctx, cors) {
+  const url = new URL(req.url);
+  const parts = url.pathname.slice(4).split("/").filter(Boolean);
+  const out = (body, status, extra) => new Response(body, {
+    status, headers: { ...cors, "Content-Type": "application/json", ...extra } });
+  if (!globalThis.DB_CORE_ROUTES.includes(parts[0])) return out('{"error":"not found"}', 404);
+  const key = new Request(url.toString(), { method: "GET" });
+  const hit = await caches.default.match(key);
+  if (hit) return out(hit.body, 200, { "Cache-Control": hit.headers.get("Cache-Control") || "", "X-Cache": "HIT",
+    "X-Db-Version": hit.headers.get("X-Db-Version") || "" });
+  const q = {};
+  for (const [k, v] of url.searchParams) if (k !== "v") q[k] = v;
+  const core = globalThis.makeDbCore({ all: async (sql, p) => (await env.DB.prepare(sql).bind(...p).all()).results });
+  let body, dbv;
+  try {
+    [body, dbv] = await Promise.all([
+      globalThis.dbCoreCall(core, parts, q),
+      env.DB.prepare("SELECT value FROM meta WHERE key='version'").first("value"),
+    ]);
+  } catch (e) {
+    return out(JSON.stringify({ error: { message: String(e && e.message || e) } }), 500);
+  }
+  const v = url.searchParams.get("v") || "";
+  const fresh = v !== "" && dbv === v;
+  const headers = { "Cache-Control": fresh ? "public, max-age=3600, s-maxage=86400" : "no-store", "X-Db-Version": dbv || "" };
+  const text = JSON.stringify(body);
+  if (fresh) ctx.waitUntil(caches.default.put(key, new Response(text, { headers: { "Content-Type": "application/json", ...headers } })));
+  return out(text, 200, { ...headers, "X-Cache": "MISS" });
+}
+
 export { parseFixture };
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const origin = req.headers.get("Origin") || "";
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED.has(origin) ? origin : "null",
@@ -124,6 +160,8 @@ export default {
 
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (!ALLOWED.has(origin)) return json({ error: { message: "origin not allowed" } }, 403);
+
+    if (req.method === "GET" && new URL(req.url).pathname.startsWith("/db/")) return dbRoute(req, env, ctx, cors);
 
     // GET /ikort/tournament/{id} and /ikort/participants/{groupId} — live entry lists
     // for the Analiz screen (ikort sends no CORS headers, so the browser can't fetch

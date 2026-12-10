@@ -4,3 +4,14 @@ name = "kortex-groq"
 main = "work/cloudflare-worker.js"
 compatibility_date = "2026-06-18"
 workers_dev = true
+
+# Detail data (matches / rating history / klasman) for the /db/* routes; kept in step by
+# work/sync_d1.py from the daily refresh. Smart placement runs the worker near D1, since
+# each /db request makes several sequential queries.
+[[d1_databases]]
+binding = "DB"
+database_name = "tennos"
+database_id = "10719de4-3a8f-4dbf-a87b-5d43cf6799ac"
+
+[placement]
+mode = "smart"

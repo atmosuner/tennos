@@ -28,6 +28,8 @@ match-level data it never queries:
 from __future__ import annotations
 
 import calendar
+import math
+from datetime import datetime, timezone
 import json
 import shutil
 import sqlite3
@@ -43,6 +45,8 @@ DST_CORE = WEB_DIR / "tennos-web.db"
 
 CORE_TABLES = ("clubs", "players", "tournaments", "player_ratings", "web_precomputed")
 DETAIL_ONLY_TABLES = ("matches", "klasman_puan", "player_rating_history")
+
+DATA_VERSION = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
 
 MONTHS = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
           "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
@@ -227,6 +231,40 @@ def compute_facets(conn: sqlite3.Connection) -> dict:
     }
 
 
+def compute_field_strength(conn: sqlite3.Connection) -> dict:
+    """= serve.py api_field_strength for every singles age group|gender: per tournament of
+    the last 365 days, mean rating_before (first match there) of its 16 strongest players;
+    only fields with >= 8 players. Precomputed because the live query scans every match of
+    the category — too heavy to run per Analiz visit on D1."""
+    from datetime import timedelta
+    cutoff = (date.today() - timedelta(days=365)).strftime("%Y%m%d")
+    out = {}
+    combos = conn.execute(
+        "SELECT DISTINCT age_group, gender FROM matches WHERE is_double=0 AND age_group IS NOT NULL "
+        "AND gender IS NOT NULL AND gender<>''").fetchall()
+    for ag, g in combos:
+        rows = conn.execute(
+            """WITH m AS (SELECT tournament_id t, match_date d, winner_id a, loser_id b FROM matches
+                          WHERE result_type='completed' AND is_double=0 AND age_group=? AND gender=?
+                            AND substr(match_date,7,4)||substr(match_date,4,2)||substr(match_date,1,2) >= ?),
+                    pl AS (SELECT t, a pid, d FROM m UNION ALL SELECT t, b, d FROM m)
+               SELECT pl.t, pl.pid, MIN(h.rating_before) r FROM pl
+               JOIN player_rating_history h ON h.player_id=pl.pid AND h.match_date=pl.d
+               GROUP BY pl.t, pl.pid""", (ag, g, cutoff)).fetchall()
+        by_t: dict = {}
+        for t, _, r in rows:
+            by_t.setdefault(t, []).append(r)
+        top16 = []
+        for rs in by_t.values():
+            if len(rs) >= 8:
+                rs.sort(reverse=True)
+                top = rs[:16]
+                top16.append(math.floor(sum(top) / len(top) + 0.5))  # = serve.js_round
+        if top16:
+            out[f"{ag}|{g}"] = sorted(top16)
+    return out
+
+
 def write_web_precomputed(conn: sqlite3.Connection) -> None:
     stats = compute_stats(conn)
     insights = compute_home_insights(conn)
@@ -236,7 +274,11 @@ def write_web_precomputed(conn: sqlite3.Connection) -> None:
     cur.executemany(
         "INSERT INTO web_precomputed VALUES (?,?)",
         [("stats", json.dumps(stats)), ("homeInsights", json.dumps(insights)),
-         ("facets", json.dumps(compute_facets(conn)))],
+         ("facets", json.dumps(compute_facets(conn))),
+         ("fieldStrength", json.dumps(compute_field_strength(sqlite3.connect(f"file:{SRC}?mode=ro", uri=True)))),  # source db: has the indexes this join needs
+         # data version: the browser sends it to the D1 worker (?v=) so cached /db/* answers
+         # turn over with each refresh; sync_d1.py writes the same value into D1's meta table
+         ("meta", json.dumps({"version": DATA_VERSION}))],
     )
     conn.commit()
 
