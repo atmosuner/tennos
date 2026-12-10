@@ -601,7 +601,7 @@ syncPalBtns();
   let DB=null, SQL=null, detailPromise=null;
   // Cache-bust on schema change: bump DB_SCHEMA_VER whenever the web DB columns/tables
   // change, so returning visitors re-download instead of running new SQL on an old DB.
-  const DB_SCHEMA_VER='2026-12-08-score2';
+  const DB_SCHEMA_VER='2026-12-10-slim';
   // build_web_db.py strips non-PK indexes from both shipped .db files to cut download
   // size (~35% smaller); rebuild them here so query performance matches the source DB.
   // Keep these lists in sync with build_web_db.py's index drop.
@@ -618,7 +618,6 @@ syncPalBtns();
     CREATE INDEX IF NOT EXISTS idx_match_event ON matches(age_group, gender);
     CREATE INDEX IF NOT EXISTS idx_match_winner ON matches(winner_id);
     CREATE INDEX IF NOT EXISTS idx_match_loser ON matches(loser_id);
-    CREATE INDEX IF NOT EXISTS idx_sets_match ON sets(match_id);
     CREATE INDEX IF NOT EXISTS idx_rh_player ON player_rating_history(player_id);
   `;
   async function fetchDB(file){
@@ -671,8 +670,14 @@ syncPalBtns();
   const nameCache={};
   function nameOf(id){ if(id==null) return null; if(!(id in nameCache)){const r=one('SELECT name FROM players WHERE player_id=?',[id]);nameCache[id]=r?r.name:('#'+id);} return nameCache[id]; }
 
-  function buildScore(mid, firstIsViewer){
-    const sets=Q('SELECT set_number,p1_games,p1_tiebreak,p2_games,p2_tiebreak FROM sets WHERE match_id=? ORDER BY set_number',[mid]);
+  // A match's sets come packed in matches.sets_json (build_db.pack_sets):
+  // [[p1_games,p2_games,p1_tiebreak,p2_tiebreak,isMatchTiebreak],...] in p1/p2 order, so
+  // rendering a score never queries a sets table (the web DBs don't ship one).
+  function setsOf(sj){
+    return sj?JSON.parse(sj).map(([a,b,ta,tb,mt])=>({p1_games:a,p2_games:b,p1_tiebreak:ta,p2_tiebreak:tb,set_type:mt?'matchTiebreak':null})):[];
+  }
+  function buildScore(sj, firstIsViewer){
+    const sets=setsOf(sj);
     const parts=[];
     for(const s of sets){
       let a=firstIsViewer?s.p1_games:s.p2_games, b=firstIsViewer?s.p2_games:s.p1_games;
@@ -684,8 +689,8 @@ syncPalBtns();
     }
     return parts.join(' ');
   }
-  function buildSetCols(mid,firstIsViewer){
-    const sets=Q('SELECT set_number,p1_games,p1_tiebreak,p2_games,p2_tiebreak FROM sets WHERE match_id=? ORDER BY set_number',[mid]);
+  function buildSetCols(sj,firstIsViewer){
+    const sets=setsOf(sj);
     const out=[];
     for(const s of sets){
       const w=firstIsViewer?s.p1_games:s.p2_games, l=firstIsViewer?s.p2_games:s.p1_games;
@@ -695,8 +700,8 @@ syncPalBtns();
     }
     return out;
   }
-  function buildSetScore(mid,firstIsWinner){
-    const sets=Q('SELECT p1_games,p2_games FROM sets WHERE match_id=? ORDER BY set_number',[mid]);
+  function buildSetScore(sj,firstIsWinner){
+    const sets=setsOf(sj);
     let w=0,l=0;
     for(const s of sets){
       const wg=firstIsWinner?s.p1_games:s.p2_games,lg=firstIsWinner?s.p2_games:s.p1_games;
@@ -708,26 +713,24 @@ syncPalBtns();
   const dkey=s=>{const m=/(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})/.exec(s||'');return m?(+m[3])*1e4+(+m[2])*100+(+m[1]):0;};
 
   function playerMatches(pid){
-    const rows=Q(`SELECT m.match_id,m.match_date,m.event,m.age_group,m.stage,m.match_code,m.winner_id,m.loser_id,m.p1_id,m.tournament_id,m.result_type,t.name tname,t.city
+    const rows=Q(`SELECT m.match_id,m.match_date,m.event,m.age_group,m.stage,m.match_code,m.winner_id,m.loser_id,m.p1_id,m.tournament_id,m.result_type,m.sets_json,m.winner_rating,m.loser_rating,t.name tname,t.city
       FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
       WHERE (m.winner_id=? OR m.loser_id=?) AND m.winner_id IS NOT NULL AND m.loser_id IS NOT NULL`,[pid,pid]);
     rows.sort((x,y)=>dkey(y.match_date)-dkey(x.match_date));
     return rows.map(r=>{const won=r.winner_id===pid, opp=won?r.loser_id:r.winner_id;
-      const dk=r.match_date?r.match_date.slice(6,10)+r.match_date.slice(3,5)+r.match_date.slice(0,2):'';
-      const ratingSQL=`SELECT rating_after FROM player_rating_history WHERE player_id=? AND SUBSTR(match_date,7,4)||SUBSTR(match_date,4,2)||SUBSTR(match_date,1,2)<? ORDER BY SUBSTR(match_date,7,4)||SUBSTR(match_date,4,2)||SUBSTR(match_date,1,2) DESC, rowid DESC LIMIT 1`;
-      const oppRatingRow=dk?one(ratingSQL,[opp,dk]):null;
-      const viewerRatingRow=dk?one(ratingSQL,[pid,dk]):null;
+      // Elo going into the match day, precomputed per match by build_ratings (write_match_ratings)
+      const oppR=won?r.loser_rating:r.winner_rating, viewR=won?r.winner_rating:r.loser_rating;
       return {matchId:r.match_id,date:r.match_date,event:r.event,ageGroup:r.age_group,stage:r.stage,matchCode:r.match_code,won,
-        resultType:r.result_type,opponentId:opp,opponentName:nameOf(opp),opponentRating:oppRatingRow?Math.round(oppRatingRow.rating_after):null,
-        viewerRating:viewerRatingRow?Math.round(viewerRatingRow.rating_after):null,
-        score:buildScore(r.match_id,r.p1_id===pid),tournamentId:r.tournament_id,tournamentName:r.tname,city:r.city};});
+        resultType:r.result_type,opponentId:opp,opponentName:nameOf(opp),opponentRating:oppR??null,
+        viewerRating:viewR??null,
+        score:buildScore(r.sets_json,r.p1_id===pid),tournamentId:r.tournament_id,tournamentName:r.tname,city:r.city};});
   }
   function matchesBetween(p,opp){
-    const rows=Q(`SELECT m.match_id,m.match_date,m.event,m.stage,m.winner_id,m.p1_id,m.tournament_id,t.name tname
+    const rows=Q(`SELECT m.match_id,m.match_date,m.event,m.stage,m.winner_id,m.p1_id,m.tournament_id,m.sets_json,t.name tname
       FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
       WHERE m.result_type='completed' AND ((m.winner_id=? AND m.loser_id=?) OR (m.winner_id=? AND m.loser_id=?))`,[p,opp,opp,p]);
     return rows.map(r=>({date:r.match_date,event:r.event,stage:r.stage,won:r.winner_id===p,
-      tournamentId:r.tournament_id,tournamentName:r.tname,score:buildScore(r.match_id,r.p1_id===p)}));
+      tournamentId:r.tournament_id,tournamentName:r.tname,score:buildScore(r.sets_json,r.p1_id===p)}));
   }
   function oppRecord(pid){
     const rows=Q(`SELECT winner_id,loser_id FROM matches WHERE result_type='completed' AND winner_id IS NOT NULL AND loser_id IS NOT NULL AND (winner_id=? OR loser_id=?)`,[pid,pid]);
@@ -828,13 +831,11 @@ syncPalBtns();
       const lim=Math.min(+(q.limit||50),500), off=+(q.offset||0);
       const ord=q.age_group&&q.gender?'pr.age_group_rank':(q.gender?'pr.gender_rank':'pr.overall_rank');
       const wc=w.join(' AND ');
-      const agSel=q.age_group
-        ? `,(SELECT count(*) FROM matches WHERE winner_id=p.player_id AND age_group=${+q.age_group} AND result_type='completed') ag_wins,(SELECT count(*) FROM matches WHERE loser_id=p.player_id AND age_group=${+q.age_group} AND result_type='completed') ag_losses`
-        : '';
+      const agSel=q.age_group?',pr.ag_wins,pr.ag_losses':'';  // precomputed in build_ratings (pr.age_group = filter)
       const rows=Q(`SELECT p.player_id,p.name,p.birth_year,p.gender,p.club_id,p.club_name,p.city player_city,cl.abbrev club_abbrev,
           pr.rating,pr.peak_rating,pr.matches,pr.wins,pr.losses,pr.age_group,pr.first_match_date,pr.last_match_date,
           pr.overall_rank,pr.gender_rank,pr.age_group_rank,pr.adj_rating,pr.adj_pct,
-          (SELECT puan FROM klasman_puan WHERE player_id=p.player_id ORDER BY year DESC,week DESC,type DESC LIMIT 1) kp${agSel}
+          p.kp${agSel}
           FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id
           LEFT JOIN clubs cl ON cl.club_id=p.club_id WHERE ${wc} ORDER BY (${ord} IS NULL),${ord},(pr.rating IS NULL),pr.rating DESC,p.name LIMIT ? OFFSET ?`,[...p,lim,off]);
       if(q.age_group) rows.forEach(r=>{r.wins=r.ag_wins;r.losses=r.ag_losses;});
@@ -863,7 +864,7 @@ syncPalBtns();
       if(!pr) return {error:'no rating'};
       const R=ELO_RPT;
       const H=Q('SELECT match_date,rating_before,rating_after,opponent_id,won,expected FROM player_rating_history WHERE player_id=? ORDER BY rowid',[id]);
-      const M=Q(`SELECT m.match_id,m.match_date,m.winner_id,m.loser_id,m.p1_id,m.stage,m.age_group,m.tournament_id,t.name tname,t.category
+      const M=Q(`SELECT m.match_id,m.match_date,m.winner_id,m.loser_id,m.p1_id,m.stage,m.age_group,m.tournament_id,m.sets_json,t.name tname,t.category
         FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
         WHERE m.result_type='completed' AND (m.winner_id=? OR m.loser_id=?)`,[id,id]);
       const byKey={};
@@ -878,7 +879,7 @@ syncPalBtns();
         const tierMult=Math.pow(R.W[tier]/R.W.hs,R.GAMMA);
         let share=null;
         if(m){let a=0,b=0;
-          for(const s of Q('SELECT set_type,p1_games,p2_games FROM sets WHERE match_id=?',[m.match_id])){
+          for(const s of setsOf(m.sets_json)){
             if(s.p1_games==null||s.p2_games==null) continue;
             if(s.set_type==='matchTiebreak'){if(s.p1_games>s.p2_games)a++;else b++;} else {a+=s.p1_games;b+=s.p2_games;}}
           if(a+b>0) share=m.p1_id===m.winner_id?a/(a+b):b/(a+b);}  // winner's game share, as in build_ratings
@@ -891,7 +892,7 @@ syncPalBtns();
           drift:prev==null?0:h.rating_before-prev,opponentId:h.opponent_id,opponentName:nameOf(h.opponent_id),
           opponentRating:h.rating_before+R.SCALE*Math.log10(1/e-1),
           tournamentId:m&&m.tournament_id,tournamentName:m&&m.tname,category:m&&m.category,tier,stage:m&&m.stage,ageGroup:m&&m.age_group,
-          score:m?buildScore(m.match_id,m.p1_id===id):'',share,tierMult,marginMult,k,matchScore:mscore,clipped};
+          score:m?buildScore(m.sets_json,m.p1_id===id):'',share,tierMult,marginMult,k,matchScore:mscore,clipped};
         prev=h.rating_after; return row;
       });
       const cohort=pr.birth_year?Q(`SELECT player_id FROM player_ratings WHERE birth_year=? AND gender IS ? ORDER BY rating DESC`,[pr.birth_year,pr.gender]):[];
@@ -904,13 +905,13 @@ syncPalBtns();
                 activeRank:active.findIndex(r=>r.player_id===id)+1,activeTotal:active.length}};
     },
     h2h(a,b){a=+a;b=+b;
-      const rows=Q(`SELECT m.match_id,m.match_date,m.event,m.stage,m.age_group,m.winner_id,m.loser_id,m.p1_id,m.tournament_id,t.name tname
+      const rows=Q(`SELECT m.match_id,m.match_date,m.event,m.stage,m.age_group,m.winner_id,m.loser_id,m.p1_id,m.tournament_id,m.sets_json,t.name tname
         FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
         WHERE m.result_type='completed' AND ((m.winner_id=? AND m.loser_id=?) OR (m.winner_id=? AND m.loser_id=?))`,[a,b,b,a]);
       const wa=rows.filter(r=>r.winner_id===a).length;
       return {a:{playerId:a,name:nameOf(a),wins:wa},b:{playerId:b,name:nameOf(b),wins:rows.length-wa},total:rows.length,
         matches:rows.map(r=>({date:r.match_date,event:r.event,stage:r.stage,ageGroup:r.age_group,winnerId:r.winner_id,aWon:r.winner_id===a,
-          tournamentId:r.tournament_id,tournamentName:r.tname,score:buildScore(r.match_id,r.p1_id===a),sets:buildSetCols(r.match_id,r.p1_id===r.winner_id)}))};
+          tournamentId:r.tournament_id,tournamentName:r.tname,score:buildScore(r.sets_json,r.p1_id===a),sets:buildSetCols(r.sets_json,r.p1_id===r.winner_id)}))};
     },
     common(a,b){a=+a;b=+b;
       const ra=oppRecord(a),rb=oppRecord(b);
@@ -934,7 +935,7 @@ syncPalBtns();
       if(q.age_group){w.push('pr.age_group=?');p.push(+q.age_group);}
       const lim=Math.min(+(q.limit||50),200),off=+(q.offset||0),wc=w.join(' AND ');
       const rows=Q(`SELECT p.player_id,p.name,p.birth_year,p.gender,p.club_id,p.club_name,p.city,pr.rating,pr.adj_rating,pr.matches,pr.age_group,
-        (SELECT puan FROM klasman_puan WHERE player_id=p.player_id ORDER BY year DESC,week DESC,type DESC LIMIT 1) kp
+        p.kp
         FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}
         ORDER BY (pr.rating IS NULL), pr.rating DESC, p.name LIMIT ? OFFSET ?`,[...p,lim,off]);
       const total=scalar(`SELECT count(*) FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}`,p);
@@ -969,17 +970,13 @@ syncPalBtns();
         FROM matches WHERE tournament_id=? AND event<>'' GROUP BY event ORDER BY n DESC`,[id]);
       const champs={},finals={};
       for(const r of Q("SELECT event,winner_id,loser_id FROM matches WHERE tournament_id=? AND stage LIKE '%Final%' AND winner_id IS NOT NULL",[id])) if(!(r.event in champs)){champs[r.event]=r.winner_id;finals[r.event]=r.loser_id;}
-      const ratingAt=(pid,dk)=>{ if(pid==null||!dk) return null;
-        const r=one(`SELECT rating_after FROM player_rating_history WHERE player_id=? AND SUBSTR(match_date,7,4)||SUBSTR(match_date,4,2)||SUBSTR(match_date,1,2)<? ORDER BY SUBSTR(match_date,7,4)||SUBSTR(match_date,4,2)||SUBSTR(match_date,1,2) DESC, rowid DESC LIMIT 1`,[pid,dk]);
-        return r?Math.round(r.rating_after):null; };
-      const mrows=Q('SELECT match_id,event,stage,gender,day_name,match_date,court,start_time,match_code,result_type,winner_id,loser_id,p1_id FROM matches WHERE tournament_id=?',[id]);
+      const mrows=Q('SELECT match_id,event,stage,gender,day_name,match_date,court,start_time,match_code,result_type,winner_id,loser_id,p1_id,sets_json,winner_rating,loser_rating FROM matches WHERE tournament_id=?',[id]);
       const matches=[];
       for(const r of mrows){ if(r.winner_id==null||r.loser_id==null) continue;
-        const dk=r.match_date?r.match_date.slice(6,10)+r.match_date.slice(3,5)+r.match_date.slice(0,2):'';
         matches.push({event:r.event,stage:r.stage,gender:r.gender,dayName:r.day_name,date:r.match_date,court:r.court,startTime:r.start_time,matchCode:r.match_code,resultType:r.result_type,
           winnerId:r.winner_id,winnerName:nameOf(r.winner_id),loserId:r.loser_id,loserName:nameOf(r.loser_id),
-          winnerRating:ratingAt(r.winner_id,dk),loserRating:ratingAt(r.loser_id,dk),
-          score:buildScore(r.match_id,r.p1_id===r.winner_id),sets:buildSetCols(r.match_id,r.p1_id===r.winner_id)});}
+          winnerRating:r.winner_rating??null,loserRating:r.loser_rating??null,
+          score:buildScore(r.sets_json,r.p1_id===r.winner_id),sets:buildSetCols(r.sets_json,r.p1_id===r.winner_id)});}
       for(const c of cats){const cid=champs[c.event],fid=finals[c.event];c.championId=cid||null;c.championName=cid?nameOf(cid):null;c.finalistId=fid||null;c.finalistName=fid?nameOf(fid):null;}
       return {tournament:t,club,categories:cats,matches};
     },
@@ -1041,7 +1038,7 @@ syncPalBtns();
       const pid=+q.player,cid=+q.club_id;
       if(!pid||!cid) return {opponents:[]};
       const rows=Q(`SELECT m.match_id,m.match_date,m.event,m.stage,m.winner_id,m.loser_id,m.p1_id,
-        m.tournament_id,t.name tournament_name,
+        m.tournament_id,m.sets_json,t.name tournament_name,
         opp.player_id opp_id,opp.name opp_name
         FROM matches m
         LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
@@ -1056,7 +1053,7 @@ syncPalBtns();
         const won=r.winner_id===pid;
         if(won)d.w++;else d.l++;
         d.matches.push({date:r.match_date,event:r.event,stage:r.stage,won,
-          score:buildScore(r.match_id,r.p1_id===pid),
+          score:buildScore(r.sets_json,r.p1_id===pid),
           tournamentId:r.tournament_id,tournamentName:r.tournament_name});
       }
       return {opponents:Object.values(byOpp).sort((x,y)=>(y.w+y.l)-(x.w+x.l))};
@@ -1065,7 +1062,7 @@ syncPalBtns();
       const ca=+q.club_a,cb=+q.club_b,lim=Math.min(+(q.limit||150),400);
       if(!ca||!cb) return {matches:[],aWins:0,bWins:0,total:0,byGender:{}};
       const rows=Q(`SELECT m.match_id,m.match_date,m.event,m.stage,m.age_group,m.winner_id,m.loser_id,
-        m.p1_id,m.tournament_id,t.name tournament_name,
+        m.p1_id,m.tournament_id,m.sets_json,t.name tournament_name,
         pw.name winner_name,pw.club_id winner_club,
         pl.name loser_name,pl.club_id loser_club,
         pr.gender match_gender
@@ -1088,7 +1085,7 @@ syncPalBtns();
         byGender[g].total++;
         if(aw)byGender[g].aWins++;else byGender[g].bWins++;
       }
-      const matches=rows.map(r=>({...r,score:buildSetScore(r.match_id,r.winner_id===r.p1_id),fullScore:buildScore(r.match_id,r.winner_id===r.p1_id),sets:buildSetCols(r.match_id,r.winner_id===r.p1_id)}));
+      const matches=rows.map(({sets_json:sj,...r})=>({...r,score:buildSetScore(sj,r.winner_id===r.p1_id),fullScore:buildScore(sj,r.winner_id===r.p1_id),sets:buildSetCols(sj,r.winner_id===r.p1_id)}));
       return {matches,aWins,bWins,total:matches.length,byGender};
     },
     // /matchup?p=ID&opps=1,2,3 — mirrors serve.py api_matchup. The UI calls it in
@@ -1142,7 +1139,7 @@ syncPalBtns();
     const r=parts[0];
     // These touch matches/sets/klasman_puan/player_rating_history, only present in the
     // lazily-fetched detail db (see window.ensureDetail in the bootDB block above).
-    const NEEDS_DETAIL=new Set(['rankings','players','player','elo_report','h2h','common','tournament','club_opponents','club_vs_club','matchup','field_strength']);
+    const NEEDS_DETAIL=new Set(['player','elo_report','h2h','common','tournament','club_opponents','club_vs_club','matchup','field_strength']);
     if(NEEDS_DETAIL.has(r)) await window.ensureDetail();
     if(r==='stats') return ep.stats();
     if(r==='homeInsights') return ep.homeInsights();

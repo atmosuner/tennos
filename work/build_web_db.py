@@ -13,7 +13,7 @@ match-level data it never queries:
                         web_precomputed (home page's stats/homeInsights, computed
                         here once instead of via heavy correlated subqueries in
                         the browser). Fetched eagerly on every page load.
-- tennos-web-detail.db  everything else (matches, sets, klasman_puan,
+- tennos-web-detail.db  everything else (matches, klasman_puan,
                         player_rating_history) PLUS a copy of the core tables so
                         it's self-contained (sql.js has no ATTACH-from-bytes
                         support, so cross-file joins aren't possible — pages that
@@ -42,7 +42,7 @@ DST_FULL = WEB_DIR / "tennos-web-detail.db"
 DST_CORE = WEB_DIR / "tennos-web.db"
 
 CORE_TABLES = ("clubs", "players", "tournaments", "player_ratings", "web_precomputed")
-DETAIL_ONLY_TABLES = ("matches", "sets", "klasman_puan", "player_rating_history")
+DETAIL_ONLY_TABLES = ("matches", "klasman_puan", "player_rating_history")
 
 MONTHS = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
           "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
@@ -248,7 +248,8 @@ def main() -> int:
     shutil.copyfile(SRC, DST_FULL)
     conn = sqlite3.connect(DST_FULL)
     cur = conn.cursor()
-    cur.executescript("DROP TABLE IF EXISTS match_players; DROP TABLE IF EXISTS groups;")
+    # sets: every score the web app renders comes from matches.sets_json (build_db.pack_sets)
+    cur.executescript("DROP TABLE IF EXISTS match_players; DROP TABLE IF EXISTS groups; DROP TABLE IF EXISTS sets;")
     cols = [r[1] for r in cur.execute("PRAGMA table_info(matches)").fetchall()]
     if "raw_text" in cols:
         cur.execute("ALTER TABLE matches DROP COLUMN raw_text")

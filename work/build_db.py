@@ -114,7 +114,10 @@ CREATE TABLE matches (
     loser_id      INTEGER,
     p1_id         INTEGER,
     p2_id         INTEGER,
-    raw_text      TEXT
+    raw_text      TEXT,
+    sets_json     TEXT,     -- the sets rows packed for display: [[p1,p2,p1_tb,p2_tb,match_tb],...]
+    winner_rating INTEGER,  -- each side's Elo going into the match day (build_ratings.py)
+    loser_rating  INTEGER
 );
 
 CREATE TABLE match_players (
@@ -176,6 +179,22 @@ def int_or_none(value: Any) -> int | None:
 def match_uid(tournament_id: str, day_id: Any, court: Any, match_code: Any, raw_text: str) -> str:
     key = f"{tournament_id}|{day_id}|{court}|{match_code}|{raw_text}"
     return hashlib.md5(key.encode("utf-8")).hexdigest()[:16]
+
+
+def pack_sets(sets: list[dict]) -> str | None:
+    """Pack a match's sets into one JSON column so score rendering needs no sets-table
+    lookup: [[p1_games, p2_games, p1_tiebreak, p2_tiebreak, 1 if match tiebreak else 0], ...]
+    in set_number order (p1/p2 = the match's player order). Sets with no games are dropped,
+    as every score renderer skips them anyway."""
+    out = []
+    for s in sorted(sets, key=lambda x: (x.get("setNumber") is not None, int_or_none(x.get("setNumber")) or 0)):
+        p1, p2 = s.get("p1") or {}, s.get("p2") or {}
+        g1, g2 = int_or_none(p1.get("games")), int_or_none(p2.get("games"))
+        if g1 is None and g2 is None:
+            continue
+        out.append([g1, g2, int_or_none(p1.get("tiebreak")), int_or_none(p2.get("tiebreak")),
+                    1 if s.get("type") == "matchTiebreak" else 0])
+    return json.dumps(out, separators=(",", ":")) if out else None
 
 
 def derive_event(event: str) -> tuple[int | None, str | None]:
@@ -391,8 +410,9 @@ def main() -> int:
                 mplayers = m.get("players", [])
                 p1_id = int_or_none(mplayers[0].get("playerId")) if len(mplayers) > 0 else None
                 p2_id = int_or_none(mplayers[1].get("playerId")) if len(mplayers) > 1 else None
+                packed = pack_sets(m.get("sets", []))
                 cur.execute(
-                    "INSERT OR REPLACE INTO matches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT OR REPLACE INTO matches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)",
                     (
                         mid, tid, int_or_none(m.get("dayId")), m.get("dayName"), m.get("date"),
                         m.get("court"), m.get("matchCode"), m.get("startTime"), m.get("event"),
@@ -401,7 +421,7 @@ def main() -> int:
                         int_or_none((result.get("winner") or {}).get("playerId")),
                         int_or_none((result.get("loser") or {}).get("playerId")),
                         p1_id, p2_id,
-                        m.get("rawText"),
+                        m.get("rawText"), packed,
                     ),
                 )
                 n_matches += 1

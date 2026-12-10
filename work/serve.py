@@ -61,12 +61,18 @@ def foldsql(col: str) -> str:
     return f"UPPER({expr})"
 
 
+def match_sets(conn: sqlite3.Connection, match_id: str) -> list[dict]:
+    """A match's sets from the packed matches.sets_json column (build_db.pack_sets): one PK
+    lookup instead of a sets-table query. p1/p2 = the match's player order."""
+    row = conn.execute("SELECT sets_json FROM matches WHERE match_id=?", (match_id,)).fetchone()
+    return [{"p1_games": a, "p2_games": b, "p1_tiebreak": ta, "p2_tiebreak": tb,
+             "set_type": "matchTiebreak" if mt else None}
+            for a, b, ta, tb, mt in json.loads(row[0] if row and row[0] else "[]")]
+
+
 def build_score(conn: sqlite3.Connection, match_id: str, player_is_first: bool) -> str:
     """Render a match score from the player's perspective (player games - opponent games)."""
-    sets = conn.execute(
-        "SELECT set_number, p1_games, p1_tiebreak, p2_games, p2_tiebreak FROM sets WHERE match_id=? ORDER BY set_number",
-        (match_id,),
-    ).fetchall()
+    sets = match_sets(conn, match_id)
     parts = []
     for s in sets:
         a, b = (s["p1_games"], s["p2_games"]) if player_is_first else (s["p2_games"], s["p1_games"])
@@ -82,10 +88,7 @@ def build_score(conn: sqlite3.Connection, match_id: str, player_is_first: bool) 
 
 def build_set_cols(conn: sqlite3.Connection, match_id: str, player_is_first: bool) -> list[dict]:
     """Per-set games/tiebreak from the player's perspective, for column-style score display."""
-    sets = conn.execute(
-        "SELECT set_number, p1_games, p1_tiebreak, p2_games, p2_tiebreak FROM sets WHERE match_id=? ORDER BY set_number",
-        (match_id,),
-    ).fetchall()
+    sets = match_sets(conn, match_id)
     out = []
     for s in sets:
         w, l = (s["p1_games"], s["p2_games"]) if player_is_first else (s["p2_games"], s["p1_games"])
@@ -98,9 +101,7 @@ def build_set_cols(conn: sqlite3.Connection, match_id: str, player_is_first: boo
 
 def build_set_score(conn: sqlite3.Connection, match_id: str, first_is_winner: bool) -> str:
     """Set count from the winner's perspective, e.g. '2-1'."""
-    sets = conn.execute(
-        "SELECT p1_games, p2_games FROM sets WHERE match_id=? ORDER BY set_number", (match_id,)
-    ).fetchall()
+    sets = match_sets(conn, match_id)
     w = l = 0
     for s in sets:
         wg, lg = (s["p1_games"], s["p2_games"]) if first_is_winner else (s["p2_games"], s["p1_games"])
@@ -556,15 +557,12 @@ class Handler(BaseHTTPRequestHandler):
         else:
             order_col = "pr.overall_rank"
         ag = int(q["age_group"]) if q.get("age_group") else None
-        ag_sel = (
-            f",(SELECT count(*) FROM matches WHERE winner_id=p.player_id AND age_group={ag} AND result_type='completed') ag_wins"
-            f",(SELECT count(*) FROM matches WHERE loser_id=p.player_id AND age_group={ag} AND result_type='completed') ag_losses"
-        ) if ag else ""
+        ag_sel = ",pr.ag_wins,pr.ag_losses" if ag else ""  # precomputed in build_ratings (age_group = filter)
         sql = f"""
             SELECT p.player_id, p.name, p.birth_year, p.gender, p.club_id, p.club_name, p.city AS player_city, cl.abbrev AS club_abbrev,
                    pr.rating, pr.peak_rating, pr.matches, pr.wins, pr.losses, pr.age_group,
                    pr.first_match_date, pr.last_match_date, pr.overall_rank, pr.gender_rank, pr.age_group_rank, pr.adj_rating, pr.adj_pct,
-                   (SELECT puan FROM klasman_puan WHERE player_id=p.player_id ORDER BY year DESC,week DESC,type DESC LIMIT 1) kp{ag_sel}
+                   p.kp{ag_sel}
             FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id
             LEFT JOIN clubs cl ON cl.club_id=p.club_id
             WHERE {' AND '.join(where)} ORDER BY ({order_col} IS NULL),{order_col},(pr.rating IS NULL),pr.rating DESC,p.name LIMIT ? OFFSET ?
@@ -609,7 +607,7 @@ class Handler(BaseHTTPRequestHandler):
             share = None
             if m:
                 a = b = 0
-                for st, g1, g2 in conn.execute("SELECT set_type,p1_games,p2_games FROM sets WHERE match_id=?", (m["match_id"],)):
+                for st, g1, g2 in ((x["set_type"], x["p1_games"], x["p2_games"]) for x in match_sets(conn, m["match_id"])):
                     if g1 is None or g2 is None:
                         continue
                     if st == "matchTiebreak":
@@ -822,7 +820,7 @@ class Handler(BaseHTTPRequestHandler):
         sql = f"""
             SELECT p.player_id, p.name, p.birth_year, p.gender, p.club_id, p.club_name, p.city,
                    pr.rating, pr.adj_rating, pr.matches, pr.age_group,
-                   (SELECT puan FROM klasman_puan WHERE player_id=p.player_id ORDER BY year DESC,week DESC,type DESC LIMIT 1) kp
+                   p.kp
             FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id
             WHERE {wc}
             ORDER BY (pr.rating IS NULL), pr.rating DESC, p.name
@@ -889,7 +887,7 @@ class Handler(BaseHTTPRequestHandler):
         # matches
         mrows = conn.execute(
             """SELECT match_id, event, stage, gender, day_name, match_date, court, start_time, match_code, result_type,
-                      winner_id, loser_id, p1_id FROM matches WHERE tournament_id=?""",
+                      winner_id, loser_id, p1_id, winner_rating, loser_rating FROM matches WHERE tournament_id=?""",
             (tid,),
         ).fetchall()
         ids = set()
@@ -903,30 +901,17 @@ class Handler(BaseHTTPRequestHandler):
             row = conn.execute("SELECT name FROM players WHERE player_id=?", (pid,)).fetchone()
             names[pid] = row["name"] if row else f"#{pid}"
 
-        def rating_at(pid, dk):
-            if pid is None or not dk:
-                return None
-            row = conn.execute(
-                "SELECT rating_after FROM player_rating_history WHERE player_id=? "
-                "AND SUBSTR(match_date,7,4)||SUBSTR(match_date,4,2)||SUBSTR(match_date,1,2)<? "
-                "ORDER BY SUBSTR(match_date,7,4)||SUBSTR(match_date,4,2)||SUBSTR(match_date,1,2) DESC, rowid DESC LIMIT 1",
-                (pid, dk),
-            ).fetchone()
-            return round(row["rating_after"]) if row else None
-
         matches = []
         for r in mrows:
             if r["winner_id"] is None or r["loser_id"] is None:
                 continue
-            d = r["match_date"] or ""
-            dk = (d[6:10] + d[3:5] + d[0:2]) if len(d) >= 10 else ""
             matches.append({
                 "event": r["event"], "stage": r["stage"], "gender": r["gender"], "dayName": r["day_name"],
                 "date": r["match_date"], "court": r["court"], "startTime": r["start_time"], "matchCode": r["match_code"],
                 "resultType": r["result_type"],
                 "winnerId": r["winner_id"], "winnerName": names.get(r["winner_id"]),
                 "loserId": r["loser_id"], "loserName": names.get(r["loser_id"]),
-                "winnerRating": rating_at(r["winner_id"], dk), "loserRating": rating_at(r["loser_id"], dk),
+                "winnerRating": r["winner_rating"], "loserRating": r["loser_rating"],
                 "score": build_score(conn, r["match_id"], player_is_first=(r["p1_id"] == r["winner_id"])),
                 "sets": build_set_cols(conn, r["match_id"], player_is_first=(r["p1_id"] == r["winner_id"])),
             })

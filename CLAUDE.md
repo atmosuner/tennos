@@ -109,8 +109,11 @@ years), so younger kids playing up are missing there; `scrape_klasman_profiles.p
 "Genel Klasman Puanı/Sırası" from profile pages (same numbers as the lists) into
 `type='KLASMAN_GENEL'` rows for the latest list week (players with a 12/14 yaş match in 365 d
 and no list row; refresh runs it, ~800 fetches once per published week).
-When the rankings API is called with `age_group` filter, `wins`/`losses` are computed
-from matches in that age group only (not career totals).
+When the rankings API is called with `age_group` filter, `wins`/`losses` are the
+player's matches in that age group only (not career totals) — precomputed as
+`player_ratings.ag_wins/ag_losses` (W-L in the player's current `age_group`, which is what the
+filter selects). The rankings `kp` column is `players.kp` (latest klasman puanı), also written by
+`build_ratings.py` — so rankings/players run on the core web DB alone.
 
 **Rankings list (`/api/rankings`) is driven from the `players` table**, LEFT JOINing
 `player_ratings` — so unrated players (no Elo yet) still appear, sorted last. Filters
@@ -150,12 +153,12 @@ work/web/tennos-web-detail.db` to refresh both browser DBs.
 **Browser DB is split core/detail for fast first paint.** `tennos-web.db.gz` ("core":
 clubs/players/tournaments/player_ratings + a `web_precomputed` table holding the home
 page's stats, computed once in `build_web_db.py` rather than via live correlated
-subqueries) loads eagerly in `bootDB`. `tennos-web-detail.db.gz` (matches/sets/
+subqueries) loads eagerly in `bootDB`. `tennos-web-detail.db.gz` (matches/
 klasman_puan/player_rating_history, plus a self-contained copy of the core tables since
 sql.js can't ATTACH a second DB from bytes) loads lazily via `window.ensureDetail()`,
-triggered by the `NEEDS_DETAIL` route set in the `dbApi` dispatcher (rankings, players, player,
-tournament, h2h, common, club_opponents, club_vs_club). If you add an endpoint that
-queries matches/sets/klasman_puan/player_rating_history, add its route name to
+triggered by the `NEEDS_DETAIL` route set in the `dbApi` dispatcher (player, elo_report,
+tournament, h2h, common, club_opponents, club_vs_club, matchup, field_strength). If you add an endpoint that
+queries matches/klasman_puan/player_rating_history, add its route name to
 `NEEDS_DETAIL` too, or it'll throw "no such table" against the core-only DB.
 
 **Cache-busting:** `bootDB`/`ensureDetail` fetch `tennos-web(-detail).db.gz?v=<DB_SCHEMA_VER>`.
@@ -223,6 +226,15 @@ Player search (`/search` + `dbApi.search`) joins `clubs` for `club_abbrev`; the 
 picker shows it in parens after the name, falling back to `(FERDI)` when the player has
 no club.
 
+**Denormalized for cheap reads** (keep pages off per-row lookups; matters for a hosted DB
+like D1 that bills rows read): `matches.sets_json` packs the match's sets
+(`[[p1_games,p2_games,p1_tb,p2_tb,isMatchTiebreak],...]`, `build_db.pack_sets`) — every score
+renderer reads it (`match_sets()` in serve.py, `setsOf()` in dbApi) and the web DBs ship **no
+`sets` table**. `matches.winner_rating/loser_rating` (written by `build_ratings.write_match_ratings`)
+= each side's `rating_after` of their last match on an earlier day, rounded half-up like JS
+`Math.round`; profile `opponentRating`/`viewerRating` and tournament `winnerRating`/`loserRating`
+read them.
+
 Score rendering: `sets.p1/p2` follow the match's player order, not winner-first. `matches`
 stores `p1_id`/`p2_id`; `build_score` orients the score by whether the viewer is `p1_id`
 (passing `won` instead is the classic bug — it reverses scores for losers shown as p1).
@@ -231,7 +243,7 @@ stores `p1_id`/`p2_id`; `build_score` orients the score by whether the viewer is
 Tournament detail (`/api/tournament/{id}`) reports per-event `championId`/`championName`
 **and** `finalistId`/`finalistName` (champion = winner of a `%Final%` match, finalist =
 its loser). Each match also carries `winnerRating`/`loserRating` — each player's Elo
-*as of just before that match* (from `player_rating_history`), not their current rating.
+*going into that match day* (`matches.winner_rating/loser_rating`), not their current rating.
 
 ## Data shapes
 

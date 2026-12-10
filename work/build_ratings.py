@@ -228,6 +228,53 @@ def margin_mult(share: float | None) -> float:
     return (1.0 - MOV_BETA) + MOV_BETA * (2.0 * share - 1.0) / MOV_MEAN
 
 
+def write_match_ratings(cur: sqlite3.Cursor, history: list[tuple]) -> None:
+    """matches.winner_rating / loser_rating = each side's rating_after of their last rated
+    match on an earlier day (no age drift), i.e. "Elo going into that day". Same rule the
+    profile / tournament pages used to evaluate per match with a history lookup; stored so
+    they read it straight off the match row. Walkovers get it too."""
+    cols = [r[1] for r in cur.execute("PRAGMA table_info(matches)")]
+    for c in ("winner_rating", "loser_rating"):
+        if c not in cols:
+            cur.execute(f"ALTER TABLE matches ADD COLUMN {c} INTEGER")
+    dk = lambda md: md[6:10] + md[3:5] + md[0:2] if md and len(md) >= 10 else None
+    keys: dict[int, list[str]] = defaultdict(list)
+    vals: dict[int, list[float]] = defaultdict(list)
+    for pid, md, _before, after, *_ in history:  # chronological = rowid order
+        k = dk(md)
+        if k:
+            keys[pid].append(k)
+            vals[pid].append(after)
+    def at(pid, k):
+        ks = keys.get(pid)
+        if pid is None or not k or not ks:
+            return None
+        i = bisect.bisect_left(ks, k)  # history keys are non-decreasing; i-1 = last earlier day
+        return math.floor(vals[pid][i - 1] + 0.5) if i else None  # = JS Math.round
+    upd = []
+    for mid, md, w, l in cur.execute(
+        "SELECT match_id, match_date, winner_id, loser_id FROM matches "
+        "WHERE winner_id IS NOT NULL AND loser_id IS NOT NULL"
+    ).fetchall():
+        k = dk(md)
+        upd.append((at(w, k), at(l, k), mid))
+    cur.executemany("UPDATE matches SET winner_rating=?, loser_rating=? WHERE match_id=?", upd)
+
+
+def write_latest_kp(cur: sqlite3.Cursor) -> None:
+    """players.kp = latest İ-KORT klasman puanı (rankings column), precomputed so list
+    pages don't run a per-row subquery on klasman_puan."""
+    cols = [r[1] for r in cur.execute("PRAGMA table_info(players)")]
+    if "kp" not in cols:
+        cur.execute("ALTER TABLE players ADD COLUMN kp INTEGER")
+    if not cur.execute("SELECT 1 FROM sqlite_master WHERE name='klasman_puan'").fetchone():
+        return
+    cur.execute(
+        "UPDATE players SET kp=(SELECT puan FROM klasman_puan k WHERE k.player_id=players.player_id "
+        "ORDER BY year DESC, week DESC, type DESC LIMIT 1)"
+    )
+
+
 SCHEMA = """
 DROP TABLE IF EXISTS player_rating_history;
 DROP TABLE IF EXISTS player_ratings;
@@ -252,7 +299,9 @@ CREATE TABLE player_ratings (
     rating_rd        REAL,
     adj_rating       REAL,
     adj_pct          INTEGER,
-    adj_n            INTEGER
+    adj_n            INTEGER,
+    ag_wins          INTEGER,  -- completed wins/losses in age_group (rankings' category W-L)
+    ag_losses        INTEGER
 );
 """
 
@@ -315,6 +364,7 @@ def main() -> int:
     games_played = Counter()
     wins = Counter()
     losses = Counter()
+    ag_wl: dict[tuple, list[int]] = defaultdict(lambda: [0, 0])  # (pid, age_group) -> [w, l]
     age_groups: dict[int, Counter] = defaultdict(Counter)
     ag_played: dict[int, list] = defaultdict(list)  # (day ordinal, age group) per match, chronological
     genders_seen: dict[int, Counter] = defaultdict(Counter)
@@ -370,6 +420,8 @@ def main() -> int:
                 genders_seen[pid][r["gender"]] += 1
         wins[w] += 1
         losses[l] += 1
+        ag_wl[(w, r["age_group"])][0] += 1
+        ag_wl[(l, r["age_group"])][1] += 1
         md = r["match_date"]
         sh = None if share is None else round(share, 3)
         history.append((w, md, round(rw, 1), round(rating[w], 1), l, 1, round(ew, 4), sh))
@@ -390,9 +442,12 @@ def main() -> int:
         gender = (info["gender"] if info and info["gender"] else None) or (
             genders_seen[pid].most_common(1)[0][0] if genders_seen[pid] else None
         )
+        wl = ag_wl.get((pid, primary_age), [0, 0]) if primary_age is not None else [None, None]
         records.append(
             {
                 "player_id": pid,
+                "ag_wins": wl[0],
+                "ag_losses": wl[1],
                 "name": info["name"] if info else None,
                 "birth_year": info["birth_year"] if info else None,
                 "age_group": primary_age,
@@ -480,7 +535,7 @@ def main() -> int:
     cur.executemany(
         """INSERT INTO player_ratings VALUES
         (:player_id,:name,:birth_year,:age_group,:gender,:club_id,:club_name,:rating,:peak_rating,
-         :matches,:wins,:losses,:first_match_date,:last_match_date,:overall_rank,:gender_rank,:age_group_rank,:rating_rd,:adj_rating,:adj_pct,:adj_n)""",
+         :matches,:wins,:losses,:first_match_date,:last_match_date,:overall_rank,:gender_rank,:age_group_rank,:rating_rd,:adj_rating,:adj_pct,:adj_n,:ag_wins,:ag_losses)""",
         records,
     )
     cur.executescript(
@@ -497,6 +552,9 @@ def main() -> int:
         "INSERT INTO player_rating_history VALUES (?,?,?,?,?,?,?,?)", history
     )
     cur.execute("CREATE INDEX idx_rh_player ON player_rating_history(player_id)")
+    conn.commit()
+    write_match_ratings(cur, history)
+    write_latest_kp(cur)
     conn.commit()
 
     print(f"rated players={len(records)} matches_used={len(rows)}")
