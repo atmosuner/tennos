@@ -1158,12 +1158,18 @@ class Handler(BaseHTTPRequestHandler):
             f"""SELECT p.player_id, p.name, p.club_id, p.birth_year, cl.abbrev club_abbrev, cl.name club_name
                 FROM players p LEFT JOIN clubs cl ON cl.club_id=p.club_id
                 WHERE p.player_id IN ({','.join('?' * (len(opps) + 1))})""", [pid, *opps])}
-        club_of = {r[0]: r[1] for r in conn.execute("SELECT player_id, club_id FROM players")}
         ha = hist(pid)
         me = info.get(pid, {"player_id": pid})
+        hbs = {o: hist(o) for o in opps}
+        # club correction only asks "was this opponent from club X": look up just the
+        # opponents in these histories (= muClubMap in dbApi), not the whole players table
+        need = {pid, *opps} | {r["opp"] for h in [ha, *hbs.values()] for r in h if r["opp"] is not None}
+        club_of = {r[0]: r[1] for r in conn.execute(
+            "SELECT player_id, club_id FROM players WHERE player_id IN (SELECT value FROM json_each(?))",
+            (json.dumps(sorted(need)),))}
         out = []
         for o in opps:
-            hb = hist(o)
+            hb = hbs[o]
             oi = info.get(o, {})
             m = matchup_model(ha, hb, pid, o, me.get("club_id"), oi.get("club_id"), club_of, today,
                               me.get("birth_year"), oi.get("birth_year"))

@@ -216,6 +216,17 @@ def compute_home_insights(conn: sqlite3.Connection) -> dict:
     }
 
 
+def compute_facets(conn: sqlite3.Connection) -> dict:
+    """Filter option lists (= the DISTINCT queries in serve.py's rankings/players/tournaments),
+    precomputed so list pages don't scan whole tables for them."""
+    col = lambda sql: [r[0] for r in conn.execute(sql).fetchall()]
+    return {
+        "years": col("SELECT DISTINCT birth_year FROM players WHERE birth_year IS NOT NULL ORDER BY birth_year"),
+        "ratedAgeGroups": col("SELECT DISTINCT age_group FROM player_ratings WHERE age_group IS NOT NULL ORDER BY age_group"),
+        "tourAgeGroups": col("SELECT DISTINCT age_group FROM tournaments WHERE age_group IS NOT NULL ORDER BY age_group"),
+    }
+
+
 def write_web_precomputed(conn: sqlite3.Connection) -> None:
     stats = compute_stats(conn)
     insights = compute_home_insights(conn)
@@ -224,7 +235,8 @@ def write_web_precomputed(conn: sqlite3.Connection) -> None:
     cur.execute("CREATE TABLE web_precomputed (key TEXT PRIMARY KEY, json TEXT)")
     cur.executemany(
         "INSERT INTO web_precomputed VALUES (?,?)",
-        [("stats", json.dumps(stats)), ("homeInsights", json.dumps(insights))],
+        [("stats", json.dumps(stats)), ("homeInsights", json.dumps(insights)),
+         ("facets", json.dumps(compute_facets(conn)))],
     )
     conn.commit()
 

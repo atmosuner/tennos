@@ -610,6 +610,7 @@ syncPalBtns();
     CREATE INDEX IF NOT EXISTS idx_ratings_cat ON player_ratings(gender, age_group, age_group_rank);
     CREATE INDEX IF NOT EXISTS idx_ratings_gender ON player_ratings(gender, gender_rank);
     CREATE INDEX IF NOT EXISTS idx_ratings_rating ON player_ratings(rating DESC);
+    CREATE INDEX IF NOT EXISTS idx_ratings_ag ON player_ratings(age_group, age_group_rank);
   `;
   const DETAIL_INDEX_SQL=CORE_INDEX_SQL+`
     CREATE INDEX IF NOT EXISTS idx_kp_player ON klasman_puan(player_id);
@@ -809,7 +810,18 @@ syncPalBtns();
     rows.sort((x,y)=>(y.aW+y.aL+y.bW+y.bL)-(x.aW+x.aL+x.bW+x.bL)||x.opp-y.opp);
     return {commonList:rows,commonABetter:ab,commonBBetter:bb};
   }
-  let muClubOf=null;
+  // Filter option lists precomputed by build_web_db.compute_facets (same DISTINCT SQL as serve.py).
+  // Core and detail DBs carry the same web_precomputed table, so one cached copy serves both.
+  let _facets=null;
+  const facets=()=>_facets||(_facets=JSON.parse(one('SELECT json FROM web_precomputed WHERE key=?',['facets']).json));
+  // Club of each player in the given histories' opponents (+ extra ids): the club correction
+  // only asks "was this opponent from club X", so look up just those players, not the whole table.
+  function muClubMap(hists,extra){
+    const ids=[...new Set([...extra,...hists.flatMap(h=>h.map(r=>r.opp))])].filter(x=>x!=null);
+    const m=new Map();
+    for(const r of Q('SELECT player_id,club_id FROM players WHERE player_id IN (SELECT value FROM json_each(?))',[JSON.stringify(ids)])) m.set(r.player_id,r.club_id);
+    return m;
+  }
 
   const ep={
     // Precomputed at build time in build_web_db.py (same SQL, ported to Python) and
@@ -840,8 +852,7 @@ syncPalBtns();
           LEFT JOIN clubs cl ON cl.club_id=p.club_id WHERE ${wc} ORDER BY (${ord} IS NULL),${ord},(pr.rating IS NULL),pr.rating DESC,p.name LIMIT ? OFFSET ?`,[...p,lim,off]);
       if(q.age_group) rows.forEach(r=>{r.wins=r.ag_wins;r.losses=r.ag_losses;});
       const total=scalar(`SELECT count(*) FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}`,p);
-      const years=Q('SELECT DISTINCT birth_year FROM players WHERE birth_year IS NOT NULL ORDER BY birth_year').map(r=>r.birth_year);
-      return {total,limit:lim,offset:off,years,rankings:rows};
+      return {total,limit:lim,offset:off,years:facets().years,rankings:rows};
     },
     player(id){
       id=+id; const rating=one('SELECT * FROM player_ratings WHERE player_id=?',[id]);
@@ -939,9 +950,8 @@ syncPalBtns();
         FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}
         ORDER BY (pr.rating IS NULL), pr.rating DESC, p.name LIMIT ? OFFSET ?`,[...p,lim,off]);
       const total=scalar(`SELECT count(*) FROM players p LEFT JOIN player_ratings pr ON pr.player_id=p.player_id WHERE ${wc}`,p);
-      const years=Q('SELECT DISTINCT birth_year FROM players WHERE birth_year IS NOT NULL ORDER BY birth_year').map(r=>r.birth_year);
-      const age_groups=Q('SELECT DISTINCT age_group FROM player_ratings WHERE age_group IS NOT NULL ORDER BY age_group').map(r=>r.age_group);
-      return {total,limit:lim,offset:off,years,age_groups,players:rows};
+      const f=facets();
+      return {total,limit:lim,offset:off,years:f.years,age_groups:f.ratedAgeGroups,players:rows};
     },
     tournaments(q){
       const w=['1=1'],p=[];
@@ -959,7 +969,7 @@ syncPalBtns();
         FROM tournaments t LEFT JOIN clubs c ON c.club_id=t.club_id WHERE ${wc} AND (t.match_count>0 OR t.source_tab='guncel')
         ORDER BY ${order} LIMIT ?`,[...p,lim]);
       const years=Q('SELECT DISTINCT year FROM tournaments WHERE year IS NOT NULL ORDER BY year DESC').map(r=>r.year);
-      const age_groups=Q('SELECT DISTINCT age_group FROM tournaments WHERE age_group IS NOT NULL ORDER BY age_group').map(r=>r.age_group);
+      const age_groups=facets().tourAgeGroups;
       const cities=Q("SELECT DISTINCT city FROM tournaments WHERE city IS NOT NULL AND city<>'' ORDER BY city").map(r=>r.city);
       return {total:rows.length,years,age_groups,cities,tournaments:rows};
     },
@@ -1101,14 +1111,14 @@ syncPalBtns();
       const am=/^(\d{4})-(\d{2})-(\d{2})$/.exec(asof);
       const today=am?Math.round(Date.UTC(+am[1],+am[2]-1,+am[3])/864e5):Math.floor(Date.now()/864e5);
       const hist=x=>{const h=muHistory(x);return am?h.filter(r=>r.day&&r.day<today):h;};
-      if(!muClubOf){muClubOf=new Map();for(const r of Q('SELECT player_id,club_id FROM players'))muClubOf.set(r.player_id,r.club_id);}
       const ids=[pid,...opps], info={};
       for(const r of Q(`SELECT p.player_id,p.name,p.club_id,p.birth_year,cl.abbrev club_abbrev,cl.name club_name FROM players p
           LEFT JOIN clubs cl ON cl.club_id=p.club_id WHERE p.player_id IN (${ids.map(()=>'?').join(',')})`,ids)) info[r.player_id]=r;
       const ha=hist(pid), me=info[pid]||{player_id:pid};
-      const out=opps.map(o=>{const hb=hist(o),oi=info[o]||{};
+      const hbs=new Map(opps.map(o=>[o,hist(o)])), clubOf=muClubMap([ha,...hbs.values()],ids);
+      const out=opps.map(o=>{const hb=hbs.get(o),oi=info[o]||{};
         return {playerId:o,name:oi.name||null,clubId:oi.club_id||null,clubAbbrev:oi.club_abbrev||null,...muSummary(hb,today),
-          ratingNow:Math.round(muRatingNow(hb,oi.birth_year,today)),...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,muClubOf,today,me.birth_year,oi.birth_year)};});
+          ratingNow:Math.round(muRatingNow(hb,oi.birth_year,today)),...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,clubOf,today,me.birth_year,oi.birth_year)};});
       const cids=[...new Set(out.flatMap(r=>r.commonList.map(c=>c.opp)))], names={};
       if(cids.length) for(const r of Q(`SELECT player_id,name FROM players WHERE player_id IN (${cids.map(()=>'?').join(',')})`,cids)) names[r.player_id]=r.name;
       for(const r of out) for(const c of r.commonList) c.name=names[c.opp]??null;

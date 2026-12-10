@@ -113,7 +113,9 @@ When the rankings API is called with `age_group` filter, `wins`/`losses` are the
 player's matches in that age group only (not career totals) — precomputed as
 `player_ratings.ag_wins/ag_losses` (W-L in the player's current `age_group`, which is what the
 filter selects). The rankings `kp` column is `players.kp` (latest klasman puanı), also written by
-`build_ratings.py` — so rankings/players run on the core web DB alone.
+`build_ratings.py` — so rankings/players run on the core web DB alone. Filter option lists (birth years,
+age groups) come from `web_precomputed` key `facets` (`build_web_db.compute_facets`), not
+`SELECT DISTINCT` scans; serve.py still runs the DISTINCT queries (same output).
 
 **Rankings list (`/api/rankings`) is driven from the `players` table**, LEFT JOINing
 `player_ratings` — so unrated players (no Elo yet) still appear, sorted last. Filters
@@ -233,7 +235,8 @@ renderer reads it (`match_sets()` in serve.py, `setsOf()` in dbApi) and the web 
 `sets` table**. `matches.winner_rating/loser_rating` (written by `build_ratings.write_match_ratings`)
 = each side's `rating_after` of their last match on an earlier day, rounded half-up like JS
 `Math.round`; profile `opponentRating`/`viewerRating` and tournament `winnerRating`/`loserRating`
-read them.
+read them. Analiz's club correction looks up only the clubs of opponents in the loaded
+histories (`muClubMap` / `json_each`), not the whole players table.
 
 Score rendering: `sets.p1/p2` follow the match's player order, not winner-first. `matches`
 stores `p1_id`/`p2_id`; `build_score` orients the score by whether the viewer is `p1_id`

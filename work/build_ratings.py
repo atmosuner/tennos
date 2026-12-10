@@ -542,6 +542,9 @@ def main() -> int:
         "CREATE INDEX idx_ratings_cat ON player_ratings(gender, age_group, age_group_rank);"
         "CREATE INDEX idx_ratings_gender ON player_ratings(gender, gender_rank);"
         "CREATE INDEX idx_ratings_rating ON player_ratings(rating DESC);"
+        # rankings filter by category with the gender on players: without this the
+        # planner scans all of idx_ratings_cat (gender-first) instead of one age group
+        "CREATE INDEX idx_ratings_ag ON player_ratings(age_group, age_group_rank);"
     )
     cur.execute(
         "CREATE TABLE player_rating_history (player_id INTEGER NOT NULL, match_date TEXT, "
