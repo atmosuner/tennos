@@ -194,6 +194,13 @@
   .rk-leg span{display:inline-flex;align-items:center;gap:4px}
   .rk-k{display:inline-block;width:2px;height:10px;background:var(--dim)} .rk-k.rk-top{background:var(--accent2,#d4a017)}
   .rk-k.rk-mek{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+  .ca .ca-head{font-weight:700;font-size:16px;margin-bottom:6px} .ca .ca-head .muted{font-weight:400;font-size:12px}
+  .ca-sec{margin-top:14px} .ca-sec h4{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-ink)}
+  .ca-sec p{margin:6px 0;font-size:13.5px;line-height:1.6;color:var(--txt2)}
+  .ca-note{background:var(--accent-soft);border-radius:8px;padding:6px 12px;margin:8px 0} .ca-note p{margin:4px 0;font-size:13px}
+  .ca-tbl{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 0}
+  .ca-tbl th,.ca-tbl td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left} .ca-tbl th{color:var(--dim);font-weight:600}
+  .ca-tbl td.n{text-align:right;font-variant-numeric:tabular-nums}
   .card .cs .up{color:var(--win);font-weight:700} .card .cs .dn{color:var(--loss);font-weight:700}
   .pf-av{width:84px;height:84px;border-radius:50%;flex:none;overflow:hidden;background:var(--panel2);border:1px solid var(--line);
     display:flex;align-items:center;justify-content:center;cursor:default}
@@ -2898,6 +2905,139 @@ async function drawCompareChart(da,db,aName,bName,metric){
         y:{grid:{color:isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)'},ticks:{color:'var(--dim)',font:{size:11}}}},
       animation:{duration:500}}});
 }
+// ===== Karşılaştırma analizi (şablonlu, YZ'siz) =====
+// Built only from model numbers: /elo_report rows (pre-match expected, opponent Elo, game
+// share, tournament), /matchup (Analiz p + corrections), /common. Every branch below is a
+// rule; no free text is generated. Keep wording neutral: the model sees match results only.
+const TR_V={a:'ı',ı:'ı',o:'u',u:'u',e:'i',i:'i',ö:'ü',ü:'ü'};
+function trName(n){return (n||'').split(' ')[0].toLocaleLowerCase('tr').replace(/^./,c=>c.toLocaleUpperCase('tr'));}
+// names ending in a palatal "l" after a/o/u (Alp, Kemal, Hilal, Celal, Rasul) take front suffixes: Alp'in, Kemal'e
+const trVow=w=>/(a|o|u)lp?$/.test(w)&&/^(alp|kemal|celal|cemal|hilal|meral|nihal|kemal|rasul|iclal|ikbal|hayal|jamal|kamal)$/.test(w)?'e':([...w].reverse().find(c=>'aıoueiöü'.includes(c))||'e');
+function trGen(n){const w=n.toLocaleLowerCase('tr'),v=trVow(w),last=w.slice(-1);
+  return n+"'"+('aıoueiöü'.includes(last)?'n':'')+TR_V[v]+'n';}                       // Alp'in, Aras'ın, Ece'nin
+function trDat(n){const w=n.toLocaleLowerCase('tr'),v=trVow(w),last=w.slice(-1);
+  return n+"'"+('aıoueiöü'.includes(last)?'y':'')+('aıou'.includes(v)?'a':'e');}         // Alp'e, Aras'a, Ece'ye
+function cmpStats(rep,today){
+  const rows=(rep&&rep.rows)||[], pr=(rep&&rep.rating)||{};
+  const r12=rows.filter(r=>eloDay(r.date)>=today-365);
+  const at=t=>{let v=null;for(const r of rows){if(eloDay(r.date)<=t)v=r.after;else break;}return v;};
+  const now=eloOf(pr)!=null?eloOf(pr):(rows.length?rows[rows.length-1].after:null);
+  const bands=[[0,1800],[1800,2000],[2000,2200],[2200,1e9]].map(([lo,hi])=>{const x=r12.filter(r=>r.opponentRating>=lo&&r.opponentRating<hi);return {lo,hi,n:x.length,w:x.filter(r=>r.won).length};});
+  const byT={};for(const r of rows.filter(r=>eloDay(r.date)>=today-120)){const k=r.tournamentId||r.date;
+    (byT[k]=byT[k]||{name:r.tournamentName||'turnuva',d:0,ups:[],last:r.date}).d+=r.delta;
+    if(r.won&&r.expected<0.35)byT[k].ups.push(r);byT[k].last=r.date;}
+  const ts=Object.values(byT).sort((x,y)=>y.d-x.d);
+  const lastDay=rows.length?eloDay(rows[rows.length-1].date):null;
+  return {rows,pr,now,n:rows.length,n12:r12.length,w12:r12.filter(r=>r.won).length,
+    exp12:r12.reduce((s,r)=>s+r.expected,0),opp12:r12.length?r12.reduce((s,r)=>s+r.opponentRating,0)/r12.length:null,
+    // change only over periods with matches (an idle player's number moves by age drift alone)
+    d90:rows.some(r=>eloDay(r.date)>=today-90)&&at(today-90)!=null&&now!=null?now-at(today-90):null,
+    d365:r12.length&&at(today-365)!=null&&now!=null?now-at(today-365):null,
+    at,bands,up:ts[0]||null,down:ts.length?ts[ts.length-1]:null,lastDay,
+    idle:lastDay!=null?today-lastDay:null,rd:pr.rating_rd,pct:pr.adj_pct,by:pr.birth_year,gender:pr.gender};
+}
+function cmpAnalysisHtml(a,b,nA,nB,ea,eb,mu,cm){
+  const today=Math.floor(Date.now()/864e5), A=cmpStats(ea,today), B=cmpStats(eb,today);
+  const fA=trName(nA), fB=trName(nB), r0=v=>Math.round(v), sg=v=>{const x=Math.round(v);return (x>0?'+':x<0?'−':'')+Math.abs(x);};
+  const pc=p=>p>=0.995?"%99'dan fazla":p<=0.005?"%1'den az":'%'+Math.round(p*100), pct=(w,n)=>n?Math.round(100*w/n):0, out=[], notes=[];
+  const P=(h,body)=>out.push(`<div class="ca-sec"><h4>${h}</h4>${body}</div>`);
+  const tbl=(head,rows)=>`<table class="ca-tbl"><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  // --- 0. veri durumu
+  if(!A.n||!B.n){const who=!A.n&&!B.n?`${fA} ve ${fB}`:!A.n?fA:fB;
+    return `<div class="ca-sec"><p>${who} için henüz reytingli maç yok; model bu karşılaştırmayı yapamıyor. İlk tamamlanan maçlardan sonra analiz burada görünecek.</p></div>`;}
+  if(A.gender&&B.gender&&A.gender!==B.gender) notes.push(`${fA} ve ${fB} farklı kategorilerde (${esc(A.gender)} / ${esc(B.gender)}) oynuyor; aralarında maç beklenmez, karşılaştırma yalnızca seviye kıyasıdır.`);
+  for(const [S,f] of [[A,fA],[B,fB]]){
+    if(S.idle!=null&&S.idle>365) notes.push(`${f} son 12 ayda maç oynamadı (son maç ${Math.round(S.idle/30)} ay önce). Elo'su bugüne yaşa göre taşınmış bir tahmin; ilk maçlarda hızla düzelir.`);
+    else if(S.n<10) notes.push(`${trGen(f)} yalnızca ${S.n} reytingli maçı var; puanı henüz oturmadı, birkaç maçta belirgin değişebilir.`);
+    else if(S.rd!=null&&S.rd>85) notes.push(`${trGen(f)} puanında belirsizlik yüksek (±${r0(S.rd)}); son maçlar puanını hızlı oynatır.`);
+  }
+  // --- 1. bugün
+  const o=mu&&mu.opponents&&mu.opponents[0], pElo=o?o.pElo:1/(1+Math.pow(10,-(A.now-B.now)/160)), p=o?o.p:pElo;
+  const fav=p>=0.5?fA:fB, pf=Math.max(p,1-p), gap=Math.abs(A.now-B.now);
+  const lvl=pf<0.55?'ikisini <b>başa baş</b> görüyor':pf<0.65?`${trDat(fav)} <b>hafif favori</b> diyor`:pf<0.8?`${trDat(fav)} <b>favori</b> diyor`:`${trDat(fav)} <b>açık favori</b> diyor`;
+  let t1=`<p>Elo: <b>${fA} ${r0(A.now)}</b>, <b>${fB} ${r0(B.now)}</b> (fark ${r0(gap)}). Model ${lvl}: ${fav} için ${pc(pf)} kazanma ihtimali.</p>`;
+  if(o&&Math.abs(p-pElo)>=0.04){
+    const L={h2h:'aralarındaki maçlar',common:'ortak rakiplere karşı sonuçlar',club:'rakibin kulübüne karşı sonuçlar',form:'son form'};
+    const k=Object.entries(o.adj||{}).filter(([x,v])=>L[x]&&v).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1]))[0];
+    t1+=`<p>Yalnızca Elo farkı ${fA} için ${pc(pElo)} derdi; Analiz bunu ${pc(p)} yapıyor${k?`, en çok <b>${L[k[0]]}</b> yüzünden (${k[1]>0?fA:fB} lehine)`:''}.</p>`;}
+  if(A.by&&B.by&&A.by!==B.by){const old=A.by<B.by?fA:fB, yd=Math.abs(A.by-B.by);
+    t1+=`<p>${old} ${yd} yaş büyük; Elo yaşla birlikte artar (yılda ~120 puan), yani farkın bir kısmı yaştan gelir. ${A.pct!=null&&B.pct!=null?` Yaşına göre: ${fA} yaşıtlarının %${A.pct}'inden, ${fB} %${B.pct}'inden iyi.`:A.pct!=null?` ${fA} yaşıtlarının %${A.pct}'inden iyi.`:B.pct!=null?` ${fB} yaşıtlarının %${B.pct}'inden iyi.`:''}</p>`;}
+  else if(A.pct!=null&&B.pct!=null) t1+=`<p>Yaşıtlarına göre (±6 ay): ${fA} %${A.pct}, ${fB} %${B.pct}.</p>`;
+  P('Bugün',t1);
+  // --- 2. G-M
+  if(A.n12&&B.n12){
+    const wpA=pct(A.w12,A.n12), wpB=pct(B.w12,B.n12);
+    let t2=tbl(['Son 12 ay','Maç','G-M','Galibiyet %','Ort. rakip Elo','Beklenen G','Fark'],
+      [[fA,A.n12,`${A.w12}-${A.n12-A.w12}`,'%'+wpA,r0(A.opp12),A.exp12.toFixed(1).replace('.',','),sg(A.w12-A.exp12)],
+       [fB,B.n12,`${B.w12}-${B.n12-B.w12}`,'%'+wpB,r0(B.opp12),B.exp12.toFixed(1).replace('.',','),sg(B.w12-B.exp12)]]);
+    const hiWp=wpA>=wpB?'A':'B', hiElo=A.now>=B.now?'A':'B', dOpp=A.opp12-B.opp12;
+    const s=[];
+    if(Math.abs(wpA-wpB)>=15&&(hiWp!==hiElo||gap<120)){
+      const lo=hiWp==='A'?fB:fA;
+      s.push(`Galibiyet oranları farkı olduğundan büyük gösteriyor: Elo oranlara değil, <b>kime karşı</b> kazanıldığına bakar.`);
+      if(Math.abs(dOpp)>=25) s.push(`${trGen(dOpp>0?fA:fB)} rakipleri ortalama ${r0(Math.abs(dOpp))} puan daha güçlüydü.`);
+      else s.push(`Rakip seviyeleri benzer; fark daha çok maçların ne zaman oynandığından ve skorlardan geliyor.`);
+      const loS=lo===fA?A:B; if(loS.w12-loS.exp12>=1) s.push(`${lo} düşük oranına rağmen modelin beklediğinden ${(loS.w12-loS.exp12).toFixed(1).replace('.',',')} galibiyet fazla aldı.`);
+    }
+    for(const [S,f] of [[A,fA],[B,fB]]){const d=S.w12-S.exp12;
+      if(d>=2) s.push(`${f} beklentinin belirgin üstünde oynadı (${sg(d)} galibiyet): Elo'su bu yüzden yükseldi.`);
+      else if(d<=-2) s.push(`${f} beklentinin altında kaldı (${sg(d)} galibiyet).`);}
+    if(!s.length) s.push(`İkisi de modelin beklentisine yakın sonuçlar aldı; G-M oranları seviyeleriyle uyumlu.`);
+    t2+=`<p>${s.join(' ')}</p>`;
+    if(A.n12>=8&&B.n12>=8){
+      const bl=['1800 altı','1800–2000','2000–2200','2200+'];
+      const br=A.bands.map((x,i)=>[bl[i],x.n?`${x.w}/${x.n}`:'—',B.bands[i].n?`${B.bands[i].w}/${B.bands[i].n}`:'—']).filter(r=>r[1]!=='—'||r[2]!=='—');
+      t2+=tbl(['Rakip Elo’su',fA,fB],br);}
+    P('Galibiyet-mağlubiyet',t2);
+  }
+  // --- 3. aralarındaki maçlar
+  const hm=A.rows.filter(r=>r.opponentId===+b);
+  if(!hm.length){
+    P('Aralarındaki maçlar',`<p>Hiç karşılaşmamışlar; tahmin yalnızca ikisinin başka rakiplere karşı sonuçlarından geliyor.</p>`);
+  } else {
+    const wA=hm.filter(r=>r.won).length, wB=hm.length-wA;
+    const rows=hm.slice(-6).map(r=>{const ob=r.opponentRating, ls=r.share==null?null:(1-r.share);
+      return [esc(r.date),r.won?fA:fB,r0(r.before),r0(ob),pc(r.expected),ls==null?'—':'%'+Math.round(ls*100)];});
+    let t3=tbl(['Tarih','Kazanan',`${fA} Elo`,`${fB} Elo`,`${fA} ihtimali`,'Kaybedenin oyun payı'],rows);
+    const s=[wA===wB?`Aralarında ${wA}-${wB} eşitlik var.`:`${wA>wB?fA:fB} ${Math.max(wA,wB)}-${Math.min(wA,wB)} önde.`];
+    const old=hm.filter(r=>eloDay(r.date)<today-365).length; if(old) s.push(`${old===hm.length?'Hepsi':old+' tanesi'} bir yıldan eski.`);
+    const last=hm[hm.length-1], lb=B.rows.filter(r=>r.opponentId===+a&&r.date===last.date).pop(), gA=A.now-last.after, gB=B.now-(lb?lb.after:last.opponentRating);
+    if(Math.abs(gA-gB)>=80){const up=gA>gB?fA:fB;
+      s.push(`Son karşılaşmadan (${esc(last.date)}) bu yana ${fA} ${sg(gA)}, ${fB} ${sg(gB)} puan değişti: <b>o maçlar bugünkü dengeyi tam yansıtmıyor</b>, ${up} o günden beri belirgin yükseldi.`);}
+    const ups=hm.filter(r=>(r.won&&r.expected<0.35)||(!r.won&&r.expected>0.65)); if(ups.length) s.push(`${ups.length} maç sürprizle bitti (favori kaybetti).`);
+    const close=hm.filter(r=>r.share!=null&&(1-r.share)>=0.45); if(close.length) s.push(`${close.length} maçta kaybeden oyunların %45'inden fazlasını aldı (yakın maç).`);
+    if(!ups.length&&hm.every(r=>Math.max(r.expected,1-r.expected)>=0.8)) s.push(`Sonuçlar modelin beklediği gibi; bu maçlar Elo'yu çok az oynattı.`);
+    t3+=`<p>${s.join(' ')}</p>`;
+    P('Aralarındaki maçlar',t3);
+  }
+  // --- 4. gidişat
+  {const s=[], row=(S,f)=>[f,S.d90==null?'maç yok':sg(S.d90),S.d365==null?'maç yok':sg(S.d365)];
+    let t4=tbl(['Elo değişimi','Son 3 ay','Son 12 ay'],[row(A,fA),row(B,fB)]);
+    const a90=A.at(today-90), b90=B.at(today-90);
+    if(a90!=null&&b90!=null&&A.d90!=null&&B.d90!=null){const g0=a90-b90, g1=A.now-B.now;
+      if(Math.abs(g1)<Math.abs(g0)-40) s.push(`Fark kapanıyor: 3 ay önce ${r0(Math.abs(g0))} puandı, bugün ${r0(Math.abs(g1))}.`);
+      else if(Math.abs(g1)>Math.abs(g0)+40) s.push(`Fark açılıyor: 3 ay önce ${r0(Math.abs(g0))} puandı, bugün ${r0(Math.abs(g1))}.`);
+      else if(Math.sign(g0)!==Math.sign(g1)&&Math.abs(g0)>20) s.push(`Son 3 ayda sıralama değişti: ${g1>0?fA:fB} öne geçti.`);
+      else s.push(`Aradaki fark son 3 ayda büyük ölçüde aynı kaldı.`);}
+    for(const [S,f] of [[A,fA],[B,fB]]){
+      if(S.up&&S.up.d>=60){const u=S.up.ups;
+        s.push(`${trGen(f)} son dönemdeki en büyük sıçraması <b>${esc(S.up.name)}</b> (${sg(S.up.d)})${u.length?`: ${u.length} sürpriz galibiyet (${u.map(r=>pc(r.expected)).join(', ')} ihtimalle)`:''}.`);
+        if(S.d90!=null&&S.d90>0&&S.up.d>=0.6*S.d90&&S.up.d>=100) s.push(`Bu yükselişin çoğu tek turnuvadan geldiği için model temkinli: ${f} gerçekten bu seviyedeyse önümüzdeki turnuvalarda Elo'su yükselmeye devam eder, şans payı varsa bir miktar geri gelir.`);}
+      if(S.down&&S.down.d<=-60) s.push(`${trGen(f)} son dönemdeki en büyük düşüşü <b>${esc(S.down.name)}</b> (${sg(S.down.d)}).`);}
+    t4+=`<p>${s.join(' ')}</p>`; P('Gidişat',t4);}
+  // --- 5. ortak rakipler
+  if(cm&&cm.commonCount){const x=cm.aVsCommon,y=cm.bVsCommon;
+    P('Ortak rakipler',`<p>${cm.commonCount} ortak rakip: ${fA} ${x.w}-${x.l} (%${pct(x.w,x.w+x.l)}), ${fB} ${y.w}-${y.l} (%${pct(y.w,y.w+y.l)}). ${cm.aBetter>cm.bBetter?`Ortak rakiplere karşı ${fA} daha başarılı.`:cm.bBetter>cm.aBetter?`Ortak rakiplere karşı ${fB} daha başarılı.`:'Ortak rakiplerde başa baş.'}</p>`);}
+  // --- 6. sonuç
+  {let s=pf<0.55?`Model ikisini neredeyse denk görüyor.`:`Model ${trDat(fav)} ${pc(pf)} favori görüyor.`;
+    const tr=[[A,fA],[B,fB]].filter(([S])=>S.d90!=null).sort((x,y)=>y[0].d90-x[0].d90);
+    if(tr.length===2&&tr[0][0].d90-tr[1][0].d90>=80){const riser=tr[0][0], lower=riser.now<=(riser===A?B:A).now;
+      s+=` Son 3 ayda ${tr[0][1]} çok daha hızlı yükseliyor (${sg(tr[0][0].d90)} / ${sg(tr[1][0].d90)}); ${lower?'Elo farkı kapanıyor':'Elo farkı açılıyor'}.`;
+      if(lower&&tr[0][1]===fav) s+=` Analiz, son formu da hesaba katınca ${trDat(tr[0][1])} şimdiden hafif üstünlük veriyor.`;}
+    s+=` Model sahadaki gelişimi değil yalnızca maç sonuçlarını görür; yeni maçlar oynandıkça tahmin güncellenir.`;
+    P('Modelin özeti',`<p>${s}</p>`);}
+  return (notes.length?`<div class="ca-note">${notes.map(n=>`<p>${n}</p>`).join('')}</div>`:'')+out.join('');
+}
 async function renderCompare(a,b){
   const [da,db,hh,cm]=await Promise.all([pinfo(a),pinfo(b),api(`/h2h/${a}/${b}`),api(`/common/${a}/${b}`)]);
   const ra=da.rating||{}, rb=db.rating||{};
@@ -2932,6 +3072,7 @@ async function renderCompare(a,b){
       <div class="n vsb"><a href="#/player/${b}" style="color:inherit">${esc(bName2)}</a>${ctx(bName2,clubBName,byB,eloOf(rb))}</div>
     </div>
     <p class="sub" style="text-align:center;margin-top:0">${hh.total} karşılaşma · ${leadTxt}</p>
+    <div class="card ca" id="cmpAna" style="margin-bottom:16px"><div class="ca-head">Analiz <span class="muted">· modelin sayılarından otomatik</span></div><p class="muted" style="margin:0">hazırlanıyor…</p></div>
     <div class="card" style="margin-bottom:16px">
       <div style="max-width:640px;margin:0 auto">
         ${grp('Reyting & Puan',
@@ -2986,6 +3127,11 @@ async function renderCompare(a,b){
     eloB.onclick=()=>set('elo');
     set('elo');
   })();
+  Promise.all([api('/elo_report/'+a).catch(()=>null),api('/elo_report/'+b).catch(()=>null),api('/matchup'+qs({p:a,opps:b})).catch(()=>null)]).then(([ea,eb,mu])=>{
+    const el=document.getElementById('cmpAna'); if(!el) return;
+    try{ el.innerHTML='<div class="ca-head">Analiz <span class="muted">· modelin sayılarından otomatik</span></div>'+cmpAnalysisHtml(a,b,aName,bName2,ea,eb,mu,cm); }
+    catch(e){ console.warn(e); el.remove(); }
+  });
   if(!clubAId&&!clubBId){document.getElementById('clubOppSection').outerHTML='';return;}
   const fetches=[];
   if(clubAId) fetches.push(api('/club_opponents'+qs({player:b,club_id:clubAId})).then(co=>({co,player:bName2,club:clubAName,clubOwner:aName,linkId:a})));

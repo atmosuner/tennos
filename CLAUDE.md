@@ -245,6 +245,18 @@ K = Δ / ((won−exp)·tier·margin·retire). Retirement rows carry `retired` (c
 Age drift = `rating_before` − previous `rating_after`. Shows the model rating (no age adjustment);
 the waterfall is start (1500 + offset(age at first match)) + wins + losses + "Yaş gelişimi".
 
+**Karşılaştırma analizi** (compare screen, `cmpAnalysisHtml` in index.html): rule-based text,
+no AI tokens — built from `/elo_report` of both players (pre-match expected, opponent Elo, game
+share, tournament), `/matchup?p=a&opps=b` (Analiz p, pElo, `adj` → which correction moved it) and
+`/common`. Sections: data caveats (unrated, idle >365 d, <10 matches, RD >85, different gender) ·
+Bugün (Elo gap → başa baş <55% / hafif <65% / favori <80% / açık favori; birth-year gap; ±6-month
+percentiles) · G-M (12-month table, expected vs actual wins, opponent-Elo bands; explains when
+win % and Elo disagree) · aralarındaki maçlar (Elo and p at the time, upsets, close losses ≥45%
+games, rating change since the last meeting ≥80 apart) · gidişat (3/12-month change only over
+periods with matches, gap closing/opening ±40, biggest ±60 single-tournament move, caution when
+≥60% of a ≥100 rise came from one event) · ortak rakipler · modelin özeti. Turkish suffixes via
+`trGen`/`trDat` (vowel harmony + palatal-l names like Alp'in).
+
 **Analiz screen (`#/analysis?p=&t=&g=&run=1`)** — player + tournament → win probability
 vs every entrant. Entry lists come live from ikort through the Cloudflare Worker
 (`work/cloudflare-worker.js`: `/ikort/tournament/{id}` → singles groups,
