@@ -1675,7 +1675,7 @@ async function player(id){
         <div class="l">Toplam Maç</div>
         <div class="cs">${wins+losses} oynanan${nOther?` · ${nOther} W.O./yarıda`:''}<br>son 12 ayda <b>${m12}</b> maç</div></div>
       ${lastT?`<div class="card" onclick="location.hash='#/tournament/${lastT.id}'" title="Turnuvaya git">
-        <div class="v">${lastT.w}G ${lastT.l}M</div>
+        <div class="v" style="color:${lastT.w>lastT.l?'var(--win)':lastT.w<lastT.l?'var(--loss)':'var(--dim)'}">${lastT.w}G ${lastT.l}M</div>
         <div class="l">Son turnuva${lastT.res?' · '+esc(lastT.res):''}</div>
         <div class="cs"><b>${esc(lastT.name)}</b><br>${esc(lastT.date)}<span id="lastTElo"></span></div></div>`:''}
     </div>
