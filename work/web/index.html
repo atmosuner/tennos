@@ -200,6 +200,8 @@
   .ca-note{background:var(--accent-soft);border-radius:8px;padding:6px 12px;margin:8px 0} .ca-note p{margin:4px 0;font-size:13px}
   .ca-tbl{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 0}
   .ca-tbl th,.ca-tbl td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left} .ca-tbl th{color:var(--dim);font-weight:600}
+  .ca-ai-txt h4{margin:12px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-ink)} .ca-ai-txt p{margin:5px 0;font-size:13.5px;line-height:1.6;color:var(--txt2)}
+  .ca-ai-txt{border-left:3px solid var(--accent);padding-left:12px}
   .ca-tbl td.n{text-align:right;font-variant-numeric:tabular-nums} .ca-tbl th:not(:first-child){text-align:right}
   .ca-tbl th:first-child,.ca-tbl td:first-child{width:22%}
   .ca>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none} .ca>summary::-webkit-details-marker{display:none}
@@ -3041,6 +3043,76 @@ function cmpAnalysisHtml(a,b,nA,nB,ea,eb,mu,cm){
     P('Modelin özeti',`<p>${s}</p>`);}
   return (notes.length?`<div class="ca-note">${notes.map(n=>`<p>${n}</p>`).join('')}</div>`:'')+out.join('');
 }
+
+// ---- YZ yorumu (Groq via worker /ai/compare) + PDF ----
+// The worker gets only the numbers below (never free text), builds the prompt itself and
+// edge-caches the answer per hash of those numbers. Every number in the answer is checked
+// against the prompt the worker used; unknown ones are listed under the text.
+function cmpFacts(a,b,nA,nB,ea,eb,mu,cm){
+  const today=Math.floor(Date.now()/864e5), A=cmpStats(ea,today), B=cmpStats(eb,today);
+  const o=mu&&mu.opponents&&mu.opponents[0], pElo=o?o.pElo:1/(1+Math.pow(10,-(A.now-B.now)/160)), p=o?o.p:pElo;
+  const L={h2h:'aralarındaki maçlar',common:'ortak rakipler',club:'rakibin kulübüne karşı sonuçlar',form:'son form'};
+  const k=o?Object.entries(o.adj||{}).filter(([x,v])=>L[x]&&v).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1]))[0]:null;
+  const side=S=>({n:S.n12,w:S.w12,l:S.n12-S.w12,opp:S.opp12,exp:S.exp12,elo:Math.round(S.now),by:S.by,pct:S.pct,d90:S.d90,d365:S.d365,
+    up:S.up&&S.up.d>=60?{name:S.up.name,d:S.up.d,ups:S.up.ups.map(r=>r.expected)}:null,down:S.down&&S.down.d<=-60?{name:S.down.name,d:S.down.d}:null});
+  const hm=A.rows.filter(r=>r.opponentId===+b), last=hm[hm.length-1];
+  const lb=last?B.rows.filter(r=>r.opponentId===+a&&r.date===last.date).pop():null;
+  const a90=A.at(today-90), b90=B.at(today-90), notes=[];
+  const fA=trName(nA), fB=trName(nB);
+  if(A.gender&&B.gender&&A.gender!==B.gender) notes.push(`${fA} ve ${fB} farklı cinsiyet kategorilerinde; aralarında maç beklenmez.`);
+  for(const [S,f] of [[A,fA],[B,fB]]){ if(S.idle!=null&&S.idle>365) notes.push(`${f} son 12 ayda maç oynamadı; Elo'su yaşa göre taşınmış bir tahmin.`);
+    else if(S.n<10) notes.push(`${f} az maç oynadı; puanı henüz oturmadı.`); }
+  return {nameA:fA,nameB:fB,p,pElo,adj:k?L[k[0]]:'',adjTo:k?(k[1]>0?'A':'B'):'',A:side(A),B:side(B),
+    bands:A.n12>=8&&B.n12>=8?[['1800 altı',0],['1800–2000',1],['2000–2200',2],['2200+',3]].map(([l,i])=>[l,A.bands[i].w,A.bands[i].n,B.bands[i].w,B.bands[i].n]).filter(x=>x[2]||x[4]):[],
+    h2h:hm.slice(-6).map(r=>({date:r.date,win:r.won?'A':'B',eloA:Math.round(r.before),eloB:Math.round(r.opponentRating),pA:r.expected,ls:r.share==null?null:1-r.share})),
+    sinceA:last?A.now-last.after:null,sinceB:last?B.now-(lb?lb.after:last.opponentRating):null,
+    gap90:a90!=null&&b90!=null&&A.d90!=null&&B.d90!=null?a90-b90:null,gapNow:A.now-B.now,
+    common:cm&&cm.commonCount?{n:cm.commonCount,aw:cm.aVsCommon.w,al:cm.aVsCommon.l,bw:cm.bVsCommon.w,bl:cm.bVsCommon.l}:null,notes};
+}
+function cmpAiMd(t){
+  const e=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  return e.split(/\n+/).map(l=>l.trim()).filter(Boolean).map(l=>l.startsWith('## ')?`<h4>${l.slice(3)}</h4>`:l.startsWith('- ')?`<p>• ${l.slice(2)}</p>`:`<p>${l}</p>`).join('');
+}
+function cmpAiCheck(text,prompt){
+  const nums=s=>(s.match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>x.replace(',','.')).map(x=>String(+x));
+  const ok=new Set(nums(prompt)); return [...new Set(nums(text))].filter(x=>!ok.has(x));
+}
+async function cmpAiRun(){
+  const S=window._cmpAna, btn=document.getElementById('cmpAiBtn'), out=document.getElementById('cmpAiOut');
+  if(!S||!btn||!out) return;
+  btn.disabled=true; btn.textContent='YZ yazıyor…'; out.innerHTML='<p class="muted">Groq yanıt veriyor…</p>';
+  try{
+    const r=await fetch(AI_PROXY_URL+'/ai/compare',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({facts:cmpFacts(S.a,S.b,S.nA,S.nB,S.ea,S.eb,S.mu,S.cm)})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.text) throw new Error(r.status===429?'YZ şu an yoğun (dakikalık limit); biraz sonra tekrar deneyin.':(d.error&&d.error.message)||('hata '+r.status));
+    const bad=cmpAiCheck(d.text,d.prompt||'');
+    S.ai=d.text;
+    out.innerHTML=`<div class="ca-ai-txt">${cmpAiMd(d.text)}</div>
+      <p class="muted" style="font-size:11.5px;margin:6px 0 0">YZ yorumu (${esc(d.model||'Groq')}) · yalnızca yukarıdaki sayılardan yazıldı; ifadeler hatalı olabilir, sayılar için yukarıdaki analize bakın.${d.cached?' · önbellekten':''}</p>
+      ${bad.length?`<p style="font-size:12px;color:var(--loss);margin:4px 0 0">Dikkat: metinde verilerde olmayan sayı var (${bad.slice(0,6).map(esc).join(', ')}); bu kısımlara güvenmeyin.</p>`:''}`;
+    btn.textContent='YZ yorumu hazır'; 
+  }catch(e){ out.innerHTML=`<p style="color:var(--loss)">${esc(e.message)}</p>`; btn.disabled=false; btn.textContent='YZ ile yorumla'; }
+}
+function cmpPdf(){
+  const S=window._cmpAna, el=document.getElementById('cmpAna'); if(!S||!el) return;
+  const w=window.open('','_blank'); if(!w){alert('Açılır pencere engellendi; tarayıcıda bu siteye izin verin.');return;}
+  const body=el.cloneNode(true); body.querySelectorAll('.ca-ai').forEach(x=>x.remove());
+  const date=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'});
+  w.document.write(`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(S.nA)} – ${esc(S.nB)} karşılaştırma</title><style>
+    @page{size:A4;margin:14mm} body{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;font-size:10.5pt;line-height:1.5}
+    h1{font-size:17pt;margin:0;color:#7a2e12} .sub{color:#666;font-size:9.5pt;margin:2px 0 12px}
+    .ca-sec{margin-top:12px;break-inside:avoid} .ca-sec h4,.ca-ai-txt h4{margin:0 0 4px;font-size:10pt;text-transform:uppercase;letter-spacing:.05em;color:#7a2e12}
+    .ca-ai-txt h4{margin-top:10px} p{margin:4px 0} .ca-note{background:#f6efe9;padding:6px 10px;border-radius:6px}
+    table{border-collapse:collapse;width:100%;font-size:9.5pt;margin:4px 0} th,td{border-bottom:1px solid #e3d6cc;padding:3px 6px;text-align:left}
+    th{color:#666;font-weight:600} td.n,th:not(:first-child){text-align:right} .muted{color:#888}
+    .ai{margin-top:16px;border-top:2px solid #e3d6cc;padding-top:8px} .foot{color:#888;font-size:8.5pt;margin-top:16px}
+  </style></head><body><h1>${esc(S.nA)} – ${esc(S.nB)}</h1><p class="sub">Kortex karşılaştırma analizi · ${date}</p>
+  ${body.innerHTML}${S.ai?`<div class="ai"><h4 style="margin:0;font-size:11pt;color:#7a2e12">YZ yorumu</h4>${cmpAiMd(S.ai)}<p class="muted" style="font-size:8.5pt">YZ tarafından yalnızca yukarıdaki sayılardan yazıldı; ifadeler hatalı olabilir.</p></div>`:''}
+  <p class="foot">Kaynak: Kortex Elo modeli, İ-KORT maç sonuçları. Model yalnızca maç sonuçlarını görür.</p>
+  <script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></body></html>`);
+  w.document.close();
+}
 async function renderCompare(a,b){
   const [da,db,hh,cm]=await Promise.all([pinfo(a),pinfo(b),api(`/h2h/${a}/${b}`),api(`/common/${a}/${b}`)]);
   const ra=da.rating||{}, rb=db.rating||{};
@@ -3135,7 +3207,14 @@ async function renderCompare(a,b){
     if(det) det.addEventListener('toggle',()=>{ if(!det.open||loaded) return; loaded=true;
       Promise.all([api('/elo_report/'+a).catch(()=>null),api('/elo_report/'+b).catch(()=>null),api('/matchup'+qs({p:a,opps:b})).catch(()=>null)]).then(([ea,eb,mu])=>{
         const el=document.getElementById('cmpAna'); if(!el) return;
-        try{ el.innerHTML=cmpAnalysisHtml(a,b,aName,bName2,ea,eb,mu,cm); }
+        try{ el.innerHTML=cmpAnalysisHtml(a,b,aName,bName2,ea,eb,mu,cm);
+          if(ea&&eb&&ea.rows&&ea.rows.length&&eb.rows&&eb.rows.length){
+            window._cmpAna={a,b,nA:aName,nB:bName2,ea,eb,mu,cm,ai:null};
+            el.insertAdjacentHTML('beforeend',`<div class="ca-sec ca-ai"><div class="ca-ai-bar" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="cmpAiBtn" class="btn" onclick="cmpAiRun()">YZ ile yorumla</button>
+              <button type="button" class="btn" onclick="cmpPdf()" style="background:var(--panel2,var(--panel));color:var(--txt2);border:1px solid var(--line)">PDF olarak kaydet</button></div>
+              <div id="cmpAiOut" style="margin-top:8px"></div></div>`);}
+        }
         catch(e){ console.warn(e); el.innerHTML='<p class="muted">Analiz hazırlanamadı.</p>'; }
       });});}
   if(!clubAId&&!clubBId){document.getElementById('clubOppSection').outerHTML='';return;}

@@ -16,7 +16,88 @@ const ALLOWED = new Set([
   "http://localhost:8001",
   "http://127.0.0.1:8001",
 ]);
-const MODEL = "llama-3.3-70b-versatile";
+// llama-3.3-70b-versatile was retired by Groq (Dec 2026: model_not_found). qwen3.8-27b
+// wrote the most natural Turkish in a side-by-side test (gpt-oss-120b leaked English dates
+// and did its own arithmetic). Free tier: 1000 requests/day, 8000 tokens/min per model.
+const MODEL = "qwen/qwen3.8-27b";
+const groqBody = (prompt, maxTokens) => JSON.stringify({
+  model: MODEL, messages: [{ role: "user", content: prompt }],
+  temperature: 0.3, max_tokens: maxTokens, reasoning_effort: "none",
+});
+
+// ---- /ai/compare: compare-screen AI commentary ----
+// Takes only the numbers the rule-based analysis computed (never free text), builds the
+// prompt here, and edge-caches the answer per hash of those numbers for a day, so the same
+// pair on the same data costs one Groq call for everyone and nobody can spend the key on
+// arbitrary prompts or poison another pair's cache.
+const cs = (v, n = 60) => String(v ?? "").replace(/[\u0000-\u001f<>`]/g, " ").slice(0, n).trim();
+const cn = v => { const x = Number(v); return Number.isFinite(x) ? Math.round(x * 100) / 100 : null; };
+const pct = v => v == null ? "—" : "%" + Math.round(v * 100);
+const sgn = v => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Math.round(v));
+const dec = v => v == null ? "—" : String(Math.round(v * 10) / 10).replace(".", ",");
+function cleanFacts(f) {
+  const side = x => ({ n: cn(x?.n), w: cn(x?.w), l: cn(x?.l), opp: cn(x?.opp), exp: cn(x?.exp),
+    elo: cn(x?.elo), by: cn(x?.by), pct: cn(x?.pct), d90: cn(x?.d90), d365: cn(x?.d365),
+    up: x?.up ? { name: cs(x.up.name, 90), d: cn(x.up.d), ups: (x.up.ups || []).slice(0, 6).map(cn) } : null,
+    down: x?.down ? { name: cs(x.down.name, 90), d: cn(x.down.d) } : null });
+  return {
+    nameA: cs(f?.nameA, 30), nameB: cs(f?.nameB, 30), A: side(f?.A), B: side(f?.B),
+    p: cn(f?.p), pElo: cn(f?.pElo), adj: cs(f?.adj, 40), adjTo: f?.adjTo === "B" ? "B" : f?.adjTo === "A" ? "A" : "",
+    bands: (f?.bands || []).slice(0, 4).map(b => [cs(b[0], 12), cn(b[1]), cn(b[2]), cn(b[3]), cn(b[4])]),
+    h2h: (f?.h2h || []).slice(-6).map(m => ({ date: cs(m.date, 10), win: m.win === "B" ? "B" : "A",
+      eloA: cn(m.eloA), eloB: cn(m.eloB), pA: cn(m.pA), ls: cn(m.ls) })),
+    sinceA: cn(f?.sinceA), sinceB: cn(f?.sinceB), gap90: cn(f?.gap90), gapNow: cn(f?.gapNow),
+    common: f?.common ? { n: cn(f.common.n), aw: cn(f.common.aw), al: cn(f.common.al), bw: cn(f.common.bw), bl: cn(f.common.bl) } : null,
+    notes: (f?.notes || []).slice(0, 5).map(x => cs(x, 160)),
+  };
+}
+function comparePrompt(f) {
+  const A = f.nameA || "A", B = f.nameB || "B", L = [];
+  L.push(`- Bugünkü Elo: ${A} ${f.A.elo}, ${B} ${f.B.elo} (fark ${Math.abs(Math.round((f.A.elo || 0) - (f.B.elo || 0)))}). Yalnızca Elo farkına göre ${A} için kazanma ihtimali ${pct(f.pElo)}. Analiz modeli (son form, aralarındaki maçlar, ortak rakipler, kulüp düzeltmeleriyle) ${A} için ${pct(f.p)}${f.adj ? `; en büyük düzeltme: ${f.adj} (${f.adjTo === "A" ? A : B} lehine)` : ""}.`);
+  if (f.A.by && f.B.by) L.push(`- Doğum yılı: ${A} ${f.A.by}, ${B} ${f.B.by}. Yaşıtlarına göre (±6 ay) yüzdelik: ${A} ${f.A.pct ?? "—"}, ${B} ${f.B.pct ?? "—"}.`);
+  for (const [n, x] of [[A, f.A], [B, f.B]]) if (x.n)
+    L.push(`- Son 12 ay ${n}: ${x.n} maç, ${x.w}-${x.l}; rakiplerin ortalama Elo'su ${Math.round(x.opp)}; modelin beklediği galibiyet ${dec(x.exp)} (gerçek ${sgn((x.w || 0) - (x.exp || 0))} fark).`);
+  if (f.bands.length) L.push(`- Rakip Elo bandına göre galibiyet (${A} / ${B}): ` + f.bands.map(b => `${b[0]}: ${b[2] ? b[1] + "/" + b[2] : "yok"} / ${b[4] ? b[3] + "/" + b[4] : "yok"}`).join("; ") + ".");
+  if (f.h2h.length) {
+    const wa = f.h2h.filter(m => m.win === "A").length;
+    L.push(`- Aralarındaki maçlar (${A} ${wa} – ${B} ${f.h2h.length - wa}): ` + f.h2h.map(m => `${m.date} ${m.win === "A" ? A : B} kazandı (o gün ${A} ${m.eloA}, ${B} ${m.eloB}; ${A} için ihtimal ${pct(m.pA)}; kaybeden oyunların ${pct(m.ls)}'ini aldı)`).join("; ") + `. Son maçtan bu yana ${A} ${sgn(f.sinceA)}, ${B} ${sgn(f.sinceB)}.`);
+  } else L.push(`- Aralarında hiç maç yok.`);
+  L.push(`- Elo değişimi: son 3 ay ${A} ${sgn(f.A.d90)}, ${B} ${sgn(f.B.d90)}; son 12 ay ${A} ${sgn(f.A.d365)}, ${B} ${sgn(f.B.d365)} ("—" = o dönemde maç yok).` + (f.gap90 != null ? ` Aradaki fark 3 ay önce ${Math.round(Math.abs(f.gap90))} puandı, bugün ${Math.round(Math.abs(f.gapNow))}.` : ""));
+  for (const [n, x] of [[A, f.A], [B, f.B]]) {
+    if (x.up) L.push(`- ${n} son dönemdeki en büyük sıçrama: ${x.up.name} (${sgn(x.up.d)})${x.up.ups.length ? `, sürpriz galibiyetler ${x.up.ups.map(pct).join(", ")} ihtimalle` : ""}.`);
+    if (x.down) L.push(`- ${n} son dönemdeki en büyük düşüş: ${x.down.name} (${sgn(x.down.d)}).`);
+  }
+  if (f.common?.n) L.push(`- Ortak rakipler: ${f.common.n}; ${A} ${f.common.aw}-${f.common.al}, ${B} ${f.common.bw}-${f.common.bl}.`);
+  for (const x of f.notes) L.push(`- Not: ${x}`);
+  return `Sen junior tenis (8-14 yaş) verilerini yorumlayan bir analistsin. Aşağıda iki oyuncunun Elo modelinden hesaplanmış SAYILAR var. Bunları bir veli/antrenör için Türkçe, akıcı bir karşılaştırmaya dönüştür.
+
+KURALLAR:
+- Yalnızca verilen sayıları kullan. Yeni sayı, tarih, turnuva, yüzde UYDURMA ve hesap yapma. Tarihleri verildiği gibi (gg.aa.yyyy) yaz.
+- Model yalnızca maç sonuçlarını görür; antrenman, sakatlık, motivasyon hakkında varsayımda bulunma. Taktik tavsiyesi verme.
+- Elo ölçeği: 160 puan fark = 10'a 1 kazanma ihtimali; 100 puan ≈ %81. Elo yaşla artar (yılda ~120); büyük olanın Elo'sunun yüksek olması doğaldır, yaşa göre kıyas yüzdeliktir.
+- Analiz modelinin ihtimali, düz Elo'dan farklıysa bu düzeltmeden gelir; ikisini çelişkili gibi anlatma.
+- Biçim: başlıklar "## " ile, 4 bölüm: "Kısa sonuç", "Seviye ve ihtimal", "Sonuçlar ve aralarındaki maçlar", "Gidişat". En fazla 300 kelime. Oyunculara isimleriyle hitap et.
+
+VERİ:
+${L.join("\n")}`;
+}
+async function aiCompare(req, env, ctx, cors) {
+  let body; try { body = await req.json(); } catch { body = null; }
+  if (!body || !body.facts) return new Response(JSON.stringify({ error: { message: "facts required" } }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
+  const facts = cleanFacts(body.facts), prompt = comparePrompt(facts);
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(MODEL + prompt)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const key = new Request("https://ai-cache.kortex/compare/" + hash), cache = caches.default;
+  const hit = await cache.match(key);
+  const send = (text, cached) => new Response(JSON.stringify({ text, prompt, cached, model: MODEL }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+  if (hit) return send((await hit.json()).text, true);
+  const g = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_API_KEY }, body: groqBody(prompt, 1400) });
+  const d = await g.json().catch(() => ({}));
+  const text = d?.choices?.[0]?.message?.content;
+  if (!g.ok || !text) return new Response(JSON.stringify({ error: { message: d?.error?.message || ("groq " + g.status) } }), { status: g.status === 429 ? 429 : 502, headers: { ...cors, "Content-Type": "application/json" } });
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify({ text }), { headers: { "Cache-Control": "public, max-age=86400" } })));
+  return send(text, false);
+}
 
 // ---- ikort entry lists (Analiz screen) ----
 // Best-effort per-isolate cache for fetched ikort pages (CACHE_TTL), so repeat Analiz
@@ -273,6 +354,7 @@ export default {
     }
 
     if (req.method !== "POST") return json({ error: { message: "method not allowed" } }, 405);
+    if (new URL(req.url).pathname === "/ai/compare") return aiCompare(req, env, ctx, cors);
 
     let body;
     try { body = await req.json(); } catch { return json({ error: { message: "bad json" } }, 400); }
@@ -282,12 +364,7 @@ export default {
     const groq = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_API_KEY },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.4,
-        max_tokens: 1200,
-      }),
+      body: groqBody(prompt, 1500),
     });
     const text = await groq.text();
     return new Response(text, { status: groq.status, headers: { ...cors, "Content-Type": "application/json" } });

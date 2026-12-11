@@ -256,6 +256,13 @@ games, rating change since the last meeting ≥80 apart) · gidişat (3/12-month
 periods with matches, gap closing/opening ±40, biggest ±60 single-tournament move, caution when
 ≥60% of a ≥100 rise came from one event) · ortak rakipler · modelin özeti. Turkish suffixes via
 `trGen`/`trDat` (vowel harmony + palatal-l names like Alp'in).
+Below it (Dec 2026): **YZ ile yorumla** — `cmpFacts` sends only numbers to worker `POST /ai/compare`,
+which builds the prompt itself (`comparePrompt`; never forwards free text), calls Groq
+(`MODEL` = `qwen/qwen3.8-27b`; llama-3.3-70b was retired by Groq) and edge-caches the answer a day
+per SHA-256 of model+prompt. The UI flags any number in the answer that isn't in the prompt
+(`cmpAiCheck`). Groq free tier: 1000 req/day, 8000 tokens/min per model (~1700 tokens per
+answer). **PDF olarak kaydet** (`cmpPdf`) opens a print-styled window (template + AI text) and
+calls `print()` — no PDF library.
 
 **Analiz screen (`#/analysis?p=&t=&g=&run=1`)** — player + tournament → win probability
 vs every entrant. Entry lists come live from ikort through the Cloudflare Worker
