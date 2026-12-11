@@ -1247,7 +1247,7 @@ function drawEloReport(){
         ${pr.adj_rating!=null?`<div class="elo-kick" style="letter-spacing:.12em">Elo · başlangıç 1500</div>
         <div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(pr.adj_rating)}</div>
         <div class="muted" style="font-size:12px;margin-top:4px">${pr.adj_pct!=null?`yaşıtlarının (±6 ay) %${pr.adj_pct}'inden iyi`:''}</div>
-        <div class="muted" style="font-size:12px;margin-top:2px">güç <b>${Math.round(end)}</b>${pr.rating_rd!=null?' ±'+Math.round(pr.rating_rd):''} · ${all.length} reytingli maç</div>`
+        <div class="muted" style="font-size:12px;margin-top:2px">${all.length} reytingli maç</div>`
         :`<div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(end)}</div>
         <div class="muted" style="font-size:12px;margin-top:4px">${pr.rating_rd!=null?'±'+Math.round(pr.rating_rd)+' belirsizlik · ':''}zirve ${Math.round(pr.peak_rating)} · ${all.length} reytingli maç</div>`}</div>
     </div>
@@ -1394,7 +1394,7 @@ function wireEloChart(){
       <div class="t-m"><b style="color:${col}">${r.won?'G':'M'}</b> ${esc(r.opponentName||'')} <span class="t-sc">${esc(r.score||'')}</span></div>
       <div class="t-sub">${esc(r.tournamentName||'')}${r.stage?' · '+esc(r.stage):''}</div>
       <div class="t-row"><span>kazanma beklentisi</span><b>${eloPct(r.expected)}</b></div>
-      <div class="t-row"><span>güç</span><b>${Math.round(r.after)}</b></div>`;
+`;
     const box=svg.getBoundingClientRect(), k=box.width/W, left=x*k, top=y*k;
     tip.style.display='block';
     const tw=tip.offsetWidth, th=tip.offsetHeight;
@@ -1655,7 +1655,7 @@ async function player(id){
           <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089" title="Her yeni oyuncu yaşı ne olursa olsun 1500 ile başlar; puanı sadece maç sonuçları oynatır">ELO REYTİNG</div>
           <div class="bigrating">${Math.round(r.adj_rating)}</div>
           <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${r.adj_pct!=null?`yaşıtlarının (±6 ay) %${r.adj_pct}'inden iyi · `:''}başlangıç 1500</div>
-          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:10px;padding-top:10px;border-top:1px solid var(--score-line)" title="Mutlak güç: yaşla birlikte artar; kazanma olasılıkları bununla hesaplanır">güç <b style="color:#d6d9de">${Math.round(r.rating)}</b>${r.rating_rd!=null?' ±'+Math.round(r.rating_rd):''}</div>`:`
+`:`
           <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089">ELO REYTİNG</div>
           <div class="bigrating">${r?Math.round(r.rating):'—'}${r&&r.rating_rd!=null?`<span style="font-size:.38em;font-weight:600;color:#9aa0aa;margin-left:6px" title="Belirsizlik: az maç veya uzun ara varsa büyür">±${Math.round(r.rating_rd)}</span>`:''}</div>
           <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">zirve ${r?Math.round(r.peak_rating):'—'} · taban ${tabanRating??'—'}</div>`}
