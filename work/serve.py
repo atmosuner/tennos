@@ -13,6 +13,7 @@ Endpoints:
                                          (Analiz); asof = only matches before that day, ratings aged to it;
                                          t = also cut at that tournament's first match (eleme starts
                                          days before ikort's start date)
+    GET /api/cat_stats?ag=12&g=Erkek       Elo spread of a category's ranked players (profile gauge)
     GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
 Everything else is served from work/web/ (index.html is the SPA).
 """
@@ -446,6 +447,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_matchup(conn, q))
             elif path == "/api/field_strength":
                 self.send_json(self.api_field_strength(conn, q))
+            elif path == "/api/cat_stats":
+                self.send_json(self.api_cat_stats(conn, q))
             elif path.startswith("/api/ikort/") and path.endswith("/klasman"):
                 self.send_json(self.api_ikort_klasman(int(path.split("/")[-2])))
             elif path.startswith("/api/ikort/"):
@@ -1198,6 +1201,19 @@ class Handler(BaseHTTPRequestHandler):
                            "ratingNow": js_round(mu_rating_now(ha, me.get("birth_year"), today)),
                            "asof": asof or None},
                 "opponents": out}
+
+    def api_cat_stats(self, conn, q):
+        """/api/cat_stats?ag=12&g=Erkek — Elo spread of the ranked (active) players of one
+        category, for the profile rank-card gauge: n, min, median, 10th-best, max."""
+        v = [r[0] for r in conn.execute(
+            "SELECT coalesce(adj_rating,rating) r FROM player_ratings WHERE gender=? AND age_group=? "
+            "AND age_group_rank IS NOT NULL ORDER BY r", (q.get("g") or "", int(q.get("ag") or 0)))]
+        n = len(v)
+        if not n:
+            return {"n": 0}
+        med = v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+        return {"n": n, "min": js_round(v[0]), "median": js_round(med),
+                "top10": js_round(v[max(0, n - 10)]), "max": js_round(v[-1])}
 
     def api_field_strength(self, conn, q):
         """/api/field_strength?ag=12&g=Erkek — Analiz 'saha gücü' baseline: for each singles

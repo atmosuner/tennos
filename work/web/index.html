@@ -183,6 +183,17 @@
   .card .l{color:var(--dim);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:600;margin-top:7px}
   .card[onclick]{cursor:pointer}
   .card .cs{font-size:12.5px;color:var(--txt2);margin-top:9px;line-height:1.45}
+  .rk-g{margin-top:12px}
+  .rk-bar{position:relative;height:8px;border-radius:4px;background:var(--line);margin:8px 5px 0}
+  .rk-fill{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--accent);opacity:.35}
+  .rk-t{position:absolute;top:-3px;width:2px;height:14px;margin-left:-1px;background:var(--dim);border-radius:1px}
+  .rk-t.rk-top{background:var(--accent2,#d4a017)}
+  .rk-me{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--accent)}
+  .rk-ends{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10.5px;color:var(--dim);margin-top:5px}
+  .rk-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--txt2);margin-top:4px}
+  .rk-leg span{display:inline-flex;align-items:center;gap:4px}
+  .rk-k{display:inline-block;width:2px;height:10px;background:var(--dim)} .rk-k.rk-top{background:var(--accent2,#d4a017)}
+  .rk-k.rk-mek{width:9px;height:9px;border-radius:50%;background:var(--accent)}
   .card .cs .up{color:var(--win);font-weight:700} .card .cs .dn{color:var(--loss);font-weight:700}
   .pf-av{width:84px;height:84px;border-radius:50%;flex:none;overflow:hidden;background:var(--panel2);border:1px solid var(--line);
     display:flex;align-items:center;justify-content:center;cursor:default}
@@ -807,6 +818,13 @@ syncPalBtns();
     },
     // Analiz 'saha gücü' baseline, precomputed per age group|gender by
     // build_web_db.compute_field_strength (= serve.py api_field_strength).
+    // = serve.py api_cat_stats: Elo spread of a category's ranked players (profile gauge)
+    cat_stats(q){
+      const v=Q('SELECT coalesce(adj_rating,rating) r FROM player_ratings WHERE gender=? AND age_group=? AND age_group_rank IS NOT NULL ORDER BY r',[q.g||'',+q.ag||0]).map(x=>x.r), n=v.length;
+      if(!n) return {n:0};
+      const med=n%2?v[n>>1]:(v[n/2-1]+v[n/2])/2;
+      return {n,min:Math.round(v[0]),median:Math.round(med),top10:Math.round(v[Math.max(0,n-10)]),max:Math.round(v[n-1])};
+    },
     field_strength(q){
       const all=JSON.parse((one('SELECT json FROM web_precomputed WHERE key=?',['fieldStrength'])||{json:'{}'}).json);
       return {top16:all[(+(q.ag||0))+'|'+(q.g||'')]||[]};
@@ -852,6 +870,7 @@ syncPalBtns();
     if(r==='club') return ep.club(parts[1]);
     if(r==='search') return ep.search(q);
     if(r==='field_strength') return ep.field_strength(q);
+    if(r==='cat_stats') return ep.cat_stats(q);
     return {error:'not found'};
   };
 })();
@@ -1656,7 +1675,7 @@ async function player(id){
       <div class="card"${r&&r.age_group_rank==null?' title="Son 12 ayda maç yok — sıralamaya girmiyor"':''}>
         <div class="v">${r&&r.age_group_rank!=null?'#'+r.age_group_rank:'—'}</div>
         <div class="l">${r&&r.age_group_rank==null?'Sıra · pasif':(r&&r.age_group?r.age_group+' Yaş ':'')+(r&&r.gender?esc(r.gender)+' ':'')+'Sıra'}</div>
-        <div class="cs">${r&&r.age_group_rank==null?(r&&r.last_match_date?'son maç '+r.last_match_date+' · son 12 ayda maç yok':'—'):r&&r.gender_rank!=null?`${esc(r.gender||'')} genel <b>#${r.gender_rank}</b>`:''}</div></div>
+        <div class="cs">${r&&r.age_group_rank==null?(r&&r.last_match_date?'son maç '+r.last_match_date+' · son 12 ayda maç yok':'—'):r&&r.gender_rank!=null?`${esc(r.gender||'')} genel <b>#${r.gender_rank}</b>`:''}</div>${r&&r.age_group_rank!=null?'<div id="rkGauge" class="rk-g"></div>':''}</div>
       <div class="card">
         <div class="v">%${pct}</div>
         <div class="l">Kazanma · kariyer ${wins}-${losses}</div>
@@ -1719,6 +1738,17 @@ async function player(id){
   if(lastT){const es=eloSeries(), inT=es.pts.filter(p=>p.x>=lastT.first&&p.x<=lastT.last);
     if(inT.length&&inT[0].before!=null){const dv=inT[inT.length-1].y-inT[0].before, el=document.getElementById('lastTElo');
       if(el) el.innerHTML=` · ${es.adj?'Elo':'güç'} <b class="${dv>=0?'up':'dn'}">${dv>=0?'+':''}${Math.round(dv)}</b>`;}}
+  // rank card gauge: where the player's Elo sits in their category (min · median · top 10 · max)
+  if(r&&r.age_group_rank!=null&&r.age_group&&r.gender) api('/cat_stats'+qs({ag:r.age_group,g:r.gender})).then(c=>{
+    const el=document.getElementById('rkGauge'), me=eloOf(r); if(!el||!c||!c.n||me==null||c.max<=c.min) return;
+    const P=v=>Math.max(0,Math.min(100,(v-c.min)/(c.max-c.min)*100)).toFixed(1);
+    el.title=`${r.age_group} yaş ${r.gender.toLowerCase()} · ${c.n} aktif oyuncu: en düşük ${c.min}, ortanca ${c.median}, ilk 10 eşiği ${c.top10}, en yüksek ${c.max} · ${esc((b&&b.name)||'oyuncu')} ${Math.round(me)}`;
+    el.innerHTML=`<div class="rk-bar"><span class="rk-fill" style="width:${P(me)}%"></span>
+        <i class="rk-t" style="left:${P(c.median)}%"></i><i class="rk-t rk-top" style="left:${P(c.top10)}%"></i>
+        <b class="rk-me" style="left:${P(me)}%"></b></div>
+      <div class="rk-ends"><span>${c.min}</span><span>${c.max}</span></div>
+      <div class="rk-leg"><span><i class="rk-k"></i>ortanca ${c.median}</span><span><i class="rk-k rk-top"></i>ilk 10 ${c.top10}</span><span><b class="rk-k rk-mek"></b>${Math.round(me)}</span></div>`;
+  }).catch(()=>{});
   drawProfileChart();
   const pcTg=document.getElementById('pcTg');
   if(pcTg) pcTg.onclick=e=>{const m=e.target.dataset&&e.target.dataset.m;if(!m)return;
