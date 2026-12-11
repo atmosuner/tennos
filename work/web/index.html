@@ -1442,6 +1442,21 @@ async function player(id){
   const m12=last12.length, w12=last12.filter(m=>m.resultType==='completed'&&m.won).length,
     l12=last12.filter(m=>m.resultType==='completed'&&!m.won).length, n12=w12+l12,
     pct12=n12?Math.round(w12/n12*100):0, nOther=Math.max(0,d.totalMatches-(wins+losses));
+  // last tournament (card): matches of the most recent tournament, its outcome and Elo change
+  const lastT=(()=>{
+    const m0=allMatches[0]; if(!m0) return null;
+    const key=m0.tournamentId||m0.tournamentName, tm=allMatches.filter(m=>(m.tournamentId||m.tournamentName)===key);
+    const days=tm.map(m=>pfDay(m.date)).filter(v=>v!=null), first=Math.min(...days), last=Math.max(...days);
+    const w=tm.filter(m=>m.won).length, l=tm.length-w, top=tm[0], st=top.stage||'';
+    let res;
+    if(st==='Final') res=top.won?'🏆 Şampiyon':'Finalist';
+    else if(st==='Ana Tablo'||st==='Eleme'||st==='Teselli'){
+      const rd=[...new Set(tm.filter(m=>m.stage===st).map(m=>pfDay(m.date)))].sort((a,b)=>a-b).indexOf(pfDay(top.date))+1;
+      res=`${st} ${rd}. tur${top.won?'':' · elendi'}`;}
+    else if(st==='Haftasonu Grup') res='Grup maçları';
+    else res='';
+    return {id:m0.tournamentId,name:m0.tournamentName||'—',first,last,w,l,res,date:first===last?top.date:`${tm[tm.length-1].date} – ${top.date}`};
+  })();
   const years=[...new Set(allMatches.map(m=>(m.date||'').split('.')[2]).filter(Boolean))].sort((a,b)=>b-a);
   const ageGroups=[...new Set(allMatches.map(m=>m.ageGroup).filter(Boolean))].sort((a,b)=>a-b);
 
@@ -1552,6 +1567,18 @@ async function player(id){
   }
   window._renderMatches=renderMatches;
 
+  // Age-adjusted Elo per match, as on the profile: rating minus the age offset, recovered from
+  // the first match's start rating like the Elo report (no birth date needed). Without
+  // rating_before (older cached data) it falls back to the absolute rating ("güç").
+  function eloSeries(){
+    const rh=d.ratingHistory||[], A=ELO_AGE, offOf=a=>A.young*(Math.min(a,A.brk)-A.ref)+A.old*Math.max(a-A.brk,0);
+    const adj=!!(b&&b.birth_year)&&rh.length&&rh[0].rating_before!=null;
+    if(!rh.length) return {adj,pts:[]};
+    const d0=pfDay(rh[0].match_date), o0=adj?rh[0].rating_before-A.start:0;
+    const age0=o0<=A.young*(A.brk-A.ref)?A.ref+o0/A.young:A.brk+(o0-A.young*(A.brk-A.ref))/A.old;
+    const off=x=>adj?offOf(age0+(x-d0)/365.25):0;
+    return {adj,pts:rh.map(h=>{const x=pfDay(h.match_date);return x==null?null:{x,before:h.rating_before!=null?h.rating_before-off(x):null,y:h.rating_after-off(x)};}).filter(Boolean)};
+  }
   // --- Elo + klasman puanı in one chart (Chart.js, two y axes, toggle) ---
   async function drawProfileChart(){
     const wrap=$('#pcWrap');
@@ -1561,16 +1588,7 @@ async function player(id){
       await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});
     }
     const old=window.Chart.getChart('profileChart'); if(old) old.destroy();
-    // Elo as on the profile (age-adjusted): rating minus the age offset, recovered from the
-    // first match's start rating like the Elo report does (no birth date needed).
-    const A=ELO_AGE, offOf=a=>A.young*(Math.min(a,A.brk)-A.ref)+A.old*Math.max(a-A.brk,0);
-    const hasAge=!!(b&&b.birth_year)&&rh.length&&rh[0].rating_before!=null;
-    let eloPts=[];
-    if(rh.length){
-      const d0=pfDay(rh[0].match_date);
-      const o0=hasAge?rh[0].rating_before-A.start:0, age0=o0<=A.young*(A.brk-A.ref)?A.ref+o0/A.young:A.brk+(o0-A.young*(A.brk-A.ref))/A.old;
-      eloPts=rh.map(h=>{const x=pfDay(h.match_date);return x==null?null:{x,y:Math.round(h.rating_after-(hasAge?offOf(age0+(x-d0)/365.25):0))};}).filter(Boolean);
-    }
+    const es=eloSeries(), hasAge=es.adj, eloPts=es.pts.map(p=>({x:p.x,y:Math.round(p.y)}));
     // klasman list week -> Monday of that ISO week
     const isoMon=(y,w)=>{const j4=Date.UTC(y,0,4)/864e5, dow=(new Date(j4*864e5).getUTCDay()+6)%7;return j4-dow+(w-1)*7;};
     const byType={};
@@ -1656,6 +1674,10 @@ async function player(id){
         <div class="v">${d.totalMatches}</div>
         <div class="l">Toplam Maç</div>
         <div class="cs">${wins+losses} oynanan${nOther?` · ${nOther} W.O./yarıda`:''}<br>son 12 ayda <b>${m12}</b> maç</div></div>
+      ${lastT?`<div class="card" onclick="location.hash='#/tournament/${lastT.id}'" title="Turnuvaya git">
+        <div class="v">${lastT.w}G ${lastT.l}M</div>
+        <div class="l">Son turnuva${lastT.res?' · '+esc(lastT.res):''}</div>
+        <div class="cs"><b>${esc(lastT.name)}</b><br>${esc(lastT.date)}<span id="lastTElo"></span></div></div>`:''}
     </div>
     <div class="card" style="padding:20px 22px;margin-bottom:14px">
       <h2 style="margin:0 0 14px">Son Form Bandı <span class="muted" style="font-size:13px;font-weight:400">(son 30 maç)</span></h2>
@@ -1703,6 +1725,9 @@ async function player(id){
   $('#mYear').onchange=upd; $('#mRes').onchange=upd; $('#mType').onchange=upd;
   if($('#mAg')) $('#mAg').onchange=upd;
   renderMatches('','','','');
+  if(lastT){const es=eloSeries(), inT=es.pts.filter(p=>p.x>=lastT.first&&p.x<=lastT.last);
+    if(inT.length&&inT[0].before!=null){const dv=inT[inT.length-1].y-inT[0].before, el=document.getElementById('lastTElo');
+      if(el) el.innerHTML=` · ${es.adj?'Elo':'güç'} <b class="${dv>=0?'up':'dn'}">${dv>=0?'+':''}${Math.round(dv)}</b>`;}}
   drawProfileChart();
   const pcTg=document.getElementById('pcTg');
   if(pcTg) pcTg.onclick=e=>{const m=e.target.dataset&&e.target.dataset.m;if(!m)return;
