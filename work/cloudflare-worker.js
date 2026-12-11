@@ -255,9 +255,15 @@ export default {
         const resp = await fetch(`${ikortBase}?page=genelbilgi`, { headers: hdrs });
         if (!resp.ok) return json({ error: { message: "ikort " + resp.status } }, 502);
         const html = await resp.text();
+        // profile photo: <img src="/public/profile/{pid}/....png" class="playerp_img">; the
+        // placeholder (assets/img/empty_pp.png) means none. The browser loads it with
+        // referrerpolicy=no-referrer (ikort refuses foreign referers).
+        const ph = html.match(/<img[^>]*src="([^"]+)"[^>]*class="playerp_img/i);
+        const photo = ph && !/empty_pp/.test(ph[1]) ? new URL(ph[1], "https://ikort.com.tr").href : null;
         return json({
           playerId: +pid,
           ikortUrl: ikortBase,
+          photo,
           klasmanPuan: extract(html, "Genel Klasman Puan"),
           klasmanSira: extract(html, "Genel Klasman S[\\u0131i]ra"),
         }, 200);

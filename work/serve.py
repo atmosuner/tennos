@@ -687,9 +687,14 @@ class Handler(BaseHTTPRequestHandler):
             "SELECT year, week, type, puan FROM klasman_puan WHERE player_id=? ORDER BY year, week",
             (pid,),
         ).fetchall()
+        rh = conn.execute(
+            "SELECT match_date, rating_before, rating_after FROM player_rating_history WHERE player_id=? ORDER BY rowid",
+            (pid,),
+        ).fetchall()
         return {
             "player": dict(base) if base else None,
             "rating": dict(rating) if rating else None,
+            "ratingHistory": [dict(r) for r in rh],
             "recentMatches": matches[:25],
             "totalMatches": len(matches),
             "stageRecord": stages,

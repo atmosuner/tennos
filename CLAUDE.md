@@ -220,6 +220,14 @@ delegated handler (top of the app script) moves them to `data-tip` and shows the
 bubble on hover/focus/tap — never add another tooltip style. Chart.js tooltips use
 `chartTip({...})` for the same look.
 
+**Profile page:** photo = worker `/ikort/{id}` → `photo` (ikort `playerp_img`; null for the
+empty placeholder), loaded with `referrerpolicy=no-referrer` (ikort 403s foreign referers),
+click → full-size overlay. Stat cards: rank (age group + gender), win % career vs last 12
+months (played matches only), total matches split into played vs W.O./retired (W.O. and
+retirements never count toward W-L or Elo). One Chart.js chart holds age-adjusted Elo
+(left axis, recovered from `ratingHistory[0].rating_before` like the Elo report) and
+klasman puanı (right axis), with İkisi/Elo/Klasman toggles.
+
 **Elo raporu** (profile → click the Elo box, or `#/player/{id}?elo=1`): popup built from
 `/elo_report/{id}` (`api_elo_report` in serve.py ↔ `elo_report` in dbApi). Per match it
 recomputes the tier and score-margin multipliers (`ELO_RPT` constants — keep equal to

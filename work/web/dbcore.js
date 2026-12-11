@@ -180,7 +180,7 @@ function makeDbCore(db) {
       for(const m of matches){const st=m.stage||'—';(stages[st]=stages[st]||{w:0,l:0})[m.won?'w':'l']++;
         const o=opp[m.opponentId]=opp[m.opponentId]||{name:m.opponentName,w:0,l:0};o[m.won?'w':'l']++;}
       const top=Object.entries(opp).map(([k,v])=>({playerId:+k,...v,total:v.w+v.l})).sort((a,b)=>b.total-a.total).slice(0,8);
-      const ratingHistory=await Q('SELECT match_date,rating_after FROM player_rating_history WHERE player_id=? ORDER BY rowid',[id]);
+      const ratingHistory=await Q('SELECT match_date,rating_before,rating_after FROM player_rating_history WHERE player_id=? ORDER BY rowid',[id]);
       const klasmanHistory=await Q('SELECT year,week,type,puan FROM klasman_puan WHERE player_id=? ORDER BY year,week',[id]);
       return {player:base,rating,recentMatches:matches,totalMatches:matches.length,stageRecord:stages,topOpponents:top,ratingHistory,klasmanHistory};
     },
