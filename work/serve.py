@@ -168,7 +168,7 @@ MU_START = 1500.0
 MU_SCALE = 160.0
 # build_ratings.py constants the Elo report needs (tier + score-margin multipliers);
 # mirrored by ELO_RPT in web/index.html.
-ELO_RPT = {"MOV_BETA": 0.4, "MOV_MEAN": 0.53, "GAMMA": 0.3, "SCORE_ALPHA": 0.5, "SCORE_GAMMA": 1.25, "SCORE_FLOOR": 0.2,
+ELO_RPT = {"RETIRE": 0.5, "MOV_BETA": 0.4, "MOV_MEAN": 0.53, "GAMMA": 0.3, "SCORE_ALPHA": 0.5, "SCORE_GAMMA": 1.25, "SCORE_FLOOR": 0.2,
            "W": {"super": 1.0, "k1": 0.68, "k2": 0.5, "hs": 0.22},
            "SUPER": {"MTB", "Milli Takım Belirleme", "Türkiye Şampiyonası", "Super kategori", "Süper Kategori"}}
 # Age growth, = build_ratings REF_AGE / A_YOUNG / A_OLD / AGE_BREAK. A rating is the
@@ -601,8 +601,8 @@ class Handler(BaseHTTPRequestHandler):
         by_key: dict = {}
         for m in conn.execute(
                 "SELECT m.match_id,m.match_date,m.winner_id,m.loser_id,m.p1_id,m.stage,m.age_group,m.tournament_id,"
-                "t.name tname,t.category FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id "
-                "WHERE m.result_type='completed' AND (m.winner_id=? OR m.loser_id=?)", (pid, pid)):
+                "m.result_type,t.name tname,t.category FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id "
+                "WHERE m.result_type IN ('completed','retirement') AND (m.winner_id=? OR m.loser_id=?)", (pid, pid)):
             o = m["loser_id"] if m["winner_id"] == pid else m["winner_id"]
             by_key.setdefault((m["match_date"], o), []).append(m)
         names: dict = {}
@@ -631,6 +631,8 @@ class Handler(BaseHTTPRequestHandler):
                         b += g2
                 if a + b > 0:
                     share = a / (a + b) if m["p1_id"] == m["winner_id"] else b / (a + b)  # winner's share, as build_ratings
+            retired = bool(m and m["result_type"] == "retirement")
+            ret_mult = R["RETIRE"] if retired else 1.0  # retirement: half step
             margin_mult = 1.0 if share is None else (1 - R["MOV_BETA"]) + R["MOV_BETA"] * (2 * share - 1) / R["MOV_MEAN"]
             delta = h["rating_after"] - h["rating_before"]
             won = 1 if h["won"] else 0
@@ -657,7 +659,8 @@ class Handler(BaseHTTPRequestHandler):
                 "score": build_score(conn, m["match_id"], m["p1_id"] == pid) if m else "",
                 "share": share, "tierMult": tier_mult, "marginMult": margin_mult,
                 "matchScore": mscore, "clipped": clipped,
-                "k": (lambda d: delta / (d * tier_mult * margin_mult) if abs(d) > 0.004 else None)(floor if clipped else res),
+                "k": (lambda d: delta / (d * tier_mult * margin_mult * ret_mult) if abs(d) > 0.004 else None)(floor if clipped else res),
+                "retired": retired,
             })
             prev = h["rating_after"]
         cohort = active = []

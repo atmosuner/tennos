@@ -1,8 +1,9 @@
 """Compute Elo ratings from completed matches and write them into tennos.db.
 
-Single rating pool, chronological by match date. Only result_type='completed' matches
-with both winner and loser ids are rated; walkover, retirement, bye and scheduled carry
-no score signal and are skipped.
+Single rating pool, chronological by match date. result_type='completed' matches with
+both winner and loser ids are rated; so are retirements, as a loss for the retiring
+player at RETIRE_WEIGHT (game share = the score when they quit). Walkover, bye and
+scheduled carry no score signal and are skipped. Retirements never count in W-L.
 
 Junior-specific model (Dec 2026 rework; every knob below was picked by backtest — fit on
 18-6 months ago, checked on the last 6 months: log-loss 0.552 -> 0.403, accuracy
@@ -88,6 +89,11 @@ ACT_FMAX = 1.5           # ... and with >= ACT_NSAT
 # Flagging the younger year of a two-year category instead made it worse; a head start for
 # newcomers playing up and a penalty for long breaks ("rusty favourite") were dropped too.
 NATURAL_CATEGORIES = (8, 9, 10, 12, 14)
+# Retirement (started match, one side quits) = loss for the quitter, step x RETIRE_WEIGHT.
+# 82% of quitters were behind on games; skipping them let a losing kid dodge the loss.
+# Backtest (Dec 2026): test log-loss 0.40685 -> 0.40644 (fit 0.41365 -> 0.41322);
+# weights 0.25/0.35/0.75 and "only after a full set" were worse.
+RETIRE_WEIGHT = 0.5
 UP_GROWTH = 0.3
 UP_WINDOW = 10
 RD_START = 100.0         # rating deviation of a new player
@@ -337,9 +343,9 @@ def main() -> int:
     rows = cur.execute(
         """
         SELECT m.match_id, m.tournament_id, m.match_date, m.age_group, m.gender,
-               m.winner_id, m.loser_id, m.p1_id, t.category
+               m.winner_id, m.loser_id, m.p1_id, t.category, m.result_type
         FROM matches m LEFT JOIN tournaments t ON t.tournament_id = m.tournament_id
-        WHERE m.result_type='completed' AND m.winner_id IS NOT NULL AND m.loser_id IS NOT NULL
+        WHERE m.result_type IN ('completed','retirement') AND m.winner_id IS NOT NULL AND m.loser_id IS NOT NULL
         """
     ).fetchall()
     rows.sort(key=lambda r: (date_key(r["match_date"]), r["tournament_id"] or 0, r["match_id"]))
@@ -423,7 +429,8 @@ def main() -> int:
         if g and sum(g) > 0:
             gw, gl = (g[0], g[1]) if r["p1_id"] == w else (g[1], g[0])
             share = gw / (gw + gl)
-        mult = TIER_MULT[tier_of(r["category"])] * margin_mult(share)
+        retired = r["result_type"] == "retirement"
+        mult = TIER_MULT[tier_of(r["category"])] * margin_mult(share) * (RETIRE_WEIGHT if retired else 1.0)
 
         rdw, rdl = rd[w], rd[l]
         sw = match_score(1, share)
@@ -443,10 +450,11 @@ def main() -> int:
                 ag_played[pid].append((day or 0, r["age_group"]))
             if r["gender"]:
                 genders_seen[pid][r["gender"]] += 1
-        wins[w] += 1
-        losses[l] += 1
-        ag_wl[(w, r["age_group"])][0] += 1
-        ag_wl[(l, r["age_group"])][1] += 1
+        if not retired:  # retirements move the rating but never count in W-L
+            wins[w] += 1
+            losses[l] += 1
+            ag_wl[(w, r["age_group"])][0] += 1
+            ag_wl[(l, r["age_group"])][1] += 1
         md = r["match_date"]
         sh = None if share is None else round(share, 3)
         history.append((w, md, round(rw, 1), round(rating[w], 1), l, 1, round(ew, 4), sh))

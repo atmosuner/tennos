@@ -71,8 +71,9 @@ per-abbreviation**. Resolution order (`resolve_clubs.py` + `build_db.py::resolve
 clubs only surface via player profiles, rosters, or the player directory. `clubs.json`
 (539) merges all sources, each tagged with a `source` field.
 
-**Elo** (`build_ratings.py`, reworked Dec 2026): single pool, chronological, only
-`result_type='completed'` matches. Junior-specific: ratings are *absolute* strength that
+**Elo** (`build_ratings.py`, reworked Dec 2026): single pool, chronological, `result_type='completed'`
+matches plus retirements (loss for the quitter, step × `RETIRE_WEIGHT`=0.5, game share = score when
+they quit; backtest test 0.40685 → 0.40644; never counted in W-L). Junior-specific: ratings are *absolute* strength that
 grow with age — newcomers start at `1500 + offset(age)` (1500 = 11 yaş) and every player
 drifts up between matches by `A_YOUNG`/`A_OLD` Elo per year (120 / 96), scaled by activity
 (×0.85 with no match in the last 365 days → ×1.5 with ≥8). Kids who play up grow faster:
@@ -227,9 +228,12 @@ bubble on hover/focus/tap — never add another tooltip style. Chart.js tooltips
 empty placeholder), loaded with `referrerpolicy=no-referrer` (ikort 403s foreign referers),
 click → full-size overlay. Stat cards: rank (age group + gender), win % career vs last 12
 months (played matches only), total matches split into played vs W.O./retired (W.O. and
-retirements never count toward W-L or Elo). One Chart.js chart holds age-adjusted Elo
-(left axis, recovered from `ratingHistory[0].rating_before` like the Elo report) and
-klasman puanı (right axis), with İkisi/Elo/Klasman toggles.
+retirements never count toward W-L; retirements move Elo at half weight). Rank card has a
+gauge of the category's Elo spread (`/cat_stats`: min · median · 10th-best · max). One Chart.js
+chart holds Elo (`rating_after`, left axis) and klasman puanı (right axis), with
+İkisi/Elo/Klasman toggles; players with no list history (only a few `KLASMAN_GENEL` weeks) get a
+"Klasman birikimi" step line = döküm rows ikort marks as counted (`counted`, their sum = Genel
+Klasman Puanı, checked 25/25), cumulated by date — not the real value of past weeks.
 
 **Elo raporu** (profile → click the Elo box, or `#/player/{id}?elo=1`): popup built from
 `/elo_report/{id}` (`api_elo_report` in serve.py ↔ `elo_report` in dbApi). Per match it
