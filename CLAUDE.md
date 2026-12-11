@@ -288,8 +288,12 @@ stores `p1_id`/`p2_id`; `build_score` orients the score by whether the viewer is
 `build_set_score` gives the winner-perspective set count ("2-1") used in compare/h2h.
 
 Tournament detail (`/api/tournament/{id}`) reports per-event `championId`/`championName`
-**and** `finalistId`/`finalistName` (champion = winner of a `%Final%` match, finalist =
-its loser). Each match also carries `winnerRating`/`loserRating` — each player's Elo
+**and** `finalistId`/`finalistName` from the main-draw final (`finalsOf` in dbcore /
+`mu_finals` in serve.py): the highest-numbered `Ana Tablo` match (M31 in a 32 draw), only
+when that number is 2^k−1 and the match has been played. Cup tournaments have no `Final`
+stage in the data; weekend tournaments' `Final` stage is the final day's group round (one
+per group G1..Gn), so they have no champion. `/player` also returns `lastFinals` (finals of
+the player's latest tournament) for the profile's last-tournament card. Each match also carries `winnerRating`/`loserRating` — each player's Elo
 *going into that match day* (`matches.winner_rating/loser_rating`), not their current rating.
 
 ## Data shapes

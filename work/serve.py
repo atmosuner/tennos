@@ -220,6 +220,14 @@ def mu_history(rows) -> list[dict]:
     return out
 
 
+def mu_finals(conn, tid: int) -> list:
+    """Main-draw final of each event: the highest-numbered 'Ana Tablo' match (M31 in a 32 draw,
+    M63 in 64 ...), only when that number fits a full draw (2^k - 1) and it has been played.
+    Cup tournaments have no 'Final' stage in the data; weekend tournaments' 'Final' stage is the
+    final day's group round (one per group), so they get no champion. = finalsOf in dbcore.js."""
+    return conn.execute("SELECT m.event,m.winner_id,m.loser_id FROM matches m WHERE m.tournament_id=? AND m.stage='Ana Tablo' AND m.winner_id IS NOT NULL AND m.match_code GLOB 'M[0-9]*' AND CAST(substr(m.match_code,2) AS INT) IN (3,7,15,31,63,127) AND CAST(substr(m.match_code,2) AS INT)=(SELECT max(CAST(substr(x.match_code,2) AS INT)) FROM matches x WHERE x.tournament_id=m.tournament_id AND x.event=m.event AND x.stage='Ana Tablo' AND x.match_code GLOB 'M[0-9]*')", (tid,)).fetchall()
+
+
 def mu_age_offset(by: int, day: int) -> float:
     from datetime import date
     age = (day - date(by, 7, 1).toordinal()) / 365.25
@@ -695,6 +703,8 @@ class Handler(BaseHTTPRequestHandler):
             "player": dict(base) if base else None,
             "rating": dict(rating) if rating else None,
             "ratingHistory": [dict(r) for r in rh],
+            "lastFinals": [{"event": r["event"], "winnerId": r["winner_id"], "loserId": r["loser_id"]}
+                           for r in (mu_finals(conn, matches[0]["tournamentId"]) if matches and matches[0].get("tournamentId") else [])],
             "recentMatches": matches[:25],
             "totalMatches": len(matches),
             "stageRecord": stages,
@@ -880,15 +890,11 @@ class Handler(BaseHTTPRequestHandler):
                FROM matches WHERE tournament_id=? AND event<>'' GROUP BY event ORDER BY n DESC""",
             (tid,),
         ).fetchall())
-        # champion per event = winner of a Final-stage match; finalist = its loser
+        # champion / finalist per event from the main-draw final (mu_finals; = finalsOf in dbcore)
         champs, finals = {}, {}
-        for r in conn.execute(
-            "SELECT event, winner_id, loser_id FROM matches WHERE tournament_id=? AND stage LIKE '%Final%' AND winner_id IS NOT NULL",
-            (tid,),
-        ).fetchall():
-            if r["event"] not in champs:
-                champs[r["event"]] = r["winner_id"]
-                finals[r["event"]] = r["loser_id"]
+        for r in mu_finals(conn, tid):
+            champs[r["event"]] = r["winner_id"]
+            finals[r["event"]] = r["loser_id"]
         # matches
         mrows = conn.execute(
             """SELECT match_id, event, stage, gender, day_name, match_date, court, start_time, match_code, result_type,

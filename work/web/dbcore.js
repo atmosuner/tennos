@@ -170,6 +170,14 @@ function makeDbCore(db) {
     return m;
   }
 
+  // Main-draw final of each event: the highest-numbered "Ana Tablo" match (M31 in a 32 draw,
+  // M63 in 64 ...), counted only when that number fits a full draw (2^k - 1) and it has been
+  // played. The data has no "Final" stage for cup tournaments; weekend tournaments' "Final"
+  // stage is the final day's group round (one per group), so they have no champion.
+  async function finalsOf(tid){
+    return Q(`SELECT m.event,m.winner_id,m.loser_id FROM matches m WHERE m.tournament_id=? AND m.stage='Ana Tablo' AND m.winner_id IS NOT NULL AND m.match_code GLOB 'M[0-9]*' AND CAST(substr(m.match_code,2) AS INT) IN (3,7,15,31,63,127) AND CAST(substr(m.match_code,2) AS INT)=(SELECT max(CAST(substr(x.match_code,2) AS INT)) FROM matches x WHERE x.tournament_id=m.tournament_id AND x.event=m.event AND x.stage='Ana Tablo' AND x.match_code GLOB 'M[0-9]*')`,[tid]);
+  }
+
   return {
     async player(id){
       id=+id; const rating=await one('SELECT * FROM player_ratings WHERE player_id=?',[id]);
@@ -182,7 +190,8 @@ function makeDbCore(db) {
       const top=Object.entries(opp).map(([k,v])=>({playerId:+k,...v,total:v.w+v.l})).sort((a,b)=>b.total-a.total).slice(0,8);
       const ratingHistory=await Q('SELECT match_date,rating_before,rating_after FROM player_rating_history WHERE player_id=? ORDER BY rowid',[id]);
       const klasmanHistory=await Q('SELECT year,week,type,puan FROM klasman_puan WHERE player_id=? ORDER BY year,week',[id]);
-      return {player:base,rating,recentMatches:matches,totalMatches:matches.length,stageRecord:stages,topOpponents:top,ratingHistory,klasmanHistory};
+      const lastFinals=matches.length&&matches[0].tournamentId?(await finalsOf(matches[0].tournamentId)).map(r=>({event:r.event,winnerId:r.winner_id,loserId:r.loser_id})):[];
+      return {player:base,rating,recentMatches:matches,totalMatches:matches.length,lastFinals,stageRecord:stages,topOpponents:top,ratingHistory,klasmanHistory};
     },
     // Elo report: every rated match with the factors build_ratings.py applied (tier and
     // score-margin multipliers recomputed here; K = Δ / ((won−exp)·tier·margin), so it is the
@@ -270,7 +279,7 @@ function makeDbCore(db) {
       const cats=await Q(`SELECT event,age_group,gender,count(*) n,sum(CASE WHEN result_type='completed' THEN 1 ELSE 0 END) completed
         FROM matches WHERE tournament_id=? AND event<>'' GROUP BY event ORDER BY n DESC`,[id]);
       const champs={},finals={};
-      for(const r of await Q("SELECT event,winner_id,loser_id FROM matches WHERE tournament_id=? AND stage LIKE '%Final%' AND winner_id IS NOT NULL",[id])) if(!(r.event in champs)){champs[r.event]=r.winner_id;finals[r.event]=r.loser_id;}
+      for(const r of await finalsOf(id)){champs[r.event]=r.winner_id;finals[r.event]=r.loser_id;}
       const mrows=await Q('SELECT match_id,event,stage,gender,day_name,match_date,court,start_time,match_code,result_type,winner_id,loser_id,p1_id,sets_json,winner_rating,loser_rating FROM matches WHERE tournament_id=?',[id]);
       const nameOf=await namesOf([...mrows.flatMap(r=>[r.winner_id,r.loser_id]),...Object.values(champs),...Object.values(finals)]);
       const matches=[];

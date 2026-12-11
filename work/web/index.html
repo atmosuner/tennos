@@ -1448,8 +1448,14 @@ async function player(id){
     const key=m0.tournamentId||m0.tournamentName, tm=allMatches.filter(m=>(m.tournamentId||m.tournamentName)===key);
     const days=tm.map(m=>pfDay(m.date)).filter(v=>v!=null), first=Math.min(...days), last=Math.max(...days);
     const w=tm.filter(m=>m.won).length, l=tm.length-w, top=tm[0], st=top.stage||'';
+    // Weekend (performance-group) tournaments: "Final" is the final day's group round (every
+    // group G1..Gn has its own), not a championship match — show the group instead.
+    const weekend=tm.some(m=>m.stage==='Haftasonu Grup')||/Haftasonu/.test(m0.tournamentName||'');
+    const grp=(/G(\d+)/.exec(top.matchCode||'')||[])[1];
     let res;
-    if(st==='Final') res=top.won?'🏆 Şampiyon':'Finalist';
+    if(weekend) res=(st==='Final'?'Final günü':'Grup maçları')+(grp?' · grup '+grp:'');
+    else if((d.lastFinals||[]).some(f=>f.winnerId===+id)) res='🏆 Şampiyon';
+    else if((d.lastFinals||[]).some(f=>f.loserId===+id)) res='Finalist';
     else if(st==='Ana Tablo'||st==='Eleme'||st==='Teselli'){
       const rd=[...new Set(tm.filter(m=>m.stage===st).map(m=>pfDay(m.date)))].sort((a,b)=>a-b).indexOf(pfDay(top.date))+1;
       res=`${st} ${rd}. tur${top.won?'':' · elendi'}`;}
