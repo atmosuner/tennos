@@ -203,11 +203,9 @@
   .ca-ai-txt h4{margin:12px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-ink)} .ca-ai-txt p{margin:5px 0;font-size:13.5px;line-height:1.6;color:var(--txt2)}
   .ca-ai-txt{border-left:3px solid var(--accent);padding-left:12px}
   .ca-tbl td.n{text-align:right;font-variant-numeric:tabular-nums} .ca-tbl th:not(:first-child){text-align:right}
-  .ca-tbl th:first-child,.ca-tbl td:first-child{width:22%}
-  .ca{min-width:0;overflow:hidden} .ca-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0}
-  .ca-tw .ca-tbl{margin:0} .ca-tbl th,.ca-tbl td{white-space:nowrap}
-  @media (max-width:640px){ .ca-tbl{font-size:11.5px} .ca-tbl th,.ca-tbl td{padding:4px 5px} .ca-tbl th{font-size:10px;letter-spacing:.02em}
-    .ca-tbl th:first-child,.ca-tbl td:first-child{width:auto;position:sticky;left:0;background:var(--panel)} }
+  .ca-tbl th:first-child,.ca-tbl td:first-child{width:22%} .ca-tbl td.n{white-space:nowrap} .ca-tbl .ca-s{display:none}
+  @media (max-width:640px){ .ca-tbl .ca-l{display:none} .ca-tbl .ca-s{display:inline} .ca-tbl{font-size:12px}
+    .ca-tbl th,.ca-tbl td{padding:4px 4px} table.ca-tbl{display:table;white-space:normal;border:0;border-radius:0} .ca-tbl th:first-child,.ca-tbl td:first-child{width:auto} }
   .ca>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none} .ca>summary::-webkit-details-marker{display:none}
   .ca>summary .toggle-arrow{margin-left:auto;transition:transform .2s} .ca[open]>summary .toggle-arrow{transform:rotate(180deg)}
   .card .cs .up{color:var(--win);font-weight:700} .card .cs .dn{color:var(--loss);font-weight:700}
@@ -2950,7 +2948,7 @@ function cmpAnalysisHtml(a,b,nA,nB,ea,eb,mu,cm){
   const fA=trName(nA), fB=trName(nB), r0=v=>Math.round(v), sg=v=>{const x=Math.round(v);return (x>0?'+':x<0?'−':'')+Math.abs(x);};
   const pc=p=>p>=0.995?"%99'dan fazla":p<=0.005?"%1'den az":'%'+Math.round(p*100), pct=(w,n)=>n?Math.round(100*w/n):0, out=[], notes=[];
   const P=(h,body)=>out.push(`<div class="ca-sec"><h4>${h}</h4>${body}</div>`);
-  const tbl=(head,rows)=>`<div class="ca-tw"><table class="ca-tbl"><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  const tbl=(head,rows)=>`<table class="ca-tbl"><tr>${head.map(h=>{const [l,sh]=String(h).split('|');return sh?`<th><span class="ca-l">${l}</span><span class="ca-s">${sh}</span></th>`:`<th>${l}</th>`;}).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
   // --- 0. veri durumu
   if(!A.n||!B.n){const who=!A.n&&!B.n?`${fA} ve ${fB}`:!A.n?fA:fB;
     return `<div class="ca-sec"><p>${who} için henüz reytingli maç yok; model bu karşılaştırmayı yapamıyor. İlk tamamlanan maçlardan sonra analiz burada görünecek.</p></div>`;}
@@ -2976,7 +2974,7 @@ function cmpAnalysisHtml(a,b,nA,nB,ea,eb,mu,cm){
   // --- 2. G-M
   if(A.n12&&B.n12){
     const wpA=pct(A.w12,A.n12), wpB=pct(B.w12,B.n12);
-    let t2=tbl(['Son 12 ay','Maç','G-M','Galibiyet %','Ort. rakip Elo','Beklenen G','Fark'],
+    let t2=tbl(['Son 12 ay|12 ay','Maç','G‑M','Galibiyet %|G %','Ort. rakip Elo|Rakip','Beklenen G|Bekl.','Fark'],
       [[fA,A.n12,`${A.w12}-${A.n12-A.w12}`,'%'+wpA,r0(A.opp12),A.exp12.toFixed(1).replace('.',','),sg(A.w12-A.exp12)],
        [fB,B.n12,`${B.w12}-${B.n12-B.w12}`,'%'+wpB,r0(B.opp12),B.exp12.toFixed(1).replace('.',','),sg(B.w12-B.exp12)]]);
     const hiWp=wpA>=wpB?'A':'B', hiElo=A.now>=B.now?'A':'B', dOpp=A.opp12-B.opp12;
@@ -3007,7 +3005,7 @@ function cmpAnalysisHtml(a,b,nA,nB,ea,eb,mu,cm){
     const wA=hm.filter(r=>r.won).length, wB=hm.length-wA;
     const rows=hm.slice(-6).map(r=>{const ob=r.opponentRating, ls=r.share==null?null:(1-r.share);
       return [esc(r.date),r.won?fA:fB,r0(r.before),r0(ob),pc(r.expected),ls==null?'—':'%'+Math.round(ls*100)];});
-    let t3=tbl(['Tarih','Kazanan',`${fA} Elo`,`${fB} Elo`,`${fA} ihtimali`,'Kaybedenin oyun payı'],rows);
+    let t3=tbl(['Tarih','Kazanan|Kaz.',`${fA} Elo|${fA}`,`${fB} Elo|${fB}`,`${fA} ihtimali|İhtimal`,'Kaybedenin oyun payı|Kayb. oyun'],rows);
     const s=[wA===wB?`Aralarında ${wA}-${wB} eşitlik var.`:`${wA>wB?fA:fB} ${Math.max(wA,wB)}-${Math.min(wA,wB)} önde.`];
     const old=hm.filter(r=>eloDay(r.date)<today-365).length; if(old) s.push(`${old===hm.length?'Hepsi':old+' tanesi'} bir yıldan eski.`);
     const last=hm[hm.length-1], lb=B.rows.filter(r=>r.opponentId===+a&&r.date===last.date).pop(), gA=A.now-last.after, gB=B.now-(lb?lb.after:last.opponentRating);
