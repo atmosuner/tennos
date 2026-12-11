@@ -1610,7 +1610,7 @@ async function player(id){
     if(eloPts.length) datasets.push({label:hasAge?'Elo':'Güç',data:eloPts,yAxisID:'y',borderColor:eloCol,backgroundColor:eloCol+'18',borderWidth:2.2,pointRadius:0,fill:true,tension:.25,kind:'elo'});
     Object.entries(byType).sort(([a],[b])=>a<b?-1:1).forEach(([t,pts])=>datasets.push({
       label:'Klasman '+(t==='KLASMAN_GENEL'?'(genel)':t.replace('KLASMAN_','')+' yaş'),data:pts.sort((p,q)=>p.x-q.x),yAxisID:'y2',
-      borderColor:kpPal[t]||'#888',borderWidth:1.8,borderDash:[5,3],pointRadius:t==='KLASMAN_GENEL'?3:0,fill:false,tension:.25,spanGaps:true,kind:'kp'}));
+      borderColor:kpPal[t]||'#888',borderWidth:1.8,borderDash:[5,3],pointRadius:t==='KLASMAN_GENEL'||pts.length<3?4:0,fill:false,tension:.25,spanGaps:true,kind:'kp'}));
     const xsAll=datasets.flatMap(ds=>ds.data.map(p=>p.x)), xmin=Math.min(...xsAll), xmax=Math.max(...xsAll);
     const yearTicks=[];for(let y=new Date(xmin*864e5).getUTCFullYear();Date.UTC(y,0,1)/864e5<=xmax;y++)if(Date.UTC(y,0,1)/864e5>=xmin)yearTicks.push(Date.UTC(y,0,1)/864e5);
     const isDark=document.documentElement.getAttribute('data-theme')==='dark', gc=isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)';
@@ -1699,7 +1699,7 @@ async function player(id){
         ${d.klasmanHistory&&d.klasmanHistory.length?`<div class="elo-tg" id="pcTg" style="margin-left:auto">${[['both','İkisi'],['elo','Elo'],['kp','Klasman']].map(([k,t])=>`<button data-m="${k}" class="${k==='both'?'on':''}">${t}</button>`).join('')}</div>`:''}
       </div>
       <div id="pcWrap" style="position:relative;width:100%;height:280px"><canvas id="profileChart"></canvas></div>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">Elo soldaki eksende (profildeki sayı), İ-KORT klasman puanı sağdaki eksende.</p>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Elo soldaki eksende (profildeki sayı), İ-KORT klasman puanı sağdaki eksende.${(()=>{const kh=d.klasmanHistory||[];return kh.length&&kh.length<4&&kh.every(k=>k.type==='KLASMAN_GENEL')?' Klasman geçmişi kısa: İ-KORT bu yaş grubunun listesinde yalnızca kategorinin kendi doğum yıllarını yayınlıyor, üst yaşta oynayan oyuncuların puanı Aralık 2026\'dan beri haftalık olarak profilden okunuyor.':'';})()}</p>
     </div>
     <div class="card" style="padding:20px 22px;margin-bottom:28px">
       <h2 style="margin:0 0 14px">Yıllık G/M</h2>
