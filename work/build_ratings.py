@@ -35,9 +35,15 @@ Junior-specific model (Dec 2026 rework; every knob below was picked by backtest 
   the owner rejected both that and a zero-cost loss.) Floor 0.2 costs ~0.0008 log-loss.
   A match tiebreak counts as one game. Shares are format-independent, so 2X4 needs no
   special casing. Backtest (Dec 2026): test log-loss 0.4032 -> 0.3963.
-* **Tournament tier.** K x (tier weight / weekend weight) ** TIER_GAMMA, tier weights from
-  TTF's 2026 puan talimatı champion points (Süper/MTB/TŞ 1.0, Kat.1 0.68, Kat.2 0.5,
-  Haftasonu 0.22).
+* **Tournament tier.** K x TIER_BASE x (tier weight / weekend weight) ** TIER_GAMMA, tier
+  weights from TTF's 2026 puan talimatı champion points (Süper/MTB/TŞ 1.0, Kat.1 0.68,
+  Kat.2 0.5, Haftasonu 0.22) -> x1.30 / 1.35 / 1.38 / 1.40. Elo already rewards beating
+  strong fields through the opponents' ratings, so a steep tier factor double-counts:
+  a 150-model grid (Dec 2026, SCALE x step x TIER_GAMMA) put the optimum at SCALE 190,
+  step x1.3, TIER_GAMMA 0-0.05 (was 160 / x1.0 / 0.3, i.e. Süper x1.58 over weekend);
+  better in all six 6-month windows since Dec 2023 (log-loss -0.0035..-0.0062, each > 2 SE;
+  test 0.40644 -> 0.40260). A field-strength factor (mean entry rating of the event) and
+  Tennis Abstract-style no-tier both tested; field strength hurt, no-tier ties.
 
 The rating scale is SCALE (not 400) so numbers stay in a familiar range despite the wide
 age spread; expected() and anything that turns a rating gap into a probability (serve.py
@@ -73,7 +79,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = PROJECT_ROOT / "outputs" / "tennos.db"
 
 START_RATING = 1500.0
-SCALE = 160.0            # Elo scale: rating gap of SCALE = 10:1 odds
+SCALE = 190.0            # Elo scale: rating gap of SCALE = 10:1 odds (100 pts ≈ 77%)
 REF_AGE = 11.0           # a new player of this age starts at START_RATING
 A_YOUNG = 120.0          # Elo gained per year of age up to AGE_BREAK
 A_OLD = 96.0             # ... and after it
@@ -109,7 +115,8 @@ SCORE_ALPHA = 0.5        # weight of the game share in the match score (rest = w
 SCORE_GAMMA = 1.25       # game share -> score stretch: clip(0.5 + GAMMA * (share - 0.5))
 SCORE_FLOOR = 0.2        # winner gains / loser loses at least this x the plain win/loss step
 MOV_MEAN = 0.53          # mean game-share margin (2*share-1) of a completed match
-TIER_GAMMA = 0.3
+TIER_GAMMA = 0.05
+TIER_BASE = 1.3         # step multiplier on every match (weekend = TIER_BASE)
 TIER_WEIGHT = {"super": 1.0, "k1": 0.68, "k2": 0.5, "hs": 0.22}
 SUPER_CATEGORIES = {"MTB", "Milli Takım Belirleme", "Türkiye Şampiyonası", "Super kategori",
                     "Süper Kategori"}
@@ -210,7 +217,7 @@ def tier_of(category: str | None) -> str:
     return "hs"  # Haftasonu-A/B/2X4 and anything unknown
 
 
-TIER_MULT = {t: (w / TIER_WEIGHT["hs"]) ** TIER_GAMMA for t, w in TIER_WEIGHT.items()}
+TIER_MULT = {t: TIER_BASE * (w / TIER_WEIGHT["hs"]) ** TIER_GAMMA for t, w in TIER_WEIGHT.items()}
 
 
 Q = math.log(10) / SCALE

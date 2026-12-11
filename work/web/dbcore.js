@@ -89,7 +89,7 @@ function makeDbCore(db) {
   // Elo win probability + log-odds corrections built from Elo residuals
   // (actual - expected), read from player_rating_history's rating_before/expected
   // columns (build_ratings.py). SCALE must equal build_ratings.SCALE.
-  const MU={START:1500,SCALE:160,PROV:30,HALF:180,FORM_N:10,ADJ_CAP:0.8,TOTAL_CAP:0.8,
+  const MU={START:1500,SCALE:190,PROV:30,HALF:180,FORM_N:10,ADJ_CAP:0.8,TOTAL_CAP:0.8,
     W:{h2h:[0.3,1.5],common:[0.4,3],club:[0,3],form:[0.4,4]},
     GEXP:[0.14, 0.243, 0.287, 0.326, 0.362, 0.386, 0.414, 0.439, 0.462, 0.491, 0.509, 0.538, 0.561, 0.586, 0.614, 0.638, 0.674, 0.713, 0.757, 0.86],SHARE_C:1.77};  // = serve.py MU_GEXP / MU_SHARE_C (score-aware residuals)
   function muDay(d){const m=/^(\d{2})\.(\d{2})\.(\d{4})/.exec(d||'');return m?Math.round(Date.UTC(+m[3],+m[2]-1,+m[1])/864e5):null;}
@@ -101,7 +101,7 @@ function makeDbCore(db) {
   // = serve.py MU_AGE / mu_age_offset / mu_rating_now (days here are epoch days).
   const MU_AGE={ref:11,young:120,old:96,brk:12.5,act_nsat:8,act_fmin:0.85,act_fmax:1.5};
   // build_ratings.py constants the Elo report needs (tier + score-margin multipliers).
-  const ELO_RPT={RETIRE:0.5,SCALE:160,MOV_BETA:0.4,MOV_MEAN:0.53,GAMMA:0.3,SCORE_ALPHA:0.5,SCORE_GAMMA:1.25,SCORE_FLOOR:0.2,W:{super:1,k1:0.68,k2:0.5,hs:0.22},
+  const ELO_RPT={RETIRE:0.5,SCALE:190,MOV_BETA:0.4,MOV_MEAN:0.53,GAMMA:0.05,BASE:1.3,SCORE_ALPHA:0.5,SCORE_GAMMA:1.25,SCORE_FLOOR:0.2,W:{super:1,k1:0.68,k2:0.5,hs:0.22},
     SUPER:['MTB','Milli Takım Belirleme','Türkiye Şampiyonası','Super kategori','Süper Kategori']};
   function muAgeOffset(by,day){const age=(day-Date.UTC(by,6,1)/864e5)/365.25;
     return MU_AGE.young*(Math.min(age,MU_AGE.brk)-MU_AGE.ref)+MU_AGE.old*Math.max(age-MU_AGE.brk,0);}
@@ -135,8 +135,8 @@ function makeDbCore(db) {
     tot=Math.max(-MU.TOTAL_CAP,Math.min(MU.TOTAL_CAP,tot));
     let shrink=1,conf=2;
     for(const h of [ha,hb]){const n=h.length,lst=h[n-1],idle=n&&lst.day?today-lst.day:9999;
-      if(n<10){shrink*=0.8;conf=Math.min(conf,0);} else if(n<MU.PROV){shrink*=0.9;conf=Math.min(conf,1);}
-      if(idle>180){shrink*=0.9;conf=Math.min(conf,1);}}
+      if(n<10){conf=Math.min(conf,0);} else if(n<MU.PROV){conf=Math.min(conf,1);}
+      if(idle>180){shrink*=0.95;conf=Math.min(conf,1);}}  // = serve.py (Dec 2026 backtest: few-match shrink hurt)
     const sig=x=>1/(1+Math.exp(-x)), r4=x=>Math.round(x*1e4)/1e4, r3=x=>Math.round(x*1e3)/1e3;
     const hw=h2h.filter(r=>r.won).length;
     return {p:r4(sig((base+tot)*shrink)),pElo:r4(sig(base)),adj:Object.fromEntries(Object.entries(adj).map(([k,v])=>[k,r3(v)])),
@@ -214,7 +214,7 @@ function makeDbCore(db) {
         const m=c.splice(i,1)[0]||null;
         const e=Math.min(Math.max(h.expected,1e-9),1-1e-9);
         const tier=!m?'hs':R.SUPER.includes(m.category)?'super':m.category==='Kategori 1'?'k1':m.category==='Kategori 2'?'k2':'hs';
-        const tierMult=Math.pow(R.W[tier]/R.W.hs,R.GAMMA);
+        const tierMult=R.BASE*Math.pow(R.W[tier]/R.W.hs,R.GAMMA);
         let share=null;
         if(m){let a=0,b=0;
           for(const s of setsOf(m.sets_json)){

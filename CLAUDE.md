@@ -92,7 +92,13 @@ log-loss 0.530 vs 0.407 — keep the junior model. Analiz's aging-to-today
 (`MU_AGE`) doesn't apply the play-up factor (short gaps; negligible). Step size is Glicko-style:
 each player has a rating deviation RD (start 100, floor 60, grows while idle), update =
 `KAPPA·q·g(RD_opp)·RD'²` × score-margin multiplier (game share) × tournament-tier
-multiplier (TTF puan talimatı weights: Süper/MTB/TŞ > Kat.1 > Kat.2 > Haftasonu). The match
+multiplier `TIER_BASE·(w/w_hs)^TIER_GAMMA` (TTF puan talimatı weights; ×1.30 Haftasonu / 1.35 Kat.2 /
+1.38 Kat.1 / 1.40 Süper-MTB-TŞ). **Dec 2026 scale/step/tier grid** (150 models, owner asked; chosen on the
+fit window, then checked on six 6-month windows since Dec 2023 — better in all six, −0.0035…−0.0062,
+each > 2 SE): SCALE 160→190, step ×1.3, TIER_GAMMA 0.3→0.05 (Süper was ×1.58 over weekend). Elo
+already credits strong fields through opponents' ratings, so a steep tier factor double-counted; a
+field-strength multiplier (mean entry Elo of the event) hurt clearly; no tier at all ties (Tennis
+Abstract uses none). Owner kept a small tier factor on principle. The match
 *score* is part continuous: `0.5·won + 0.5·clip(0.5 + 1.25·(own game share − 0.5))`, and
 the step is bounded — winner never loses, loser never gains, and each moves at least
 `SCORE_FLOOR` (20%) of the plain win/loss step (owner rejected both UTR/WTN-style "loser
@@ -108,8 +114,10 @@ stored). Profile chart and Elo report plot `rating_after`; the report's waterfal
 (1500 + offset(age at first match)) + wins + losses + "Yaş gelişimi" (drift). **Ranks** (`overall/gender/age_group_rank`)
 are ordered by `adj_rating` (the displayed Elo) and given only to players with a match in the last 365 days
 (`RANK_ACTIVE_DAYS`); inactive players get NULL ranks and list after ranked ones as "pasif". Rating scale
-is `SCALE=160`, not 400 (100 pts ≈ 81%, 200 ≈ 95%; calibrated: predicted vs actual favourite win rate within ~1 pt in every 5% bin). All constants were picked by backtest (fit 18–6 months ago, test
-last 6 months; log-loss 0.552 → 0.403 → 0.397 with score-aware Elo). If you touch them, re-run a backtest.
+is `SCALE=190`, not 400 (100 pts ≈ 77%, 190 ≈ 91%; test-window calibration: worst 5% bin off by ~2 pts; 400 is far worse, 160 was 3.7 pts).
+SCALE alone is a unit choice — what matters is its ratio to the other rating-unit constants (age growth,
+RD), so re-tune step size with it (bigger SCALE shrinks the Glicko step ∝ 1/SCALE). All constants were picked by backtest (fit 18–6 months ago, test
+last 6 months; log-loss 0.552 → 0.403 → 0.397 with score-aware Elo; Dec 2026 grid 0.4064 → 0.4026). If you touch them, re-run a backtest.
 Missing `birth_year` is inferred from age groups played; full birth dates (see below)
 refine ages. `player_rating_history` stores `rating_before` (incl. age drift), `rating_after` and
 `expected` per player per match (retirements included, so Analiz's residual-based corrections
@@ -280,6 +288,9 @@ from Elo *residuals* (`won − expected`, read from `player_rating_history`), so
 already counts aren't double-counted. H2H, common-opponent and form use *score-aware* residuals
 (`sres = MU_SHARE_C·(game_share − MU_GEXP[expected bin])`, i.e. games won vs expected);
 club keeps win/loss. `MU_GEXP`/`MU_SHARE_C` identical in serve.py and dbApi.
+No shrink toward 50% for few-match players (only `idle > 180 d` → ×0.95; they still lower the
+`confidence` label): the old 0.8/0.9 shrink cost log-loss in both the old and the SCALE-190 model
+(Dec 2026, last 6 months, 17k matches: Analiz 0.39448 → 0.38909 with the new Elo).
 Weights were tuned by backtest; if you change them, re-run a backtest (fit on older
 matches, check on the last 6 months) rather than eyeballing.
 Extras on the Analiz screen (display only, never fed into `p`): **sahadaki yerin** (player's

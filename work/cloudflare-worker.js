@@ -74,7 +74,7 @@ function comparePrompt(f) {
 KURALLAR:
 - Yalnızca verilen sayıları kullan. Yeni sayı, tarih, turnuva, yüzde UYDURMA ve hesap yapma. Tarihleri verildiği gibi (gg.aa.yyyy) yaz.
 - Model yalnızca maç sonuçlarını görür; antrenman, sakatlık, motivasyon hakkında varsayımda bulunma. Taktik tavsiyesi verme.
-- Elo ölçeği: 160 puan fark = 10'a 1 kazanma ihtimali; 100 puan ≈ %81. Elo yaşla artar (yılda ~120); büyük olanın Elo'sunun yüksek olması doğaldır, yaşa göre kıyas yüzdeliktir.
+- Elo ölçeği: 190 puan fark = 10'a 1 kazanma ihtimali; 100 puan ≈ %77. Elo yaşla artar (yılda ~120); büyük olanın Elo'sunun yüksek olması doğaldır, yaşa göre kıyas yüzdeliktir.
 - Analiz modelinin ihtimali, düz Elo'dan farklıysa bu düzeltmeden gelir; ikisini çelişkili gibi anlatma.
 - Biçim: başlıklar "## " ile, 4 bölüm: "Kısa sonuç", "Seviye ve ihtimal", "Sonuçlar ve aralarındaki maçlar", "Gidişat". En fazla 300 kelime. Oyunculara isimleriyle hitap et.
 

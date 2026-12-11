@@ -163,12 +163,12 @@ def player_matches(conn: sqlite3.Connection, player_id: int, limit: int | None =
 # so only "did better/worse than Elo predicted" is new information; this avoids
 # counting H2H / common-opponent results twice. build_ratings.py stores each match's
 # rating_before and expected score in player_rating_history, so residuals are read
-# directly. Ratings use build_ratings.SCALE (160), not 400 — keep MU_SCALE equal.
+# directly. Ratings use build_ratings.SCALE (190), not 400 — keep MU_SCALE equal.
 MU_START = 1500.0
-MU_SCALE = 160.0
+MU_SCALE = 190.0
 # build_ratings.py constants the Elo report needs (tier + score-margin multipliers);
 # mirrored by ELO_RPT in web/index.html.
-ELO_RPT = {"RETIRE": 0.5, "MOV_BETA": 0.4, "MOV_MEAN": 0.53, "GAMMA": 0.3, "SCORE_ALPHA": 0.5, "SCORE_GAMMA": 1.25, "SCORE_FLOOR": 0.2,
+ELO_RPT = {"RETIRE": 0.5, "MOV_BETA": 0.4, "MOV_MEAN": 0.53, "GAMMA": 0.05, "BASE": 1.3, "SCORE_ALPHA": 0.5, "SCORE_GAMMA": 1.25, "SCORE_FLOOR": 0.2,
            "W": {"super": 1.0, "k1": 0.68, "k2": 0.5, "hs": 0.22},
            "SUPER": {"MTB", "Milli Takım Belirleme", "Türkiye Şampiyonası", "Super kategori", "Süper Kategori"}}
 # Age growth, = build_ratings REF_AGE / A_YOUNG / A_OLD / AGE_BREAK. A rating is the
@@ -303,17 +303,19 @@ def matchup_model(ha: list[dict], hb: list[dict], a: int, b: int,
     adj = {k: max(-MU_ADJ_CAP, min(MU_ADJ_CAP, MU_W[k][0] * 4 * v)) for k, v in feats.items()}
     total = max(-MU_TOTAL_CAP, min(MU_TOTAL_CAP, sum(adj.values())))
 
-    # Uncertain ratings (few matches / long inactive) pull the estimate toward 50%.
+    # Long-inactive ratings pull the estimate slightly toward 50%. Few matches no longer
+    # shrink (Dec 2026 backtest, last 6 months: the 0.8/0.9 shrink cost 0.002-0.005 log-loss
+    # in both the old and the SCALE-190 model); they only lower the confidence label.
     shrink, conf = 1.0, 2
     for h in (ha, hb):
         n = len(h)
         idle = (today - h[-1]["day"]) if h and h[-1]["day"] else 9999
         if n < 10:
-            shrink *= 0.8; conf = min(conf, 0)
+            conf = min(conf, 0)
         elif n < MU_PROVISIONAL:
-            shrink *= 0.9; conf = min(conf, 1)
+            conf = min(conf, 1)
         if idle > 180:
-            shrink *= 0.9; conf = min(conf, 1)
+            shrink *= 0.95; conf = min(conf, 1)
     logit = (base + total) * shrink
     sig = lambda x: 1 / (1 + math.exp(-x))
     hw = sum(1 for r in h2h if r["won"])
@@ -614,7 +616,7 @@ class Handler(BaseHTTPRequestHandler):
             e = min(max(h["expected"], 1e-9), 1 - 1e-9)
             cat = m["category"] if m else None
             tier = "super" if cat in R["SUPER"] else "k1" if cat == "Kategori 1" else "k2" if cat == "Kategori 2" else "hs"
-            tier_mult = (R["W"][tier] / R["W"]["hs"]) ** R["GAMMA"]
+            tier_mult = R["BASE"] * (R["W"][tier] / R["W"]["hs"]) ** R["GAMMA"]
             share = None
             if m:
                 a = b = 0
