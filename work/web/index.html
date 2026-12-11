@@ -1589,6 +1589,36 @@ async function player(id){
     const rh=d.ratingHistory||[];
     return {adj:true,pts:rh.map(h=>{const x=pfDay(h.match_date);return x==null?null:{x,before:h.rating_before,y:h.rating_after};}).filter(Boolean)};
   }
+  // Counted döküm rows (ikort marks them; their sum = Genel Klasman Puanı) cumulated by
+  // date, for players without klasman list history (only KLASMAN_GENEL rows, < 4 weeks).
+  let kpCumNote=false;
+  async function profileKlasmanBuildup(kh){
+    if(!kh.length||kh.length>=4||!kh.every(k=>k.type==='KLASMAN_GENEL')) return null;
+    const key='kpcum:'+id; let rows=null;
+    try{const c=JSON.parse(localStorage.getItem(key)||'null'); if(c&&Date.now()-c.ts<864e5) rows=c.rows;}catch(e){}
+    if(!rows){
+      try{
+        const local=location.hostname==='localhost'||location.hostname==='127.0.0.1';
+        const j=await fetch(local?`/api/ikort/${id}/klasman`:`${AI_PROXY_URL}/ikort/${id}/klasman`).then(r=>r.json());
+        if(j.error) return null;
+        let sec=''; rows=[];
+        for(const r of j.rows||[]){
+          if(r.type==='header'){sec=r.cells[0]||'';continue;}
+          if(!r.counted) continue;
+          const c=r.cells, m=(c.join(' ').match(/(\d{2})[-./](\d{2})[-./](\d{4})/));
+          const v=parseInt(/Çift/i.test(sec)?c[6]:c[5],10);
+          if(m&&v>0) rows.push([Date.UTC(+m[3],+m[2]-1,+m[1])/864e5,v]);
+        }
+        try{localStorage.setItem(key,JSON.stringify({ts:Date.now(),rows}));}catch(e){}
+      }catch(e){return null;}
+    }
+    if(!rows.length) return null;
+    rows.sort((a,b)=>a[0]-b[0]); let t=0; const pts=[];
+    for(const [x,v] of rows){t+=v; if(pts.length&&pts[pts.length-1].x===x) pts[pts.length-1].y=t; else pts.push({x,y:t});}
+    const today=Math.floor(Date.now()/864e5); if(pts[pts.length-1].x<today) pts.push({x:today,y:t});
+    kpCumNote=true; const n=document.getElementById('kpCumNote'); if(n) n.style.display='';
+    return pts;
+  }
   // --- Elo + klasman puanı in one chart (Chart.js, two y axes, toggle) ---
   async function drawProfileChart(){
     const wrap=$('#pcWrap');
@@ -1608,6 +1638,12 @@ async function player(id){
     const kpPal={'KLASMAN_12':'#3b82f6','KLASMAN_14':'#f97316','KLASMAN_GENEL':'#16a34a'};
     const datasets=[];
     if(eloPts.length) datasets.push({label:hasAge?'Elo':'Güç',data:eloPts,yAxisID:'y',borderColor:eloCol,backgroundColor:eloCol+'18',borderWidth:2.2,pointRadius:0,fill:true,tension:.25,kind:'elo'});
+    // No list history (player plays up, so İ-KORT's category list skips them): draw how
+    // today's klasman puanı built up = the döküm rows İ-KORT marks as counted, summed by
+    // date. Ends exactly at today's value; not the real weekly value of past weeks.
+    const kpCum=await profileKlasmanBuildup(kh);
+    if(kpCum&&kpCum.length) datasets.push({label:'Klasman birikimi',data:kpCum,yAxisID:'y2',borderColor:'#16a34a',backgroundColor:'#16a34a14',
+      borderWidth:1.6,borderDash:[2,3],stepped:'after',pointRadius:3,fill:false,kind:'kp'});
     Object.entries(byType).sort(([a],[b])=>a<b?-1:1).forEach(([t,pts])=>datasets.push({
       label:'Klasman '+(t==='KLASMAN_GENEL'?'(genel)':t.replace('KLASMAN_','')+' yaş'),data:pts.sort((p,q)=>p.x-q.x),yAxisID:'y2',
       borderColor:kpPal[t]||'#888',borderWidth:1.8,borderDash:[5,3],pointRadius:t==='KLASMAN_GENEL'||pts.length<3?4:0,fill:false,tension:.25,spanGaps:true,kind:'kp'}));
@@ -1699,7 +1735,7 @@ async function player(id){
         ${d.klasmanHistory&&d.klasmanHistory.length?`<div class="elo-tg" id="pcTg" style="margin-left:auto">${[['both','İkisi'],['elo','Elo'],['kp','Klasman']].map(([k,t])=>`<button data-m="${k}" class="${k==='both'?'on':''}">${t}</button>`).join('')}</div>`:''}
       </div>
       <div id="pcWrap" style="position:relative;width:100%;height:280px"><canvas id="profileChart"></canvas></div>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">Elo soldaki eksende (profildeki sayı), İ-KORT klasman puanı sağdaki eksende.${(()=>{const kh=d.klasmanHistory||[];return kh.length&&kh.length<4&&kh.every(k=>k.type==='KLASMAN_GENEL')?' Klasman geçmişi kısa: İ-KORT bu yaş grubunun listesinde yalnızca kategorinin kendi doğum yıllarını yayınlıyor, üst yaşta oynayan oyuncuların puanı Aralık 2026\'dan beri haftalık olarak profilden okunuyor.':'';})()}</p>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Elo soldaki eksende (profildeki sayı), İ-KORT klasman puanı sağdaki eksende.<span id="kpCumNote" style="display:none"> Klasman birikimi (noktalı yeşil basamak): İ-KORT bu oyuncuyu yaş grubu listesinde yayınlamadığı için haftalık geçmiş yok; çizgi, bugünkü puana sayılan döküm satırlarının tarih sırasıyla toplamıdır. Bugünkü değerde biter, geçmiş haftaların gerçek puanını göstermez.</span></p>
     </div>
     <div class="card" style="padding:20px 22px;margin-bottom:28px">
       <h2 style="margin:0 0 14px">Yıllık G/M</h2>
