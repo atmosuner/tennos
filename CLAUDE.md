@@ -94,14 +94,17 @@ the step is bounded — winner never loses, loser never gains, and each moves at
 `SCORE_FLOOR` (20%) of the plain win/loss step (owner rejected both UTR/WTN-style "loser
 gains" and zero-cost close losses). `player_rating_history.game_share` = own game share.
 `player_ratings.rating_rd` = RD as of build day (shown as ± on the profile).
-**Displayed Elo is age-adjusted** (display only, never fed back): `adj_rating` = rating
-aged to today − `age_offset(age today)`, so every newcomer starts at exactly 1500 at any
-age and active medians sit near 1500 at every age. `adj_pct`/`adj_n` = percentile among
-active (365 d) same-gender players born within ±6 months (sliding window, no category or
-birth-year cohort — the owner rejected both). The UI shows `adj_rating` as "Elo" (`eloOf()`
-helper, falls back to `rating`) and the absolute `rating` as "güç"; win probabilities
-(Analiz, matchup) always use the absolute rating. **Ranks** (`overall/gender/age_group_rank`)
-are ordered by `adj_rating` and given only to players with a match in the last 365 days
+**One number everywhere (Dec 2026, owner's call):** the displayed Elo is the model rating
+itself — `player_ratings.adj_rating` = rating aged to today with the activity-scaled drift (same
+formula as Analiz `ratingNow`), `eloOf()` falls back to `rating`. No separate age-adjusted "Elo"
+vs absolute "güç" anywhere in the UI (owner found two numbers confusing; Tennis Abstract-style).
+Age comparison lives only in `adj_pct`/`adj_n` = percentile among active (365 d) same-gender
+players born within ±6 months, computed on the age-adjusted value (rating − `age_offset`, never
+stored). Profile chart and Elo report plot `rating_after`; the report's waterfall is start
+(1500 + offset(age at first match)) + wins + losses + "Yaş gelişimi" (drift). A backtest of
+Tennis Abstract's own formula (K=250/(n+5)^0.4, scale 400, no age) on our data: test log-loss
+0.530 vs 0.407 — the formula stays ours. **Ranks** (`overall/gender/age_group_rank`)
+are ordered by `adj_rating` (the displayed Elo) and given only to players with a match in the last 365 days
 (`RANK_ACTIVE_DAYS`); inactive players get NULL ranks and list after ranked ones as "pasif". Rating scale
 is `SCALE=160`, not 400. All constants were picked by backtest (fit 18–6 months ago, test
 last 6 months; log-loss 0.552 → 0.403 → 0.397 with score-aware Elo). If you touch them, re-run a backtest.
@@ -253,9 +256,9 @@ club keeps win/loss. `MU_GEXP`/`MU_SHARE_C` identical in serve.py and dbApi.
 Weights were tuned by backtest; if you change them, re-run a backtest (fit on older
 matches, check on the last 6 months) rather than eyeballing.
 Extras on the Analiz screen (display only, never fed into `p`): **sahadaki yerin** (player's
-güç rank vs KS rank in the field; `Alternatif` entrants are excluded from ranks), **saha gücü**
+Elo rank vs KS rank in the field; `Alternatif` entrants are excluded from ranks), **saha gücü**
 (top-16 mean `ratingNow` vs `/field_strength` = same age/gender fields of the last 365 days),
-per-opponent **KS vs güç mismatch** chip, **puan kaynağı** (on demand: worker
+per-opponent **KS vs Elo mismatch** chip, **puan kaynağı** (on demand: worker
 `/ikort/{pid}/klasman`, counted rows bucketed K1/K2 · MTB/TŞ/Master · Haftasonu · Gelişim Ligi ·
 Yurtdışı · Çift; cached 24 h in localStorage) and **tablo yolu** (worker
 `/ikort/fixture/{main|eleme}/{groupId}` → bracket slots; `anSimBlock` propagates who-reaches-

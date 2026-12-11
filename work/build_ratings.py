@@ -53,7 +53,7 @@ Output table player_ratings:
     player_id, name, birth_year, age_group, club_id, club_name,
     rating, peak_rating, matches, wins, losses,
     first_match_date, last_match_date, overall_rank, gender_rank, age_group_rank, rating_rd,
-    adj_rating, adj_pct, adj_n   (adj_* = display-only age-adjusted rating + percentile vs +-6 months peers)
+    adj_rating, adj_pct, adj_n   (adj_rating = displayed Elo = rating aged to today; adj_pct = percentile vs +-6 months peers)
 """
 
 from __future__ import annotations
@@ -492,15 +492,13 @@ def main() -> int:
             }
         )
 
-    # Age-adjusted rating (display only — never feeds back into the model). The absolute
-    # rating grows with age, so "1958" means little on its own. Removing the age part,
-    # adj = rating_today - age_offset(age_today), reads like classic Elo: every newcomer
-    # starts at exactly START_RATING (1500) whatever their age, and only results (plus
-    # developing faster/slower than the age curve) move it. Active-player medians sit near
-    # 1500 at every age. adj_pct = share of active same-gender players born within
-    # +-ADJ_WINDOW_YEARS (a sliding window on exact age, no category/season boundaries)
-    # with a lower adj. Backtest (last 6 months, 11k same-age matches): higher adj won
-    # 78.6% vs 68.7% for higher İ-KORT klasman puanı.
+    # Displayed Elo (column adj_rating) = the model rating aged forward to today with the
+    # same activity-scaled drift the model uses (= Analiz's ratingNow). One number
+    # everywhere, like Tennis Abstract: the owner rejected showing a separate
+    # age-adjusted "Elo" next to the absolute "güç" (Dec 2026). Age comparison lives
+    # only in adj_pct = share of active same-gender players born within
+    # +-ADJ_WINDOW_YEARS (sliding window on exact age) with a lower age-adjusted
+    # rating (rating_today - age_offset(age_today), never stored).
     today = date.today().toordinal()
     adj: dict[int, float] = {}
     age_now: dict[int, float] = {}
@@ -524,7 +522,7 @@ def main() -> int:
     pool_ages = {g: [a for a, _ in v] for g, v in pool.items()}
     for rec in records:
         pid = rec["player_id"]
-        rec["adj_rating"] = round(adj[pid], 1) if pid in adj else None
+        rec["adj_rating"] = round(adj[pid] + age_offset(age_now[pid]), 1) if pid in adj else None
         rec["adj_pct"] = rec["adj_n"] = None
         if pid in adj and rec["gender"] in pool:
             ages, v = pool_ages[rec["gender"]], pool[rec["gender"]]
@@ -538,8 +536,8 @@ def main() -> int:
     # Ranks only among active players (a match within RANK_ACTIVE_DAYS): a kid who stopped
     # in 2023 keeps an aged-forward guess of a rating, but must not hold a top spot today.
     # Inactive players keep their rating; their ranks are NULL (listed after the ranked).
-    # Ordered by the displayed (age-adjusted) Elo, so the list reads top-down; players with
-    # no age info fall back to the absolute rating.
+    # Ordered by the displayed Elo (rating aged to today), so the list reads top-down;
+    # players with no age info fall back to the rating as of their last match.
     records.sort(key=lambda x: x["adj_rating"] if x["adj_rating"] is not None else x["rating"], reverse=True)
     gender_counter: Counter = Counter()
     cat_counter: Counter = Counter()  # (gender, age_group)
