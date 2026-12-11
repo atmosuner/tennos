@@ -295,6 +295,29 @@ def strip_indexes(cur: sqlite3.Cursor) -> None:
         cur.execute(f'DROP INDEX "{name}"')
 
 
+def slim_detail(conn: sqlite3.Connection) -> None:
+    """Shrink the browser detail db (the fallback when the worker/D1 is down) to what
+    dbcore.js reads: klasman_puan keeps player_id/year/week/type/puan of matched players
+    without its UNIQUE index, matches loses day_id and the match_id primary-key index.
+    Row order (rowid) is kept — dbcore relies on it. sync_d1.py reads these two tables
+    from outputs/tennos.db, so D1's schema is unaffected."""
+    cur = conn.cursor()
+    cur.executescript("""
+        CREATE TABLE kp_slim (player_id INTEGER, year INTEGER, week INTEGER, type TEXT, puan INTEGER);
+        INSERT INTO kp_slim SELECT player_id, year, week, type, puan FROM klasman_puan
+            WHERE player_id IS NOT NULL ORDER BY id;
+        DROP TABLE klasman_puan;
+        ALTER TABLE kp_slim RENAME TO klasman_puan;
+    """)
+    decl = [(r[1], r[2]) for r in cur.execute("PRAGMA table_info(matches)") if r[1] != "day_id"]
+    cols = ",".join(c for c, _ in decl)
+    cur.execute("CREATE TABLE m_slim (" + ", ".join(f"{c} {t}" for c, t in decl) + ")")
+    cur.execute(f"INSERT INTO m_slim (rowid,{cols}) SELECT rowid,{cols} FROM matches ORDER BY rowid")
+    cur.execute("DROP TABLE matches")
+    cur.execute("ALTER TABLE m_slim RENAME TO matches")
+    conn.commit()
+
+
 def main() -> int:
     if not SRC.exists():
         raise SystemExit(f"DB yok: {SRC}")
@@ -334,7 +357,8 @@ def main() -> int:
     core_conn.execute("VACUUM")
     core_conn.close()
 
-    # tennos-web-detail.db (full): keep as-is, self-contained (core tables + detail tables).
+    # tennos-web-detail.db (full): self-contained (core tables + detail tables), slimmed.
+    slim_detail(conn)
     conn.execute("VACUUM")
     conn.close()
 

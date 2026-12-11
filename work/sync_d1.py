@@ -31,6 +31,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DEFAULT = ROOT / "work" / "web" / "tennos-web-detail.db"
+# The web detail db is slimmed for the browser (build_web_db.slim_detail); D1 keeps the
+# full columns of these two tables, so they come from the pipeline db.
+FULL_SRC_DEFAULT = ROOT / "outputs" / "tennos.db"
+FULL_TABLES = ("matches", "klasman_puan")
 OUT_DEFAULT = ROOT / "outputs" / "d1.db"
 
 # table -> key columns (None = player_rating_history, replaced per player)
@@ -44,7 +48,8 @@ TABLES = {
     "player_rating_history": None,
     "meta": ("key",),
 }
-DROP_COLS = {"klasman_puan": {"id"}}  # autoincrement id differs between builds
+DROP_COLS = {"klasman_puan": {"id"},  # autoincrement id differs between builds
+             "matches": {"raw_text"}}  # dropped from the web dbs too
 INDEXES = """
 CREATE INDEX IF NOT EXISTS idx_match_winner ON matches(winner_id);
 CREATE INDEX IF NOT EXISTS idx_match_loser ON matches(loser_id);
@@ -70,26 +75,32 @@ def cols_of(conn: sqlite3.Connection, table: str) -> list[str]:
     return [r[1] for r in conn.execute(f'PRAGMA table_info("{table}")') if r[1] not in DROP_COLS.get(table, ())]
 
 
-def build(src: Path, out: Path) -> None:
+def build(src: Path, out: Path, full_src: Path = FULL_SRC_DEFAULT) -> None:
     import json
     if out.exists():
         out.unlink()
-    s = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
+    web = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
+    full = sqlite3.connect(f"file:{full_src}?mode=ro", uri=True)
     d = sqlite3.connect(out)
     for t in TABLES:
         if t == "meta":
             continue
+        s = full if t in FULL_TABLES else web
         sql = s.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone()[0]
         if t == "klasman_puan":  # without the id column, keyed by the list identity
             cols = cols_of(s, t)
             decl = {r[1]: r[2] for r in s.execute('PRAGMA table_info("klasman_puan")')}
             sql = ("CREATE TABLE klasman_puan (" + ", ".join(f"{c} {decl[c]}" for c in cols)
                    + ", UNIQUE(year, week, type, gender, detay_id))")
+        elif t == "matches":
+            decl = {r[1]: r[2] for r in s.execute('PRAGMA table_info("matches")')}
+            sql = ("CREATE TABLE matches (" + ", ".join(
+                f"{c} {decl[c]}" + (" PRIMARY KEY" if c == "match_id" else "") for c in cols_of(s, t)) + ")")
         d.execute(sql)
         cols = cols_of(s, t)
         rows = s.execute(f'SELECT {",".join(cols)} FROM "{t}"' + (" ORDER BY rowid" if t == "player_rating_history" else ""))
         d.executemany(f'INSERT INTO "{t}" ({",".join(cols)}) VALUES ({",".join("?" * len(cols))})', rows)
-    meta = json.loads(s.execute("SELECT json FROM web_precomputed WHERE key='meta'").fetchone()[0])
+    meta = json.loads(web.execute("SELECT json FROM web_precomputed WHERE key='meta'").fetchone()[0])
     d.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
     d.execute("INSERT INTO meta VALUES ('version', ?)", (meta["version"],))
     d.executescript(INDEXES)
@@ -191,6 +202,7 @@ def main() -> int:
     pb = sub.add_parser("build")
     pb.add_argument("--src", type=Path, default=SRC_DEFAULT)
     pb.add_argument("--out", type=Path, default=OUT_DEFAULT)
+    pb.add_argument("--full-src", type=Path, default=FULL_SRC_DEFAULT)
     pd = sub.add_parser("diff")
     pd.add_argument("prev", type=Path)
     pd.add_argument("new", type=Path)
@@ -198,7 +210,7 @@ def main() -> int:
     pf.add_argument("new", type=Path)
     a = ap.parse_args()
     if a.cmd == "build":
-        build(a.src, a.out)
+        build(a.src, a.out, a.full_src)
     elif a.cmd == "diff":
         stats = diff(a.prev, a.new, sys.stdout)
         print(f"d1 diff: {stats}", file=sys.stderr)

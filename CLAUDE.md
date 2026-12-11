@@ -173,6 +173,11 @@ uses); the daily workflow diffs it against the last synced one (release asset
 `CLOUDFLARE_API_TOKEN`). A full load (`sync_d1.py full`) reads/writes millions of rows —
 it uses up a free-plan day; avoid it. `field_strength` is precomputed (`web_precomputed`
 key `fieldStrength`), not a D1 route.
+The browser detail db is slimmed for the fallback (`build_web_db.slim_detail`):
+klasman_puan keeps only player_id/year/week/type/puan, matches drops day_id and the
+match_id PK index (rowid order kept) — ~51 → ~34 MB gz. `sync_d1.py build` therefore
+reads matches/klasman_puan from `outputs/tennos.db` (`--full-src`), so D1's schema and
+diff keys stay unchanged.
 
 **Browser DB is split core/detail for fast first paint.** `tennos-web.db.gz` ("core":
 clubs/players/tournaments/player_ratings + a `web_precomputed` table holding the home

@@ -602,7 +602,7 @@ syncPalBtns();
   let DB=null, SQL=null, detailPromise=null;
   // Cache-bust on schema change: bump DB_SCHEMA_VER whenever the web DB columns/tables
   // change, so returning visitors re-download instead of running new SQL on an old DB.
-  const DB_SCHEMA_VER='2026-12-10-slim';
+  const DB_SCHEMA_VER='2026-12-11-slimdetail';
   // build_web_db.py strips non-PK indexes from both shipped .db files to cut download
   // size (~35% smaller); rebuild them here so query performance matches the source DB.
   // Keep these lists in sync with build_web_db.py's index drop.
@@ -615,7 +615,6 @@ syncPalBtns();
   `;
   const DETAIL_INDEX_SQL=CORE_INDEX_SQL+`
     CREATE INDEX IF NOT EXISTS idx_kp_player ON klasman_puan(player_id);
-    CREATE INDEX IF NOT EXISTS idx_kp_week ON klasman_puan(year, week, type, gender);
     CREATE INDEX IF NOT EXISTS idx_match_tournament ON matches(tournament_id);
     CREATE INDEX IF NOT EXISTS idx_match_event ON matches(age_group, gender);
     CREATE INDEX IF NOT EXISTS idx_match_winner ON matches(winner_id);
