@@ -200,7 +200,10 @@
   .ca-note{background:var(--accent-soft);border-radius:8px;padding:6px 12px;margin:8px 0} .ca-note p{margin:4px 0;font-size:13px}
   .ca-tbl{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 0}
   .ca-tbl th,.ca-tbl td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left} .ca-tbl th{color:var(--dim);font-weight:600}
-  .ca-tbl td.n{text-align:right;font-variant-numeric:tabular-nums}
+  .ca-tbl td.n{text-align:right;font-variant-numeric:tabular-nums} .ca-tbl th:not(:first-child){text-align:right}
+  .ca-tbl th:first-child,.ca-tbl td:first-child{width:22%}
+  .ca>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none} .ca>summary::-webkit-details-marker{display:none}
+  .ca>summary .toggle-arrow{margin-left:auto;transition:transform .2s} .ca[open]>summary .toggle-arrow{transform:rotate(180deg)}
   .card .cs .up{color:var(--win);font-weight:700} .card .cs .dn{color:var(--loss);font-weight:700}
   .pf-av{width:84px;height:84px;border-radius:50%;flex:none;overflow:hidden;background:var(--panel2);border:1px solid var(--line);
     display:flex;align-items:center;justify-content:center;cursor:default}
@@ -3072,7 +3075,7 @@ async function renderCompare(a,b){
       <div class="n vsb"><a href="#/player/${b}" style="color:inherit">${esc(bName2)}</a>${ctx(bName2,clubBName,byB,eloOf(rb))}</div>
     </div>
     <p class="sub" style="text-align:center;margin-top:0">${hh.total} karşılaşma · ${leadTxt}</p>
-    <div class="card ca" id="cmpAna" style="margin-bottom:16px"><div class="ca-head">Analiz <span class="muted">· modelin sayılarından otomatik</span></div><p class="muted" style="margin:0">hazırlanıyor…</p></div>
+    <details class="card ca" id="cmpAnaD" style="margin-bottom:16px"><summary><span class="ca-head" style="margin:0">Analiz <span class="muted">· modelin sayılarından otomatik</span></span><span class="toggle-arrow">▾</span></summary><div id="cmpAna"><p class="muted" style="margin:8px 0 0">hazırlanıyor…</p></div></details>
     <div class="card" style="margin-bottom:16px">
       <div style="max-width:640px;margin:0 auto">
         ${grp('Reyting & Puan',
@@ -3127,11 +3130,14 @@ async function renderCompare(a,b){
     eloB.onclick=()=>set('elo');
     set('elo');
   })();
-  Promise.all([api('/elo_report/'+a).catch(()=>null),api('/elo_report/'+b).catch(()=>null),api('/matchup'+qs({p:a,opps:b})).catch(()=>null)]).then(([ea,eb,mu])=>{
-    const el=document.getElementById('cmpAna'); if(!el) return;
-    try{ el.innerHTML='<div class="ca-head">Analiz <span class="muted">· modelin sayılarından otomatik</span></div>'+cmpAnalysisHtml(a,b,aName,bName2,ea,eb,mu,cm); }
-    catch(e){ console.warn(e); el.remove(); }
-  });
+  // Analiz: closed by default, data fetched on first open (saves D1 reads)
+  {const det=document.getElementById('cmpAnaD'); let loaded=false;
+    if(det) det.addEventListener('toggle',()=>{ if(!det.open||loaded) return; loaded=true;
+      Promise.all([api('/elo_report/'+a).catch(()=>null),api('/elo_report/'+b).catch(()=>null),api('/matchup'+qs({p:a,opps:b})).catch(()=>null)]).then(([ea,eb,mu])=>{
+        const el=document.getElementById('cmpAna'); if(!el) return;
+        try{ el.innerHTML=cmpAnalysisHtml(a,b,aName,bName2,ea,eb,mu,cm); }
+        catch(e){ console.warn(e); el.innerHTML='<p class="muted">Analiz hazırlanamadı.</p>'; }
+      });});}
   if(!clubAId&&!clubBId){document.getElementById('clubOppSection').outerHTML='';return;}
   const fetches=[];
   if(clubAId) fetches.push(api('/club_opponents'+qs({player:b,club_id:clubAId})).then(co=>({co,player:bName2,club:clubAName,clubOwner:aName,linkId:a})));
