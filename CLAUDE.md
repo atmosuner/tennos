@@ -85,7 +85,10 @@ year is too old for), while the lower bound — when a child may *start* playing
 exact birthday (12 yaş from 10, 14 yaş from 11), which doesn't change the flag. Backtest
 (11 Dec 2026): Elo test 0.4088 → 0.4069, Analiz 0.4383 → 0.4354; graded variants (steps
 up, exact-age gap), a "younger year of the category" flag, a rust penalty and weekend/
-newcomer/cup-share prediction terms did not help on test. Analiz's aging-to-today
+newcomer/cup-share prediction terms did not help on test; neither did a Glicko-2-style
+volatility (extra RD for players who keep beating/missing expectation — 24 variants, all worse,
+Dec 2026). Tennis Abstract's plain Elo (K=250/(n+5)^0.4, scale 400, no age) on our data: test
+log-loss 0.530 vs 0.407 — keep the junior model. Analiz's aging-to-today
 (`MU_AGE`) doesn't apply the play-up factor (short gaps; negligible). Step size is Glicko-style:
 each player has a rating deviation RD (start 100, floor 60, grows while idle), update =
 `KAPPA·q·g(RD_opp)·RD'²` × score-margin multiplier (game share) × tournament-tier
@@ -102,16 +105,15 @@ vs absolute "güç" anywhere in the UI (owner found two numbers confusing; Tenni
 Age comparison lives only in `adj_pct`/`adj_n` = percentile among active (365 d) same-gender
 players born within ±6 months, computed on the age-adjusted value (rating − `age_offset`, never
 stored). Profile chart and Elo report plot `rating_after`; the report's waterfall is start
-(1500 + offset(age at first match)) + wins + losses + "Yaş gelişimi" (drift). A backtest of
-Tennis Abstract's own formula (K=250/(n+5)^0.4, scale 400, no age) on our data: test log-loss
-0.530 vs 0.407 — the formula stays ours. **Ranks** (`overall/gender/age_group_rank`)
+(1500 + offset(age at first match)) + wins + losses + "Yaş gelişimi" (drift). **Ranks** (`overall/gender/age_group_rank`)
 are ordered by `adj_rating` (the displayed Elo) and given only to players with a match in the last 365 days
 (`RANK_ACTIVE_DAYS`); inactive players get NULL ranks and list after ranked ones as "pasif". Rating scale
-is `SCALE=160`, not 400. All constants were picked by backtest (fit 18–6 months ago, test
+is `SCALE=160`, not 400 (100 pts ≈ 81%, 200 ≈ 95%; calibrated: predicted vs actual favourite win rate within ~1 pt in every 5% bin). All constants were picked by backtest (fit 18–6 months ago, test
 last 6 months; log-loss 0.552 → 0.403 → 0.397 with score-aware Elo). If you touch them, re-run a backtest.
 Missing `birth_year` is inferred from age groups played; full birth dates (see below)
 refine ages. `player_rating_history` stores `rating_before` (incl. age drift), `rating_after` and
-`expected` per player per match. `age_group`
+`expected` per player per match (retirements included, so Analiz's residual-based corrections
+see them too — not separately backtested). `age_group`
 per player is the category they currently play in (`current_category`: most of their matches
 in the last 365 days, tie → most recent; no recent match → last match's group). Owner rejected
 both "highest ever played" (one 14 yaş match made MTB-12 kids '14') and birth-year categories
@@ -238,8 +240,10 @@ Klasman Puanı, checked 25/25), cumulated by date — not the real value of past
 **Elo raporu** (profile → click the Elo box, or `#/player/{id}?elo=1`): popup built from
 `/elo_report/{id}` (`api_elo_report` in serve.py ↔ `elo_report` in dbApi). Per match it
 recomputes the tier and score-margin multipliers (`ELO_RPT` constants — keep equal to
-build_ratings; margin uses the *winner's* game share) and recovers K = Δ / ((won−exp)·tier·margin).
-Age drift = `rating_before` − previous `rating_after`.
+build_ratings, incl. `RETIRE`=`RETIRE_WEIGHT`; margin uses the *winner's* game share) and recovers
+K = Δ / ((won−exp)·tier·margin·retire). Retirement rows carry `retired` (chip "çekildi · ×0,5").
+Age drift = `rating_before` − previous `rating_after`. Shows the model rating (no age adjustment);
+the waterfall is start (1500 + offset(age at first match)) + wins + losses + "Yaş gelişimi".
 
 **Analiz screen (`#/analysis?p=&t=&g=&run=1`)** — player + tournament → win probability
 vs every entrant. Entry lists come live from ikort through the Cloudflare Worker
