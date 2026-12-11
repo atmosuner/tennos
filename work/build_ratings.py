@@ -63,7 +63,7 @@ import bisect
 import math
 import re
 import sqlite3
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from datetime import date
 from pathlib import Path
 
@@ -80,6 +80,16 @@ AGE_BREAK = 12.5
 ACT_NSAT = 8             # matches in the last 365 days for full-speed growth
 ACT_FMIN = 0.85          # growth factor with no recent matches
 ACT_FMAX = 1.5           # ... and with >= ACT_NSAT
+# Kids who play up (a category above their birth year's) improve faster than the age curve
+# says: growth is x(1 + UP_GROWTH * share of their last UP_WINDOW matches played up).
+# Categories in practice are 8, 9, 10, 12 (ages 11-12) and 14 (13-14) — 11 yaş barely
+# exists — so an 11-year-old in 12 yaş is *not* playing up (NATURAL_CATEGORIES). Backtest
+# (11 Dec 2026, fit 18-6 months ago, test = last 6 months): Elo log-loss 0.4088 -> 0.4069.
+# Flagging the younger year of a two-year category instead made it worse; a head start for
+# newcomers playing up and a penalty for long breaks ("rusty favourite") were dropped too.
+NATURAL_CATEGORIES = (8, 9, 10, 12, 14)
+UP_GROWTH = 0.3
+UP_WINDOW = 10
 RD_START = 100.0         # rating deviation of a new player
 RD_MIN = 60.0            # floor after many matches
 RD_GROWTH = 4.8          # RD^2 grows by RD_GROWTH^2 per idle day
@@ -132,6 +142,14 @@ def age_offset(age: float) -> float:
 
 
 BIRTH_DATES_PATH = PROJECT_ROOT / "outputs" / "birth_dates.json"
+
+
+def natural_category(birth: int | date | None, year: int) -> int | None:
+    """Youngest age group a player born in `birth`'s year may play in `year`."""
+    if not birth or year == 9999:
+        return None
+    age = year - (birth.year if isinstance(birth, date) else birth)
+    return next((ag for ag in NATURAL_CATEGORIES if ag >= age), None)
 
 
 def age_at(birth: int | date, day: int) -> float:
@@ -370,12 +388,16 @@ def main() -> int:
     genders_seen: dict[int, Counter] = defaultdict(Counter)
     first_date: dict[int, str] = {}
     last_date: dict[int, str] = {}
+    played_up: dict[int, deque] = defaultdict(lambda: deque(maxlen=UP_WINDOW))
 
     for r in rows:
         w, l = r["winner_id"], r["loser_id"]
         day = day_ordinal(r["match_date"])
+        year = date_key(r["match_date"])[0]
         for pid in (w, l):
             b = birth.get(pid)
+            nat = natural_category(b, year)
+            is_up = bool(nat and r["age_group"] and r["age_group"] > nat)
             if pid not in rating:
                 rating[pid] = START_RATING + (age_offset(age_at(b, day)) if b and day else 0.0)
                 peak[pid] = rating[pid]
@@ -385,11 +407,14 @@ def main() -> int:
                 if b:
                     days = match_days[pid]
                     n_recent = len(days) - bisect.bisect_right(days, day - 365)
+                    up = played_up[pid]
+                    up_share = sum(up) / len(up) if up else 0.0
                     rating[pid] += (age_offset(age_at(b, day)) - age_offset(age_at(b, last_day[pid]))) \
-                        * activity_factor(n_recent)
+                        * activity_factor(n_recent) * (1.0 + UP_GROWTH * up_share)
                 rd[pid] = min(RD_START, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * dt))
             if day:
                 last_day[pid] = day
+            played_up[pid].append(is_up)
 
         rw, rl = rating[w], rating[l]
         ew = expected(rw, rl)

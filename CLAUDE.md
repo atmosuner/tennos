@@ -75,7 +75,17 @@ clubs only surface via player profiles, rosters, or the player directory. `clubs
 `result_type='completed'` matches. Junior-specific: ratings are *absolute* strength that
 grow with age — newcomers start at `1500 + offset(age)` (1500 = 11 yaş) and every player
 drifts up between matches by `A_YOUNG`/`A_OLD` Elo per year (120 / 96), scaled by activity
-(×0.85 with no match in the last 365 days → ×1.5 with ≥8). Step size is Glicko-style:
+(×0.85 with no match in the last 365 days → ×1.5 with ≥8). Kids who play up grow faster:
+growth × (1 + `UP_GROWTH`·share of their last 10 matches played above their natural
+category). Natural category = the youngest of `NATURAL_CATEGORIES` (8, 9, 10, 12, 14 — 11
+yaş barely exists, so 12 yaş = ages 11–12, 14 yaş = 13–14) that fits *match year − birth
+year*: İ-KORT's upper bound is by birth year (verified: nobody plays a category their birth
+year is too old for), while the lower bound — when a child may *start* playing up — is the
+exact birthday (12 yaş from 10, 14 yaş from 11), which doesn't change the flag. Backtest
+(11 Dec 2026): Elo test 0.4088 → 0.4069, Analiz 0.4383 → 0.4354; graded variants (steps
+up, exact-age gap), a "younger year of the category" flag, a rust penalty and weekend/
+newcomer/cup-share prediction terms did not help on test. Analiz's aging-to-today
+(`MU_AGE`) doesn't apply the play-up factor (short gaps; negligible). Step size is Glicko-style:
 each player has a rating deviation RD (start 100, floor 60, grows while idle), update =
 `KAPPA·q·g(RD_opp)·RD'²` × score-margin multiplier (game share) × tournament-tier
 multiplier (TTF puan talimatı weights: Süper/MTB/TŞ > Kat.1 > Kat.2 > Haftasonu). The match
