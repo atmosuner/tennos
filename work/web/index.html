@@ -204,6 +204,10 @@
   .ca-ai-txt{border-left:3px solid var(--accent);padding-left:12px}
   .ca-tbl td.n{text-align:right;font-variant-numeric:tabular-nums} .ca-tbl th:not(:first-child){text-align:right}
   .ca-tbl th:first-child,.ca-tbl td:first-child{width:22%}
+  .ca{min-width:0;overflow:hidden} .ca-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0}
+  .ca-tw .ca-tbl{margin:0} .ca-tbl th,.ca-tbl td{white-space:nowrap}
+  @media (max-width:640px){ .ca-tbl{font-size:11.5px} .ca-tbl th,.ca-tbl td{padding:4px 5px} .ca-tbl th{font-size:10px;letter-spacing:.02em}
+    .ca-tbl th:first-child,.ca-tbl td:first-child{width:auto;position:sticky;left:0;background:var(--panel)} }
   .ca>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none} .ca>summary::-webkit-details-marker{display:none}
   .ca>summary .toggle-arrow{margin-left:auto;transition:transform .2s} .ca[open]>summary .toggle-arrow{transform:rotate(180deg)}
   .card .cs .up{color:var(--win);font-weight:700} .card .cs .dn{color:var(--loss);font-weight:700}
@@ -2946,7 +2950,7 @@ function cmpAnalysisHtml(a,b,nA,nB,ea,eb,mu,cm){
   const fA=trName(nA), fB=trName(nB), r0=v=>Math.round(v), sg=v=>{const x=Math.round(v);return (x>0?'+':x<0?'−':'')+Math.abs(x);};
   const pc=p=>p>=0.995?"%99'dan fazla":p<=0.005?"%1'den az":'%'+Math.round(p*100), pct=(w,n)=>n?Math.round(100*w/n):0, out=[], notes=[];
   const P=(h,body)=>out.push(`<div class="ca-sec"><h4>${h}</h4>${body}</div>`);
-  const tbl=(head,rows)=>`<table class="ca-tbl"><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  const tbl=(head,rows)=>`<div class="ca-tw"><table class="ca-tbl"><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
   // --- 0. veri durumu
   if(!A.n||!B.n){const who=!A.n&&!B.n?`${fA} ve ${fB}`:!A.n?fA:fB;
     return `<div class="ca-sec"><p>${who} için henüz reytingli maç yok; model bu karşılaştırmayı yapamıyor. İlk tamamlanan maçlardan sonra analiz burada görünecek.</p></div>`;}
