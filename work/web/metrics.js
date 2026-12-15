@@ -1,0 +1,212 @@
+// Kortex metric layer: pure functions shared by every screen (no DOM, no fetch).
+// Definitions follow docs/product/ANALYTICS_SPECIFICATION.md (A-00…A-11); the design
+// package's reference/extract.py computed the drawn numbers the same way.
+// Inputs are the existing routes: /elo_report rows (rating_before/after, expected) and
+// /player recentMatches (match-day Elo of both sides, score, tournament).
+// Loaded by index.html and by tests/test_metrics.py (node), so keep it DOM-free.
+(function (root) {
+  'use strict';
+  const DAY = 864e5;
+
+  // ---------- number and text formatting (Turkish) ----------
+  const intTR = x => (x == null || isNaN(x)) ? '—' : Math.round(x).toLocaleString('de-DE');   // 2.021
+  const decTR = (x, d = 1) => (x == null || isNaN(x)) ? '—' : (+x).toFixed(d).replace('.', ',');  // 1,7
+  // signed: +274, −1 (U+2212), ±0; with decimals +3,5
+  function sgn(x, d = 0) {
+    if (x == null || isNaN(x)) return '—';
+    const v = d ? Math.round(x * 10 ** d) / 10 ** d : Math.round(x);
+    const s = d ? Math.abs(v).toFixed(d).replace('.', ',') : intTR(Math.abs(v));
+    return (v > 0 ? '+' : v < 0 ? '−' : '±') + s;
+  }
+  const pctTR = p => (p == null || isNaN(p)) ? '—' : '%' + Math.round(p);
+  // "%93'ünden" — ablative suffix after a Turkish-read percentage
+  const ABL_UNIT = { 1: 'inden', 2: 'sinden', 3: 'ünden', 4: 'ünden', 5: 'inden', 6: 'sından', 7: 'sinden', 8: 'inden', 9: 'undan' };
+  const ABL_TENS = { 1: 'undan', 2: 'sinden', 3: 'undan', 4: 'ından', 5: 'sinden', 6: 'ından', 7: 'inden', 8: 'inden', 9: 'ından' };
+  function pctAbl(p) {
+    p = Math.round(p);
+    if (p === 100) return "%100'ünden";
+    if (p === 0) return "%0'ından";
+    const d = p % 10, suf = d === 0 ? ABL_TENS[p / 10] : ABL_UNIT[d];
+    return `%${p}'${suf}`;
+  }
+  const MON = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+  const MON_LONG = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  // 'dd.mm.yyyy' (or dd-mm-yyyy) → UTC day number
+  function dayOf(s) {
+    const m = /(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})/.exec(s || '');
+    return m ? Math.round(Date.UTC(+m[3], +m[2] - 1, +m[1]) / DAY) : null;
+  }
+  const dayToDate = d => new Date(d * DAY);
+  const dshort = s => { const d = dayOf(s); if (d == null) return ''; const t = dayToDate(d); return `${t.getUTCDate()} ${MON[t.getUTCMonth()]}`; };
+  const dlong = d => { const t = dayToDate(d); return `${t.getUTCDate()} ${MON_LONG[t.getUTCMonth()]} ${t.getUTCFullYear()}`; };
+  // data version '20261215104009' → day number (the "today" of every window)
+  function versionDay(v) {
+    const m = /^(\d{4})(\d{2})(\d{2})/.exec(String(v || ''));
+    return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY) : Math.floor(Date.now() / DAY);
+  }
+  // "TED TENİS ESKRİM DAĞCILIK" → "Ted Tenis Eskrim Dağcılık" (Turkish i/ı aware)
+  const KEEP_UP = new Set(['TED', 'MTB', 'TŞ', 'ODTÜ', 'TOBB', 'ENKA', 'İTÜ', 'ODTU', 'GSK', 'SK', 'TK', 'TSK']);
+  function titleTR(s) {
+    return String(s || '').trim().split(/\s+/).map(w => {
+      if (KEEP_UP.has(w)) return w;
+      const low = w.replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase();
+      const f = low[0]; if (!f) return '';
+      return ({ i: 'İ', ı: 'I' }[f] || f.toUpperCase()) + low.slice(1);
+    }).join(' ');
+  }
+  const initials = name => titleTR(name).split(' ').filter(Boolean).map(w => w[0]).slice(0, 2).join('').toLocaleUpperCase('tr');
+
+  // ---------- A-00 confidence ----------
+  // n<5 yetersiz · 5–9 (or RD>85, or idle) düşük · 10–29 orta · ≥30 yüksek
+  function conf(n, rd, active) {
+    if (n == null || n < 5) return { key: 'yetersiz', label: 'Yetersiz veri', color: '#5A6676' };
+    if (n < 10 || (rd != null && rd > 85) || active === false) return { key: 'dusuk', label: 'Düşük güven', color: '#8A5A12' };
+    if (n < 30) return { key: 'orta', label: 'Orta güven', color: '#2B5FD9' };
+    return { key: 'yuksek', label: 'Yüksek güven', color: '#17704A' };
+  }
+
+  // ---------- games: elo_report rows joined with the match list ----------
+  function tierOf(cat) {
+    cat = cat || '';
+    if (cat.startsWith('Haftasonu')) return 'Haftasonu';
+    if (cat === 'Kategori 2') return 'Kat.2';
+    if (cat === 'Kategori 1') return 'Kat.1';
+    if (['Super kategori', 'MTB', 'Milli Takım Belirleme', 'Türkiye Şampiyonası'].includes(cat)) return 'Süper/MTB/TŞ';
+    return 'Diğer';
+  }
+  // sets of a viewer-oriented score string "6-4 7-6(5-3) 10-8"
+  function setsOfScore(score) {
+    return String(score || '').split(/\s+/).map(p => /^(\d+)-(\d+)/.exec(p)).filter(Boolean).map(m => [+m[1], +m[2]]);
+  }
+  // close: 3 sets, a match tie-break (always the 3rd set) or a set decided by ≤1 game;
+  // dominant: straight sets, each by ≥3 games
+  function closeness(score) {
+    const S = setsOfScore(score);
+    if (!S.length) return null;
+    if (S.length >= 3 || S.some(([a, b]) => Math.abs(a - b) <= 1)) return 'close';
+    if (S.length === 2 && S.every(([a, b]) => Math.abs(a - b) >= 3)) return 'dom';
+    return '';
+  }
+  const scoreTxt = s => String(s || '').replace(/(\d)-(\d)/g, '$1–$2');
+  const STAGE = { 'Ana Tablo': 'Ana tablo', 'Eleme': 'Eleme', 'Haftasonu Grup': 'Grup', 'Final': 'Final', 'Teselli': 'Teselli' };
+  const stageTR = s => STAGE[s] || s || '';
+
+  // eloRows: /elo_report rows (chronological). matches: /player recentMatches (any order).
+  function buildGames(eloRows, matches) {
+    const pool = {};
+    for (const m of matches || []) (pool[m.date + '|' + m.opponentId] = pool[m.date + '|' + m.opponentId] || []).push(m);
+    return (eloRows || []).map((r, i) => {
+      const c = pool[r.date + '|' + r.opponentId] || [];
+      let j = c.findIndex(m => m.won === !!r.won); if (j < 0) j = 0;
+      const m = c.splice(j, 1)[0] || null;
+      const g = {
+        i, date: r.date, d: dayOf(r.date), won: !!r.won, exp: r.expected, rb: r.before, ra: r.after,
+        delta: r.after - r.before, opp: r.opponentId, oname: r.opponentName,
+        tid: r.tournamentId, tname: r.tournamentName, cat: r.category, tier: tierOf(r.category),
+        stage: r.stage, score: r.score || (m && m.score) || '', ageGroup: r.ageGroup,
+      };
+      g.orb = m && m.opponentRating != null ? m.opponentRating : null;   // opponent's Elo going into the match day
+      g.myrb = m && m.viewerRating != null ? m.viewerRating : null;
+      g.matchId = m ? m.matchId : null;
+      g.city = m ? m.city : null;
+      g.close = closeness(g.score);
+      g.upset = g.won && g.orb != null && g.orb - g.rb >= 50;          // won against ≥50 higher
+      return g;
+    });
+  }
+  const ratingAt = (G, day) => { let v = null; for (const g of G) if (g.d <= day) v = g.ra; return v; };
+
+  // ---------- A-01…A-06 period window (3 / 6 / 12 months) ----------
+  // adj: displayed Elo (adj_rating) replaces the end value, as on every Kortex screen
+  function windowStats(G, months, today, adj) {
+    const start = today - Math.floor(months * 30.44);
+    const inw = G.filter(g => g.d > start && g.d <= today);
+    let before = ratingAt(G, start);
+    if (before == null && inw.length) before = inw[0].rb;
+    let now = ratingAt(G, today);
+    if (adj != null && now != null) now = adj;
+    const n = inw.length, w = inw.filter(g => g.won).length;
+    const exp = inw.reduce((s, g) => s + g.exp, 0);
+    const bands = { g: [0, 0], d: [0, 0], z: [0, 0] }, bexp = { g: 0, d: 0, z: 0 }, bdelta = { g: 0, d: 0, z: 0 };
+    for (const g of inw) {
+      if (g.orb == null) continue;
+      const diff = g.orb - g.rb, k = diff >= 80 ? 'g' : diff <= -80 ? 'z' : 'd';
+      bands[k][g.won ? 0 : 1]++; bexp[k] += g.exp; bdelta[k] += g.delta;
+    }
+    const cl = inw.filter(g => g.close === 'close'), clw = cl.filter(g => g.won).length;
+    const tiers = {};
+    for (const g of inw) { const t = tiers[g.tier] = tiers[g.tier] || [0, 0, 0]; t[g.won ? 0 : 1]++; t[2] += g.delta; }
+    const withOrb = inw.filter(g => g.orb != null);
+    return {
+      months, n, w, l: n - w, exp: Math.round(exp * 10) / 10, xa: Math.round((w - exp) * 10) / 10,
+      from: before, to: now, delta: (before != null && now != null) ? now - before : null,
+      bands, bexp, bdelta,
+      close: [clw, cl.length - clw],
+      domw: inw.filter(g => g.close === 'dom' && g.won).length, doml: inw.filter(g => g.close === 'dom' && !g.won).length,
+      tiers, oppavg: withOrb.length ? Math.round(withOrb.reduce((s, g) => s + g.orb, 0) / withOrb.length) : null,
+      upsets: inw.filter(g => g.upset).length, games: inw,
+    };
+  }
+  // Elo drift from age alone (~120 / year)
+  const drift = months => Math.round(120 * months / 12);
+
+  // ---------- form, series, since-last-visit ----------
+  function form(G, k = 10) {
+    const last = G.slice(-k);
+    const w = last.filter(g => g.won).length, e = last.reduce((s, g) => s + g.exp, 0);
+    return { list: last.map(g => g.won), n: last.length, w, l: last.length - w, exp: Math.round(e * 10) / 10, xa: Math.round((w - e) * 10) / 10 };
+  }
+  // 13 month-end points ending today (last point = displayed Elo)
+  function monthlySeries(G, today, adj, count = 13) {
+    const t = dayToDate(today), out = [];
+    for (let k = count - 1; k >= 0; k--) {
+      const y = t.getUTCFullYear(), mo = t.getUTCMonth() - k;
+      let end = Math.round(Date.UTC(y, mo + 1, 0) / DAY);          // last day of that month
+      if (k === 0) end = today;
+      const dd = dayToDate(end);
+      const v = ratingAt(G, end);
+      out.push({ day: end, y: dd.getUTCFullYear(), m: dd.getUTCMonth(), v: v == null ? (G.length ? G[0].rb : null) : v });
+    }
+    if (adj != null && out.length) out[out.length - 1].v = adj;
+    return out;
+  }
+  // games since a stored snapshot (day number); null snapshot → none
+  function sinceVisit(G, sinceDay, adj) {
+    if (sinceDay == null) return null;
+    const S = G.filter(g => g.d > sinceDay);
+    const w = S.filter(g => g.won).length;
+    const elo = S.length ? ((adj != null ? adj : S[S.length - 1].ra) - S[0].rb) : 0;
+    return { games: S, n: S.length, w, l: S.length - w, elo, upsets: S.filter(g => g.upset).length };
+  }
+
+  // ---------- klasman (A-11) ----------
+  // weekly list → computed rank: players of the same list/gender with more points + 1
+  function klasmanRank(points, list) {
+    if (points == null || !list) return null;
+    return { rank: list.filter(p => p > points).length + 1, total: list.length };
+  }
+
+  // ---------- chart helpers ----------
+  // polyline points for values in a box; returns {pts, ticks}
+  function niceTicks(lo, hi, n = 3) {
+    const span = Math.max(1, hi - lo), raw = span / (n - 1);
+    const mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(x => x * mag).find(x => x >= raw) || raw;
+    const a = Math.floor(lo / step) * step, out = [];
+    for (let v = a; out.length < n + 2 && v <= hi + step; v += step) out.push(v);
+    return out;
+  }
+  function polyline(vals, x0, x1, y0, y1, lo, hi) {
+    const n = vals.length;
+    return vals.map((v, i) => {
+      const x = n === 1 ? x1 : x0 + (x1 - x0) * i / (n - 1);
+      const y = y1 - (v - lo) * (y1 - y0) / ((hi - lo) || 1);
+      return [Math.round(x), Math.round(y)];
+    });
+  }
+
+  root.KxM = {
+    intTR, decTR, sgn, pctTR, pctAbl, MON, MON_LONG, dayOf, dayToDate, dshort, dlong, versionDay, titleTR, initials,
+    conf, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
+    monthlySeries, sinceVisit, klasmanRank, niceTicks, polyline,
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

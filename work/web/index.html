@@ -7,9 +7,11 @@
 <title>Kortex — Junior Tenis Analitik</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<script>(function(){try{var t=localStorage.getItem('tennos-theme')||'light';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}try{var p=localStorage.getItem('tennos-palette')||'clay';document.documentElement.setAttribute('data-palette',p);}catch(e){document.documentElement.setAttribute('data-palette','clay');}})();</script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script>(function(){var t='light';try{t=localStorage.getItem('tennos-theme')||'light';}catch(e){}document.documentElement.setAttribute('data-theme',t);})();</script>
+<link rel="stylesheet" href="kx.css?v=2026-12-15">
 <style>
+@layer legacy{
   :root{
     --font-disp:"Archivo","Hanken Grotesk",system-ui,sans-serif;
     --font-body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -27,80 +29,6 @@
     --win:#3f8f4e; --win-soft:#e4f0e3; --loss:#cf3a31; --loss-soft:#f8e3df; --gold:#b07d12;
     --sbw:240px;
   }
-  [data-palette="grass"]{
-    --bg:#eef0e9; --bg2:#e3e7da; --panel:#fbfcf7; --panel2:#eef1e7;
-    --line:#dde2d2; --line2:#cbd2bd;
-    --txt:#16201a; --txt2:#445046; --dim:#7c8678;
-    --accent:#1f7a4a; --accent-ink:#176038; --accent-soft:#e0efe5; --score-ink:#4fce72;
-    --accent2:#9a7d1e; --accent2-soft:#f2ecd6;
-    --win:#1f7a4a; --win-soft:#e0efe5; --loss:#c0492f; --loss-soft:#f7e6e0; --gold:#9a7d1e;
-  }
-  [data-palette="hard"]{
-    --bg:#eef1f4; --bg2:#e2e7ed; --panel:#fbfcfe; --panel2:#eef2f6;
-    --line:#dbe2ea; --line2:#c7d1dc;
-    --txt:#141a22; --txt2:#414b57; --dim:#76808d;
-    --accent:#2f6fd0; --accent-ink:#2459b0; --accent-soft:#e2ecfb; --score-ink:#5a9bf5;
-    --accent2:#1f9a8a; --accent2-soft:#dcf0ec;
-    --win:#1f9a6a; --win-soft:#ddf0e7; --loss:#d2452f; --loss-soft:#f8e4df; --gold:#b07d12;
-  }
-  [data-palette="ausopen"]{
-    --bg:#eaf2f7; --bg2:#dbeaf2; --panel:#f8fcfe; --panel2:#e8f3f9;
-    --line:#d2e4ef; --line2:#bad4e3;
-    --txt:#0f1c24; --txt2:#3a4d59; --dim:#6f8492;
-    --accent:#1ea7e8; --accent-ink:#1487c4; --accent-soft:#e2f3fc; --score-ink:#3db8ee;
-    --accent2:#e0922a; --accent2-soft:#f7ecda;
-    --win:#1f9a6a; --win-soft:#ddf0e7; --loss:#d2452f; --loss-soft:#f8e4df; --gold:#b07d12;
-  }
-  [data-theme="dark"]{
-    --score-bg:#0c0d10; --score-line:#23262e;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 14px 38px -16px rgba(0,0,0,.7);
-    --shadow-pop:0 20px 54px -10px rgba(0,0,0,.75);
-  }
-  [data-theme="dark"][data-palette="clay"]{
-    --bg:#19120c; --bg2:#211810; --panel:#241a12; --panel2:#2e2218;
-    --line:#3a2c1f; --line2:#4a3927;
-    --txt:#f1e7da; --txt2:#cdbfac; --dim:#998a76;
-    --accent:#e8763f; --accent-ink:#e8763f; --accent-soft:#3a2014; --score-ink:#f0834c;
-    --accent2:#5fb6cc; --accent2-soft:#16292e;
-    --win:#5fc06e; --win-soft:#16291a; --loss:#ec6f53; --loss-soft:#2e1a14; --gold:#d8b24a;
-  }
-  [data-theme="dark"][data-palette="grass"]{
-    --bg:#0f140f; --bg2:#151b14; --panel:#171e16; --panel2:#1f271d;
-    --line:#2a3327; --line2:#374232;
-    --txt:#e9efe2; --txt2:#c3ccb9; --dim:#869180;
-    --accent:#4fce72; --accent-ink:#4fce72; --accent-soft:#16271a; --score-ink:#5fdc82;
-    --accent2:#d8b24a; --accent2-soft:#2a2310;
-    --win:#4fce72; --win-soft:#16271a; --loss:#ec6f53; --loss-soft:#2e1a14; --gold:#d8b24a;
-  }
-  [data-theme="dark"][data-palette="hard"]{
-    --bg:#0c1016; --bg2:#11161e; --panel:#131922; --panel2:#1b232e;
-    --line:#26303d; --line2:#33404f;
-    --txt:#e7ecf2; --txt2:#bcc6d2; --dim:#7d8896;
-    --accent:#5a9bf5; --accent-ink:#5a9bf5; --accent-soft:#142436; --score-ink:#6aa8ff;
-    --accent2:#3fc7b0; --accent2-soft:#0e2a26;
-    --win:#46c98e; --win-soft:#0f2820; --loss:#ec6f53; --loss-soft:#2e1a14; --gold:#d8b24a;
-  }
-  [data-theme="dark"][data-palette="ausopen"]{
-    --bg:#0a141b; --bg2:#0f1b24; --panel:#111e28; --panel2:#192836;
-    --line:#243646; --line2:#314558;
-    --txt:#e6eef4; --txt2:#bac8d4; --dim:#7c8d9b;
-    --accent:#3db8ee; --accent-ink:#3db8ee; --accent-soft:#0c2733; --score-ink:#5cc6f2;
-    --accent2:#e0a93a; --accent2-soft:#2a2110;
-    --win:#46c98e; --win-soft:#0f2820; --loss:#ec6f53; --loss-soft:#2e1a14; --gold:#d8b24a;
-  }
-  .pal-btn{display:flex;align-items:center;gap:7px;background:var(--panel2);border:1px solid var(--line);
-    color:var(--txt2);padding:8px 10px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;
-    font-size:12.5px;flex:1 1 calc(50% - 3px);min-width:0}
-  .pal-btn>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pal-btn .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
-  .pal-btn.active{border-color:var(--accent);color:var(--txt);background:var(--accent-soft)}
-  .pal-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
-  .pal-seg{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;flex-shrink:0}
-  .pal-seg button{width:24px;height:30px;border:none;border-radius:7px;background:transparent;cursor:pointer;
-    display:flex;align-items:center;justify-content:center}
-  .pal-seg button .dot{width:13px;height:13px;border-radius:50%;display:block;box-shadow:0 0 0 2px transparent}
-  .pal-seg button.active{background:var(--panel)}
-  .pal-seg button.active .dot{box-shadow:0 0 0 2px var(--accent)}
   *{box-sizing:border-box}
   html,body{height:100%}
   body{margin:0;font-family:var(--font-body);background:var(--bg);color:var(--txt);
@@ -557,81 +485,31 @@
     .elo-ov{padding:10px 8px}
     .elo-wf{grid-template-columns:110px 1fr 60px}
   }
+}
 </style>
 </head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="#/"><svg class="logo-mark" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L23 7.5V18.5L13 24L3 18.5V7.5Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/><line x1="3" y1="13" x2="23" y2="13" stroke="var(--accent)" stroke-width="1.1" opacity=".6"/><path d="M9 8.5v9M9 13l5-4.5M9 13l5 4.5" stroke="var(--accent-ink)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Kort<span class="ex">ex</span></span></a>
-    <nav id="nav">
-      <a href="#/">Özet</a>
-      <a href="#/rankings">Oyuncular</a>
-      <a href="#/tournaments">Turnuvalar</a>
-      <a href="#/clubs">Kulüpler</a>
-      <a href="#/compare">Karşılaştır</a>
-      <a href="#/analysis">Analiz</a>
-    </nav>
-    <div class="side-foot">
-      <div class="pal-row" id="palRow">
-        <button class="pal-btn" type="button" data-pal="ausopen" onclick="setPalette('ausopen')"><span class="dot" style="background:#1ea7e8"></span>AO</button>
-        <button class="pal-btn" type="button" data-pal="clay" onclick="setPalette('clay')"><span class="dot" style="background:#b9542a"></span>Toprak</button>
-        <button class="pal-btn" type="button" data-pal="grass" onclick="setPalette('grass')"><span class="dot" style="background:#1f8a3b"></span>Çim</button>
-        <button class="pal-btn" type="button" data-pal="hard" onclick="setPalette('hard')"><span class="dot" style="background:#2f6fd0"></span>Sert</button>
-      </div>
-      <button class="theme-btn" type="button" onclick="toggleTheme()"><span id="themeIcon">☾</span> <span id="themeLbl">Koyu tema</span></button>
-      <div class="side-cred">İ-KORT 8–14 yaş turnuva verisi · Elo reyting · head-to-head</div>
-    </div>
-  </aside>
-  <div class="main-col">
-    <header class="topbar">
-      <a class="brand brand--mobile" href="#/"><svg class="logo-mark" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L23 7.5V18.5L13 24L3 18.5V7.5Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/><line x1="3" y1="13" x2="23" y2="13" stroke="var(--accent)" stroke-width="1.1" opacity=".6"/><path d="M9 8.5v9M9 13l5-4.5M9 13l5 4.5" stroke="var(--accent-ink)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Kort<span class="ex">ex</span></span></a>
-      <div class="search">
-        <input id="q" placeholder="Oyuncu / kulüp ara…" autocomplete="off">
-        <div class="results" id="sr"></div>
-      </div>
-      <button class="search-toggle" type="button" onclick="openMobileSearch()" aria-label="Ara">🔍</button>
-      <button class="pal-cycle" type="button" id="palCycle" onclick="cyclePalette()" aria-label="Zemin rengini değiştir"><span class="dot"></span></button>
-      <div class="pal-seg" id="palSeg">
-        <button type="button" data-pal="ausopen" onclick="setPalette('ausopen')" title="AO"><span class="dot" style="background:#1ea7e8"></span></button>
-        <button type="button" data-pal="clay" onclick="setPalette('clay')" title="Toprak"><span class="dot" style="background:#b9542a"></span></button>
-        <button type="button" data-pal="grass" onclick="setPalette('grass')" title="Çim"><span class="dot" style="background:#1f8a3b"></span></button>
-        <button type="button" data-pal="hard" onclick="setPalette('hard')" title="Sert"><span class="dot" style="background:#2f6fd0"></span></button>
-      </div>
-      <button class="theme-btn theme-btn--mobile" type="button" onclick="toggleTheme()" aria-label="Tema değiştir"><span id="themeIcon2">☾</span></button>
-    </header>
-    <div class="mob-update" id="mobUpdate"></div>
+<div class="kx">
+  <aside class="kx-side" id="kxSide" aria-label="Kenar menü"></aside>
+  <nav class="kx-rail" id="kxRail" aria-label="Ana menü"></nav>
+  <div class="kx-main">
+    <div class="kx-mtop" id="kxTop"></div>
     <div id="cmpBar"><div class="cmp-bar-inner"></div></div>
-    <main id="app"><div class="loading">yükleniyor…</div></main>
+    <div id="app" class="kx-page"><div class="loadline">Yükleniyor…</div></div>
+    <nav class="kx-bottom" id="kxBottom" aria-label="Ana menü"></nav>
   </div>
 </div>
+<div id="kxLayer"></div>
 <script>
-function toggleTheme(){var dark=document.documentElement.getAttribute('data-theme')==='dark';var n=dark?'light':'dark';document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('tennos-theme',n);}catch(e){}syncThemeBtn();}
-function syncThemeBtn(){var dark=document.documentElement.getAttribute('data-theme')==='dark';var lbl=document.getElementById('themeLbl');if(lbl)lbl.textContent=dark?'Açık tema':'Koyu tema';['themeIcon','themeIcon2'].forEach(function(id){var e=document.getElementById(id);if(e)e.textContent=dark?'☀':'☾';});}
-var PAL_ORDER=['ausopen','clay','grass','hard'];
-// The four palettes are the four Grand Slams, labelled by host city (two are hard
-// court so surface names would clash). Official tournament logos (logos/*.svg) on
-// a white chip so they read on light and dark themes.
-var PAL_META={
-  ausopen:{name:'Australian Open',city:'Melbourne',emb:'<img src="logos/ao.svg" alt="">'},
-  clay:{name:'Roland-Garros',city:'Paris',emb:'<img src="logos/rg.svg" alt="">'},
-  grass:{name:'Wimbledon',city:'Londra',emb:'<img src="logos/wimbledon.svg" alt="">'},
-  hard:{name:'US Open',city:'New York',emb:'<img src="logos/usopen.svg" alt="">'},
-};
-function setPalette(p){document.documentElement.setAttribute('data-palette',p);try{localStorage.setItem('tennos-palette',p);}catch(e){}syncPalBtns();}
-function cyclePalette(){var cur=document.documentElement.getAttribute('data-palette')||'clay';setPalette(PAL_ORDER[(PAL_ORDER.indexOf(cur)+1)%PAL_ORDER.length]);}
-function paintPalEmblems(){
-  document.querySelectorAll('.pal-btn[data-pal]').forEach(function(b){var m=PAL_META[b.dataset.pal];if(m){b.innerHTML=m.emb+'<span>'+m.city+'</span>';b.title=m.name;}});
-  document.querySelectorAll('.pal-seg button[data-pal]').forEach(function(b){var m=PAL_META[b.dataset.pal];if(m){b.innerHTML=m.emb;b.title=m.name;}});
-}
-function syncPalBtns(){var cur=document.documentElement.getAttribute('data-palette')||'clay';document.querySelectorAll('.pal-btn,.pal-seg button').forEach(function(b){b.classList.toggle('active',b.dataset.pal===cur);});var pc=document.getElementById('palCycle');if(pc){var m=PAL_META[cur];pc.innerHTML=m.emb;pc.title=m.name+' — zemini değiştir';}}
-syncThemeBtn();
-paintPalEmblems();
-syncPalBtns();
+function setTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('tennos-theme',t);}catch(e){}}
+function toggleTheme(){setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');}
 </script>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
-<script src="dbcore.js?v=2026-12-15-dayorder"></script>
+<script src="dbcore.js?v=2026-12-15-kxrank"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
+<script src="metrics.js?v=2026-12-15"></script>
+<script src="kx.js?v=2026-12-15"></script>
+<script src="kx-screens.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
 (function(){
@@ -843,6 +721,24 @@ syncPalBtns();
     field_strength(q){
       const all=JSON.parse((one('SELECT json FROM web_precomputed WHERE key=?',['fieldStrength'])||{json:'{}'}).json);
       return {top16:all[(+(q.ag||0))+'|'+(q.g||'')]||[]};
+    },
+    // Seviyemdekiler (A-09): same gender, birth year ±1, displayed Elo (adj_rating) ±75,
+    // played in the 365 days before `today` (YYYYMMDD, the data date). Nearest first, then
+    // most recently active. Mirrors serve.py api_peers.
+    peers(q){
+      const me=one('SELECT * FROM player_ratings WHERE player_id=?',[+q.id]);
+      if(!me||me.adj_rating==null) return {error:'no rating'};
+      const t=String(q.today||''), ty=+t.slice(0,4), tm=+t.slice(4,6), td=+t.slice(6,8);
+      const cut=new Date(Date.UTC(ty,tm-1,td)-365*864e5), ck=cut.getUTCFullYear()*1e4+(cut.getUTCMonth()+1)*100+cut.getUTCDate();
+      const rows=Q(`SELECT player_id,name,birth_year,club_name,club_id,rating,adj_rating,adj_pct,last_match_date,matches FROM player_ratings
+        WHERE gender=? AND birth_year BETWEEN ? AND ? AND adj_rating BETWEEN ? AND ? AND player_id<>?
+        AND CAST(substr(last_match_date,7,4)||substr(last_match_date,4,2)||substr(last_match_date,1,2) AS INTEGER)>=?`,
+        [me.gender,me.birth_year-1,me.birth_year+1,me.adj_rating-75,me.adj_rating+75,me.player_id,ck]);
+      const dk=s=>+(s.slice(6,10)+s.slice(3,5)+s.slice(0,2));
+      const out=rows.map(r=>({id:r.player_id,name:r.name,by:r.birth_year,club:r.club_name,clubId:r.club_id,rating:r.rating,adj:r.adj_rating,
+        pct:r.adj_pct,last:r.last_match_date,n:r.matches,diff:Math.round(r.adj_rating-me.adj_rating)}));
+      out.sort((a,b)=>Math.abs(a.diff)-Math.abs(b.diff)||dk(b.last)-dk(a.last)||a.id-b.id);
+      return {me:{id:me.player_id,adj:me.adj_rating,by:me.birth_year,gender:me.gender},total:out.length,peers:out};
     }
   };
 
@@ -860,6 +756,17 @@ syncPalBtns();
       return await res.json();
     } finally { clearTimeout(tm); }
   }
+  // core-db meta (data version) for the Kortex screens
+  window.kxMeta=()=>(one('SELECT json FROM web_precomputed WHERE key=?',['meta'])||{json:'{}'}).json;
+  // A worker route that may not be deployed yet (klasman_rank): try the worker, use the local
+  // detail db only if it is already loaded, and never switch the whole app to local mode.
+  window.dbApiSoft=async function(pathQuery){
+    const [path,query]=pathQuery.split('?'), parts=path.split('/').filter(Boolean);
+    const q={}; new URLSearchParams(query||'').forEach((v,k)=>{q[k]=v;});
+    if(detailPromise&&localCore){ await detailPromise; return dbCoreCall(localCore,parts,q); }
+    if(localStorage.getItem('kxLocalDb')==='1'){ await window.ensureDetail(); return dbCoreCall(localCore,parts,q); }
+    try{ return await remoteDb(path,query); }catch(e){ return null; }
+  };
   window.dbApi=async function(pathQuery){
     const [path,query]=pathQuery.split('?');
     const parts=path.split('/').filter(Boolean);
@@ -886,6 +793,7 @@ syncPalBtns();
     if(r==='search') return ep.search(q);
     if(r==='field_strength') return ep.field_strength(q);
     if(r==='cat_stats') return ep.cat_stats(q);
+    if(r==='peers') return ep.peers(q);
     return {error:'not found'};
   };
 })();
@@ -988,7 +896,7 @@ function updateCmpBtns(){
   });
 }
 
-function setNav(){document.querySelectorAll('#nav a').forEach(a=>{
+function setNav(){if(window.KX)KX.shell();document.querySelectorAll('#nav a').forEach(a=>{
   const h=location.hash.split('?')[0]; a.classList.toggle('active', a.getAttribute('href')===h || (h===''&&a.getAttribute('href')==='#/'));});}
 
 // ---------- Home ----------
@@ -3120,18 +3028,18 @@ function clubOpponentsSection(co,bName,clubName,aId,clubOwnerName){
 
 // ---------- search ----------
 let st;
-$('#q').addEventListener('input',e=>{clearTimeout(st);const v=e.target.value.trim();
+if($('#q'))$('#q').addEventListener('input',e=>{clearTimeout(st);const v=e.target.value.trim();
   if(v.length<2){$('#sr').classList.remove('show');return;}
   st=setTimeout(async()=>{const d=await api('/search'+qs({q:v}));
     let h='';
     if(d.players.length){h+='<div class="cat">Oyuncular</div>'+d.players.map(p=>`<div class="r" onclick="go('#/player/${p.player_id}')"><span>${esc(p.name)}</span><span class="muted">${p.age_group?p.age_group+'Y ':''}${Math.round(eloOf(p))}</span></div>`).join('');}
     if(d.clubs.length){h+='<div class="cat">Kulüpler</div>'+d.clubs.map(c=>`<div class="r" onclick="go('#/club/${c.club_id}')"><span>${esc(c.name)}</span><span class="muted">${esc(c.city||'')}</span></div>`).join('');}
     $('#sr').innerHTML=h||'<div class="r muted">sonuç yok</div>';$('#sr').classList.add('show');},200);});
-document.addEventListener('click',e=>{if(!e.target.closest('.search')&&!e.target.closest('.search-toggle')){$('#sr').classList.remove('show');$('.search')?.classList.remove('open');}});
+document.addEventListener('click',e=>{if($('#sr')&&!e.target.closest('.search')&&!e.target.closest('.search-toggle')){$('#sr').classList.remove('show');$('.search')?.classList.remove('open');}});
 window.openMobileSearch=()=>{const s=$('.search');s.classList.add('open');const i=$('#q');i.focus();};
 $('#q').addEventListener('blur',()=>setTimeout(()=>{if(window.innerWidth<=980&&!$('#sr').classList.contains('show'))$('.search').classList.remove('open');},200));
 $('#q').addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sr').classList.remove('show');$('.search').classList.remove('open');$('#q').blur();}});
-window.go=h=>{$('#q').value='';$('#sr').classList.remove('show');$('.search')?.classList.remove('open');location.hash=h;};
+window.go=h=>{if($('#q')){$('#q').value='';$('#sr').classList.remove('show');}location.hash=h;};
 
 // ---------- Analiz ----------
 // Player + tournament -> live ikort entry list (via the Cloudflare worker, since ikort
@@ -3650,12 +3558,27 @@ function anToggle(tr){
 function qs(o){const p=Object.entries(o).filter(([,v])=>v!=='').map(([k,v])=>k+'='+encodeURIComponent(v));return p.length?'?'+p.join('&'):'';}
 function parseQ(s){const o={};(s||'').split('&').forEach(kv=>{if(!kv)return;const[k,v]=kv.split('=');o[k]=decodeURIComponent(v||'');});return o;}
 async function route(){
-  setNav();
+  setNav(); window.scrollTo(0,0); if(window.KX) KX.closeSheet();
   const h=location.hash.slice(1)||'/';
   const [path,query]=h.split('?');
   const parts=path.split('/').filter(Boolean);
   try{
-    if(path==='/'||path==='') return home();
+    const K=window.KXS;
+    if(path==='/'||path==='') return K.home();
+    if(parts[0]==='takip') return K.takip(parseQ(query));
+    if(parts[0]==='seviye') return K.seviye(parts[1],parseQ(query));
+    if(parts[0]==='mac') return K.mac(parts[1],parseQ(query));
+    if(parts[0]==='rakip') return K.rakip(parts[1],parts[2]);
+    if(parts[0]==='yardim') return K.yardim(parseQ(query));
+    if(parts[0]==='ayarlar') return K.ayarlar();
+    if(parts[0]==='rapor') return K.rapor(parts[1],parts[2]);
+    if(parts[0]==='simulator') return K.simulator(parseQ(query));
+    if(parts[0]==='bildirimler') return K.bildirimler();
+    if(parts[0]==='asistan') return K.asistan();
+    if(parts[0]==='sezon') return K.sezon(parts[1]);
+    if(parts[0]==='benzer') return K.benzer(parts[1]);
+    if(parts[0]==='player'&&parts[2]==='performans') return K.performans(parts[1],parseQ(query));
+    if(parts[0]==='player'&&parts[2]==='maclar') return K.maclar(parts[1],parseQ(query));
     if(parts[0]==='rankings'){return rankings(parseQ(query));}
     if(parts[0]==='player'){await player(parts[1]);if(parseQ(query).elo)openEloReport(parts[1]);return;}
     if(parts[0]==='h2h') return h2h(parts[1],parts[2]);
@@ -3670,6 +3593,7 @@ async function route(){
     app().innerHTML='<p class="muted">Sayfa yok.</p>';
   }catch(e){app().innerHTML='<p class="muted">Hata: '+esc(e.message)+'</p>';}
 }
+window.route=route;
 window.addEventListener('hashchange',route);
 window.bootDB().then(route).catch(e=>{app().innerHTML='<p class="muted" style="padding:40px">Veri yüklenemedi: '+esc(e.message)+'</p>';});
 (function(){
