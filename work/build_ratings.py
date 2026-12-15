@@ -125,6 +125,24 @@ AGE_GROUPS = (8, 9, 10, 11, 12, 14)
 DATE_RE = re.compile(r"(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})")
 
 
+# Order of a player's matches within one day (same in dbcore.js dayOrder / serve.py day_order):
+# stage (qualifying and weekend group rounds first, then main draw / weekend final day, then
+# consolation — an eleme winner enters the main draw, a QF loser the consolation, the same day),
+# then start time, then match number. Many rows have no time ("müteakip"); those go after the
+# timed ones of their stage. Match numbers restart per stage, so stage comes first.
+DAY_STAGE_RANK = {"Eleme": 0, "Haftasonu Grup": 0, "Ana Tablo": 1, "Final": 1, "Teselli": 2}
+_TIME_RE = re.compile(r"^\s*0?(\d{1,2})[:.](\d{2})")
+_CODE_RE = re.compile(r"M(\d+)")
+
+
+def day_order(stage: str | None, start_time: str | None, match_code: str | None) -> tuple[int, int, int]:
+    t = _TIME_RE.match(start_time or "")
+    c = _CODE_RE.match(match_code or "")
+    return (DAY_STAGE_RANK.get(stage or "", 1),
+            int(t.group(1)) * 60 + int(t.group(2)) if t else 9999,
+            int(c.group(1)) if c else 9999)
+
+
 def date_key(value: str | None) -> tuple[int, int, int]:
     """Sortable (year, month, day); undated matches sort last."""
     if value:
@@ -350,12 +368,14 @@ def main() -> int:
     rows = cur.execute(
         """
         SELECT m.match_id, m.tournament_id, m.match_date, m.age_group, m.gender,
-               m.winner_id, m.loser_id, m.p1_id, t.category, m.result_type
+               m.winner_id, m.loser_id, m.p1_id, t.category, m.result_type,
+               m.stage, m.start_time, m.match_code
         FROM matches m LEFT JOIN tournaments t ON t.tournament_id = m.tournament_id
         WHERE m.result_type IN ('completed','retirement') AND m.winner_id IS NOT NULL AND m.loser_id IS NOT NULL
         """
     ).fetchall()
-    rows.sort(key=lambda r: (date_key(r["match_date"]), r["tournament_id"] or 0, r["match_id"]))
+    rows.sort(key=lambda r: (date_key(r["match_date"]), r["tournament_id"] or 0)
+              + day_order(r["stage"], r["start_time"], r["match_code"]) + (r["match_id"],))
 
     # games per match from the sets table (p1/p2 order); a match tiebreak counts as 1 game
     games: dict[str, list[int]] = defaultdict(lambda: [0, 0])

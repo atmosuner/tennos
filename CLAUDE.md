@@ -69,6 +69,14 @@ tournaments (Dec 2024 on); 2016–2024 consolations were played but published no
 prediction neutral (log-loss diff within 1 SE, full or half weight), kept at full weight like cup
 Teselli; moves the players involved up to ±180.
 
+**Same-day order:** ~21k player-days have 2+ matches (weekend groups + final day, eleme → main
+draw, QF loss → consolation). Matches are processed and listed by date, tournament, then
+`day_order` = stage rank (Eleme/Haftasonu Grup 0 · Ana Tablo/Final 1 · Teselli 2), start time
+(missing/"müteakip" last), match number (numbers restart per stage). Defined in
+`build_ratings.day_order`, mirrored by `dayOrder`/`chrono` in dbcore.js (profile matches, son-30
+form band, h2h) and `chrono_key` in serve.py. Was md5 match_id order; backtest neutral (Dec 2026),
+chosen for correctness of rating_before / Elo raporu / form order. dbcore change → redeploy worker.
+
 **Flags:** `--dry-run` (print plan, no writes), `--no-rebuild` (scrape only), `--no-gzip`,
 `--no-ssl-verify` (required on corporate proxy networks with SSL inspection).
 

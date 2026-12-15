@@ -61,13 +61,19 @@ function makeDbCore(db) {
     return w+l>0?`${w}-${l}`:'';
   }
   const dkey=s=>{const m=/(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})/.exec(s||'');return m?(+m[3])*1e4+(+m[2])*100+(+m[1]):0;};
+  // order of matches within one day = build_ratings.day_order (stage, start time, match number);
+  // compares rows that carry match_date, tournament_id, stage, start_time, match_code
+  const DAY_STAGE={'Eleme':0,'Haftasonu Grup':0,'Ana Tablo':1,'Final':1,'Teselli':2};
+  const dayOrder=r=>{const t=/^\s*0?(\d{1,2})[:.](\d{2})/.exec(r.start_time||''),c=/^M(\d+)/.exec(r.match_code||'');
+    return [dkey(r.match_date),r.tournament_id||0,DAY_STAGE[r.stage||'']??1,t?(+t[1])*60+(+t[2]):9999,c?+c[1]:9999];};
+  const chrono=(x,y)=>{const a=dayOrder(x),b=dayOrder(y);for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]-b[i];return 0;};
 
 
   async function playerMatches(pid){
-    const rows=await Q(`SELECT m.match_id,m.match_date,m.event,m.age_group,m.stage,m.match_code,m.winner_id,m.loser_id,m.p1_id,m.tournament_id,m.result_type,m.sets_json,m.winner_rating,m.loser_rating,t.name tname,t.city
+    const rows=await Q(`SELECT m.match_id,m.match_date,m.event,m.age_group,m.stage,m.match_code,m.start_time,m.winner_id,m.loser_id,m.p1_id,m.tournament_id,m.result_type,m.sets_json,m.winner_rating,m.loser_rating,t.name tname,t.city
       FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
       WHERE (m.winner_id=? OR m.loser_id=?) AND m.winner_id IS NOT NULL AND m.loser_id IS NOT NULL`,[pid,pid]);
-    rows.sort((x,y)=>dkey(y.match_date)-dkey(x.match_date));
+    rows.sort((x,y)=>chrono(y,x));  // newest first, same-day matches in playing order
     const nameOf=await namesOf(rows.map(r=>r.winner_id===pid?r.loser_id:r.winner_id));
     return rows.map(r=>{const won=r.winner_id===pid, opp=won?r.loser_id:r.winner_id;
       // Elo going into the match day, precomputed per match by build_ratings (write_match_ratings)
@@ -244,9 +250,10 @@ function makeDbCore(db) {
                 activeRank:active.findIndex(r=>r.player_id===id)+1,activeTotal:active.length}};
     },
     async h2h(a,b){a=+a;b=+b;
-      const rows=await Q(`SELECT m.match_id,m.match_date,m.event,m.stage,m.age_group,m.winner_id,m.loser_id,m.p1_id,m.tournament_id,m.sets_json,t.name tname
+      const rows=await Q(`SELECT m.match_id,m.match_date,m.event,m.stage,m.age_group,m.winner_id,m.loser_id,m.p1_id,m.tournament_id,m.sets_json,m.start_time,m.match_code,t.name tname
         FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
         WHERE m.result_type='completed' AND ((m.winner_id=? AND m.loser_id=?) OR (m.winner_id=? AND m.loser_id=?))`,[a,b,b,a]);
+      rows.sort((x,y)=>chrono(y,x));  // newest first, as playerMatches
       const nameOf=await namesOf([a,b]);
       const wa=rows.filter(r=>r.winner_id===a).length;
       return {a:{playerId:a,name:nameOf(a),wins:wa},b:{playerId:b,name:nameOf(b),wins:rows.length-wa},total:rows.length,

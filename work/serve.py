@@ -115,19 +115,29 @@ def build_set_score(conn: sqlite3.Connection, match_id: str, first_is_winner: bo
     return f"{w}-{l}" if (w + l) else ""
 
 
+DAY_STAGE_RANK = {"Eleme": 0, "Haftasonu Grup": 0, "Ana Tablo": 1, "Final": 1, "Teselli": 2}
+
+
+def chrono_key(r) -> tuple:
+    """Date, tournament, then build_ratings.day_order (stage, start time, match number) —
+    mirrors dbcore.js dayOrder."""
+    mm = re.search(r"(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})", r["match_date"] or "")
+    t = re.match(r"^\s*0?(\d{1,2})[:.](\d{2})", r["start_time"] or "")
+    c = re.match(r"M(\d+)", r["match_code"] or "")
+    return ((int(mm.group(3)), int(mm.group(2)), int(mm.group(1))) if mm else (0, 0, 0),
+            r["tournament_id"] or 0, DAY_STAGE_RANK.get(r["stage"] or "", 1),
+            int(t.group(1)) * 60 + int(t.group(2)) if t else 9999, int(c.group(1)) if c else 9999)
+
+
 def player_matches(conn: sqlite3.Connection, player_id: int, limit: int | None = None) -> list[dict]:
     sql = """
-        SELECT m.match_id, m.match_date, m.event, m.stage, m.result_type,
+        SELECT m.match_id, m.match_date, m.event, m.stage, m.result_type, m.start_time, m.match_code,
                m.winner_id, m.loser_id, m.p1_id, m.tournament_id, t.name AS tournament_name, t.city
         FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
         WHERE (m.winner_id=? OR m.loser_id=?) AND m.winner_id IS NOT NULL AND m.loser_id IS NOT NULL
     """
     rows = conn.execute(sql, (player_id, player_id)).fetchall()
-    # chronological desc by date string components
-    def key(r):
-        mm = re.search(r"(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})", r["match_date"] or "")
-        return (int(mm.group(3)), int(mm.group(2)), int(mm.group(1))) if mm else (0, 0, 0)
-    rows.sort(key=key, reverse=True)
+    rows.sort(key=chrono_key, reverse=True)  # newest first, same-day matches in playing order
     out = []
     names = {}
     for r in rows:
@@ -723,12 +733,13 @@ class Handler(BaseHTTPRequestHandler):
     def api_h2h(self, conn, a, b):
         rows = conn.execute(
             """SELECT m.match_id, m.match_date, m.event, m.stage, m.age_group, m.winner_id, m.loser_id, m.p1_id,
-                      m.tournament_id, t.name AS tname
+                      m.tournament_id, m.start_time, m.match_code, t.name AS tname
                FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
                WHERE m.result_type='completed'
                AND ((m.winner_id=? AND m.loser_id=?) OR (m.winner_id=? AND m.loser_id=?))""",
             (a, b, b, a),
         ).fetchall()
+        rows.sort(key=chrono_key, reverse=True)  # newest first, as player_matches
         na = conn.execute("SELECT name FROM players WHERE player_id=?", (a,)).fetchone()
         nb = conn.execute("SELECT name FROM players WHERE player_id=?", (b,)).fetchone()
         wins_a = sum(1 for r in rows if r["winner_id"] == a)
