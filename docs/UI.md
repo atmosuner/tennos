@@ -52,6 +52,13 @@ an earlier snapshot), band table with expected wins and Elo effect, tier table, 
 matches, milestones, and the FAZ 2 Rekabet profili (verified pattern needs high confidence,
 n ≥ 30; everything else is "olası eğilim"; style/technique always "bilinmiyor").
 
+**Maçlar** (`#/player/{id}/maclar?d=3|6|12|all&r=G|M&b=g|d|z&k=<tier>&u=1&s=1&pg=`): rated
+matches (walkovers are not in the Elo history), filters kept in the hash, 25 per page
+(phones: "Daha fazla yükle"). "Beklenen" is the pre-match `expected`; below 40 % and won =
+"beklenenin üstü", above 60 % and lost = "beklenenin altı". **Maç detayı**
+(`#/mac/{matchId}?p={id}`): score card, pre-match probability, Elo effect, head-to-head,
+next round, observed/interpretation notes; no serve/shot statistics (İ-KORT has only scores).
+
 **Takip** (`#/takip`): followed players from the on-device store, Elo ↓, 3-month change,
 yaşına göre, klasman, last match; select two to compare (matches between them and common
 opponents come from their own Elo histories, no extra request). "Başka cihaza taşı" exports

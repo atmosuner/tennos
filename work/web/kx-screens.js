@@ -775,13 +775,116 @@
   }
   function perfPer(k) { const h = location.hash.split('?')[0]; location.hash = h + '?p=' + k; }
 
+  // ---------- Maçlar (F-006) · Maç detayı ----------
+  const expLbl = g => g.won && g.exp < .4 ? 'beklenenin üstü' : !g.won && g.exp > .6 ? 'beklenenin altı' : 'beklendiği gibi';
+  const bandOf = g => g.orb == null ? null : g.orb - g.rb >= 80 ? 'g' : g.orb - g.rb <= -80 ? 'z' : 'd';
+  async function maclar(id, q) {
+    const s = ++seq; id = +id; q = q || {};
+    set(K.skelCard(8));
+    let d; try { d = await K.player(id); } catch (e) { if (live(s)) set(K.errBox('Maçlar alınamadı.', 'route()')); return; }
+    if (!live(s)) return;
+    const per = q.d || '12', months = per === 'all' ? null : +per;
+    let L = d.G.slice();
+    if (months) { const st = d.today - Math.floor(months * 30.44); L = L.filter(g => g.d > st); }
+    const inPer = L.length, perW = L.filter(g => g.won).length;
+    if (q.r === 'G') L = L.filter(g => g.won); if (q.r === 'M') L = L.filter(g => !g.won);
+    if (q.b) L = L.filter(g => bandOf(g) === q.b);
+    if (q.k) L = L.filter(g => g.tier === q.k);
+    if (q.u) L = L.filter(g => g.close === 'close');
+    if (q.s) L = L.filter(g => g.upset);
+    L.reverse();
+    const PG = 25, pg = Math.max(1, +q.pg || 1), pages = Math.max(1, Math.ceil(L.length / PG));
+    const shown = L.slice((pg - 1) * PG, pg * PG), mob = L.slice(0, pg * PG);
+    const link = ch => { const o = Object.assign({}, q, ch); Object.keys(o).forEach(k => { if (o[k] === '' || o[k] == null || o[k] === false) delete o[k]; }); const qs = new URLSearchParams(o).toString(); return `#/player/${id}/maclar${qs ? '?' + qs : ''}`; };
+    const sel = (key, label, opts) => `<label class="sr-only" for="kxF${key}">${label}</label><select id="kxF${key}" class="input" style="height:36px;width:auto;border-radius:18px;font-size:13px;font-weight:600" onchange="location.hash=this.value">${opts.map(([v, l]) => `<option value="${link({ [key]: v, pg: '' })}" ${String(q[key] || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const tog = (key, l) => `<a class="chipb" aria-pressed="${!!q[key]}" href="${link({ [key]: q[key] ? '' : '1', pg: '' })}" style="text-decoration:none">${l}</a>`;
+    const first = esc(d.name.split(' ')[0]);
+    const rowD = g => `<tr ${g.upset ? 'class="hl"' : ''} style="cursor:pointer" onclick="location.hash='#/mac/${g.matchId}?p=${id}'">
+      <td class="num">${M.dshort(g.date)}</td><td>${esc(K.tShort(g))} · ${esc(M.stageTR(g.stage))}</td>
+      <td><a href="#/mac/${g.matchId}?p=${id}" style="color:inherit"><b>${esc(M.titleTR(g.oname))}</b></a> <span class="muted num">${g.orb != null ? Math.round(g.orb) : ''}</span>${g.upset ? ' <span class="tag lime">SÜRPRİZ</span>' : ''}</td>
+      <td class="num">${esc(M.scoreTxt(g.score))}</td><td class="c"><span class="${g.won ? 'rw' : 'rl'}">${g.won ? 'G' : 'M'}</span></td>
+      <td class="r num ${K.deltaCls(Math.round(g.delta))}">${M.sgn(g.delta)}</td>
+      <td class="num small ${expLbl(g) === 'beklenenin üstü' ? 'pos' : expLbl(g) === 'beklenenin altı' ? 'neg' : 'muted'}">%${Math.round(g.exp * 100)} · ${expLbl(g)}</td></tr>`;
+    const rowM = g => `<a class="card" href="#/mac/${g.matchId}?p=${id}" style="flex-direction:row;align-items:center;gap:12px;padding:14px;text-decoration:none;color:inherit">
+      <span class="${g.won ? 'rw' : 'rl'}" style="width:32px;height:32px">${g.won ? 'G' : 'M'}</span>
+      <span style="flex:1;min-width:0"><b>${esc(M.titleTR(g.oname))}</b> <span class="muted num">${g.orb != null ? Math.round(g.orb) : ''}</span>${g.upset ? ' <span class="tag lime">SÜRPRİZ</span>' : ''}
+        <span class="small muted" style="display:block">${M.dshort(g.date)} · ${esc(K.tShort(g))} · ${esc(M.stageTR(g.stage))}</span><b class="num" style="display:block;font-size:14px">${esc(M.scoreTxt(g.score))}</b></span>
+      <span style="text-align:right"><b class="num ${K.deltaCls(Math.round(g.delta))}" style="display:block">${M.sgn(g.delta)}</b><span class="small muted num">%${Math.round(g.exp * 100)}</span></span></a>`;
+    const perLbl = { 3: 'son 3 ay', 6: 'son 6 ay', 12: 'son 12 ay', all: 'tüm kariyer' }[per];
+    const empty = K.empty('Bu filtrelerle maç yok', 'Filtreleri değiştirin ya da dönemi genişletin.', `<a class="btn2" href="#/player/${id}/maclar">Filtreleri temizle</a>`);
+    set(`<div class="d-only" style="display:flex;flex-direction:column;gap:16px">
+      <nav class="crumb"><a href="#/player/${id}">${esc(d.name)}</a> / Maçlar</nav>
+      ${header('', 'Maçlar', '', `<span class="small t2" style="align-self:center"><b>${inPer} maç</b> · ${perW}G ${inPer - perW}M · ${perLbl} · kariyer ${d.r.matches || d.G.length}</span>`)}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        ${sel('d', 'Dönem', [['3', 'Son 3 ay'], ['6', 'Son 6 ay'], ['12', 'Son 12 ay'], ['all', 'Tüm kariyer']].map(([v, l]) => [v === '12' ? '' : v, l]))}
+        ${sel('r', 'Sonuç', [['', 'Sonuç: tümü'], ['G', 'Galibiyet'], ['M', 'Mağlubiyet']])}
+        ${sel('b', 'Rakip seviyesi', [['', 'Rakip seviyesi'], ['g', 'Kendinden güçlü'], ['d', 'Denk'], ['z', 'Zayıf']])}
+        ${sel('k', 'Kademe', [['', 'Kademe'], ['Haftasonu', 'Haftasonu'], ['Kat.2', 'Kat.2'], ['Kat.1', 'Kat.1'], ['Süper/MTB/TŞ', 'Süper/MTB/TŞ']])}
+        ${tog('u', 'Uzayan maçlar')}${tog('s', 'Sürprizler')}<span class="small muted" style="margin-left:auto">Sırala: Tarih ↓</span></div>
+      ${shown.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarih</th><th>Turnuva · tur</th><th>Rakip (maç başı Elo)</th><th>Skor</th><th class="c">Sonuç</th><th class="r">Elo</th><th>Beklenen</th></tr></thead><tbody>${shown.map(rowD).join('')}</tbody></table></div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="small muted" style="flex:1">${L.length} maçtan ${(pg - 1) * PG + 1}–${Math.min(L.length, pg * PG)}</span>
+        ${pg > 1 ? `<a class="btn2 sm" href="${link({ pg: pg - 1 })}">Önceki</a>` : ''}${Array.from({ length: pages }, (_, i) => i + 1).filter(i => Math.abs(i - pg) <= 2 || i === 1 || i === pages).map(i => `<a class="${i === pg ? 'btn' : 'btn2'} sm" href="${link({ pg: i })}" ${i === pg ? 'aria-current="page"' : ''}>${i}</a>`).join('')}${pg < pages ? `<a class="btn2 sm" href="${link({ pg: pg + 1 })}">Sonraki</a>` : ''}</div>` : empty}
+      <p class="small muted" style="margin:0">“Beklenen”: maç başındaki Elo'lara göre ${first}'in kazanma olasılığı. Sürpriz: maç başında rakip ≥ 50 puan güçlüyken galibiyet. Walkover maçlar Elo'ya katılmaz ve listede yoktur.</p></div>
+    <div class="m-only" style="flex-direction:column;gap:12px">
+      <div style="display:flex;gap:8px;align-items:center"><a class="icbtn" href="#/player/${id}" aria-label="Geri">${K.icon('back', 24)}</a><div><h1 class="h1" style="font-size:28px">Maçlar</h1><div class="sub">${esc(d.name)} · ${perLbl} · ${inPer} maç</div></div></div>
+      <div class="chips" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px">
+        <a class="chipb" aria-pressed="${!q.r && !q.u && !q.s}" href="${link({ r: '', u: '', s: '', pg: '' })}" style="text-decoration:none">Tümü</a><a class="chipb" aria-pressed="${q.r === 'G'}" href="${link({ r: q.r === 'G' ? '' : 'G', pg: '' })}" style="text-decoration:none">Galibiyet</a>
+        <a class="chipb" aria-pressed="${q.r === 'M'}" href="${link({ r: q.r === 'M' ? '' : 'M', pg: '' })}" style="text-decoration:none">Mağlubiyet</a>${tog('u', 'Uzayan')}${tog('s', 'Sürpriz')}</div>
+      <span class="small muted">${L.length} maç gösteriliyor · sağdaki yüzde maç başındaki kazanma olasılığı</span>
+      ${mob.length ? mob.map(rowM).join('') : empty}
+      ${pg < pages ? `<a class="btn2" href="${link({ pg: pg + 1 })}" style="height:48px" onclick="KXS.keepScroll()">Daha fazla yükle</a>` : ''}</div>`);
+    if (maclar.y) { window.scrollTo(0, maclar.y); maclar.y = 0; }
+  }
+  function keepScroll() { maclar.y = window.scrollY; }
+  async function mac(mid, q) {
+    const s = ++seq; const id = +(q && q.p) || K.store.mine;
+    set(K.skelCard(6));
+    if (!id) { set(K.empty('Oyuncu bilinmiyor', 'Maç detayı bir oyuncunun maç listesinden açılır.', '<a class="btn2" href="#/rankings">Oyuncular</a>')); return; }
+    let d; try { d = await K.player(id); } catch (e) { if (live(s)) set(K.errBox('Maç verisi alınamadı.', 'route()')); return; }
+    if (!live(s)) return;
+    const i = d.G.findIndex(g => g.matchId === mid);
+    if (i < 0) { set(K.empty('Maç bulunamadı', 'Bu maç Elo hesabına girmemiş olabilir (walkover, yarım kalan maç).', `<a class="btn2" href="#/player/${id}/maclar">Tüm maçlar</a>`)); return; }
+    const g = d.G[i], ti = await tinfo(g.tid);
+    if (!live(s)) return;
+    const sets = M.setsOfScore(g.score), first = esc(d.name.split(' ')[0]), oname = esc(M.titleTR(g.oname));
+    const gap = g.orb != null ? Math.round(g.orb - g.rb) : null;
+    const h2h = d.G.filter(x => +x.opp === +g.opp), hw = h2h.filter(x => x.won).length;
+    const nx = d.G.slice(i + 1).find(x => x.tid === g.tid);
+    const same = d.G.filter(x => x.tid === g.tid && x !== g && x.upset).length;
+    const W12 = M.windowStats(d.G, 12, d.today, d.adj), g12 = W12.bands.g;
+    const closeSet = sets.find(([a, b]) => Math.abs(a - b) <= 1);
+    const chips = [g.upset ? `<span class="tag lime">SÜRPRİZ GALİBİYET · ${gap} FARK</span>` : '', g.close === 'close' ? `<span class="tag" style="background:#26364D;color:#F4F5F0">${sets.length >= 3 ? 'ÜÇ SET' : 'UZAYAN SET · ' + closeSet.join('–')}</span>` : '', g.close === 'dom' ? '<span class="tag" style="background:#26364D;color:#F4F5F0">NET SKOR</span>' : ''].join(' ');
+    const head = [tTitle(g.tname), M.titleTR(g.city || ''), M.stageTR(g.stage), M.dlong(g.d), ti && SURF[ti.surface] ? SURF[ti.surface] : ''].filter(Boolean).join(' · ').toLocaleUpperCase('tr');
+    const obsT = gap != null ? `Maç başında ${Math.abs(gap)} puan ${gap >= 0 ? 'güçlü' : 'zayıf'} bir rakibe karşı, %${Math.round(g.exp * 100)} olasılıkla ${g.won ? 'kazanılan' : 'kaybedilen'} maç.${same ? ` Aynı turnuvada ${same} sürpriz galibiyet daha geldi.` : ''}` : `Kazanma olasılığı %${Math.round(g.exp * 100)} olan maç.`;
+    const yorT = g.upset ? `Tek bir turnuvadır; güçlü rakiplere karşı 12 aylık sonuç (${g12[0]}–${g12[1]}) ile birlikte okunmalıdır. Bir eğilimin başlangıcı olabilir.`
+      : !g.won && g.exp > .6 ? `Beklenmedik bir mağlubiyet; tek maçtır, ${W12.n} maçlık 12 aylık tablo ile birlikte okunmalıdır.`
+      : `Beklenen sonuca yakın; Elo etkisi ${M.sgn(g.delta)}.`;
+    const sideRow = (nm, elo, isMe, won) => `<div style="display:flex;align-items:center;gap:12px">${won ? '<span class="rw" style="background:var(--lime);color:#0E1A2B">G</span>' : '<span style="width:26px"></span>'}
+      <span style="flex:1;min-width:0"><b style="font-family:var(--f-disp);font-size:20px">${nm}</b><span class="small" style="display:block;color:#9AA7B8">Maç başı Elo ${elo != null ? M.intTR(elo) : '—'}</span></span>
+      ${sets.map(st => `<span class="num" style="width:32px;text-align:center;font:700 26px var(--f-disp);color:${(isMe ? st[0] > st[1] : st[1] > st[0]) ? 'var(--lime)' : '#9AA7B8'}">${isMe ? st[0] : st[1]}</span>`).join('')}</div>`;
+    set(`<nav class="crumb d-only"><a href="#/player/${id}">${esc(d.name)}</a> / <a href="#/player/${id}/maclar">Maçlar</a> / ${M.dshort(g.date)}</nav>
+      <a class="icbtn m-only" href="#/player/${id}/maclar" aria-label="Geri">${K.icon('back', 24)}</a>
+      <section class="card dark p24" style="gap:16px"><span class="lbl" style="color:#9AA7B8;letter-spacing:.06em">${esc(head)}</span>
+        ${sideRow(esc(d.name), g.rb, true, g.won)}${sideRow(oname, g.orb, false, !g.won)}<div>${chips}</div></section>
+      <section class="grid-auto">
+        ${K.tile({ label: 'MAÇ ÖNCESİ OLASILIK', value: `%${Math.round(g.exp * 100)}`, meaning: `${first}'in kazanma olasılığı` })}
+        ${K.tile({ label: 'ELO ETKİSİ', value: `<span class="${K.deltaCls(Math.round(g.delta))}">${M.sgn(g.delta)}</span>`, meaning: `${M.intTR(g.rb)} → ${M.intTR(g.ra)}` })}
+        ${K.tile({ label: 'ARALARINDA', value: `${hw}–${h2h.length - hw}`, meaning: `${h2h.length} maç${h2h.length > 1 ? (hw === h2h.length ? ` · hepsi ${first}` : hw === 0 ? ` · hepsi ${oname.split(' ')[0]}` : '') : ''} · <a href="#/compare?a=${id}&b=${g.opp}">karşılaştır</a>` })}
+        ${K.tile({ label: 'SONRAKİ TUR', value: nx ? `<span style="font-size:18px">${esc(M.titleTR(nx.oname))}</span>` : '—', meaning: nx ? `${esc(M.scoreTxt(nx.score))} · ${M.dshort(nx.date)} · ${nx.won ? 'G' : 'M'}` : 'Turnuvadaki son maçı' })}
+      </section>
+      <div class="cols"><div class="c-main"><section class="card p24" style="gap:12px"><h2 class="h2">Bu maç ne anlatıyor?</h2>${K.obs(obsT)}${K.yorum(yorT)}
+        <div style="display:flex;gap:16px;flex-wrap:wrap"><a href="#/tournament/${g.tid}" style="font-weight:600;font-size:13px">Turnuva analizi →</a><a href="#/player/${id}/maclar" style="font-weight:600;font-size:13px">Tüm maçlar →</a><a href="#/rakip/${id}/${g.opp}" style="font-weight:600;font-size:13px">Rakip kartı →</a></div></section></div>
+      <div class="c-side"><section class="card dash" style="gap:6px"><h2 class="h2">Maç istatistikleri</h2><p class="small t2" style="margin:0">İ-KORT yalnızca skoru yayınlar. Servis, vuruş, süre gibi istatistikler yoktur ve Kortex bunları tahmin etmez.</p></section></div></div>
+      <a class="btn m-only" href="#/tournament/${g.tid}" style="height:52px">Turnuva analizi</a>`);
+  }
+
   // ---------- placeholders (filled screen by screen) ----------
   const soon = title => () => { ++seq; set(header('', esc(title), '') + K.empty('Hazırlanıyor', 'Bu ekran yeni tasarıma taşınıyor.')); };
 
   window.KXS = {
     home, ilk, ilkSearch, followAs, setPer, toggleDigest, tinfo, tourList, klasmanOf, header, rangeTxt, tTitle, SURF, ymd, live: s => live(s), next: () => ++seq,
-    performans, perfPer, profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, seviye: soon('Seviyemdekiler'), mac: soon('Maç detayı'), rakip: soon('Rakip kartı'), yardim: soon('Yardım'),
+    maclar, mac, keepScroll, performans, perfPer, profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, seviye: soon('Seviyemdekiler'), rakip: soon('Rakip kartı'), yardim: soon('Yardım'),
     ayarlar: soon('Ayarlar'), rapor: soon('Rapor'), simulator: soon('Sıralama simülatörü'), bildirimler: soon('Bildirimler'), asistan: soon('AI asistan'),
-    sezon: soon('Sezon planı'), benzer: soon('Benzer yollar'), maclar: soon('Maçlar'),
+    sezon: soon('Sezon planı'), benzer: soon('Benzer yollar'),
   };
 })();

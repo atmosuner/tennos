@@ -90,7 +90,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 }
 .d-only{} .m-only{display:none!important} .w-only{} .n-only{display:none!important}
 @media (max-width:1099px){ .w-only{display:none!important} div.n-only{display:flex!important} }
-@media (max-width:599px){ .d-only{display:none!important} .m-only{display:revert!important} div.m-only,section.m-only{display:flex!important} }
+@media (max-width:599px){ .d-only{display:none!important} .m-only{display:revert!important} div.m-only,section.m-only,a.m-only{display:flex!important} .grid-auto{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px} .grid-auto>.tile{padding:14px} }
 
 /* ---------- type ---------- */
 .eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
