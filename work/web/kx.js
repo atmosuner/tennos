@@ -263,7 +263,7 @@
       + `<a role="button" tabindex="0" onclick="KX.moreSheet()" ${moreOn ? 'class="on"' : ''}><span class="ic">${icon('more')}</span>Daha fazla</a>`;
     // the Oyuncum screen draws its own dark mobile header; other screens get a light one
     const top = $('#kxTop');
-    const dark = sec === 'oyuncum' && !location.hash.replace(/^#\/?/, '');
+    const dark = sec === 'oyuncum' && !location.hash.replace(/^#\/?/, '') && !!(window.KXcur || store.mine);
     top.className = 'kx-mtop' + (dark ? '' : ' plain');
     top.innerHTML = dark ? '' : `<a class="wm" href="#/">KORTEX</a><a class="ic" href="#/yardim" aria-label="Yardım">${icon('help', 20)}</a>`;
     top.style.display = dark ? 'none' : '';

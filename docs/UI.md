@@ -38,6 +38,14 @@ Routes added: `#/takip`, `#/seviye/{id}`, `#/mac/{matchId}`, `#/rakip/{a}/{b}`, 
 `#/ayarlar`, `#/rapor/…`, `#/player/{id}/performans`, `#/player/{id}/maclar`, and the
 GELECEK screens `#/simulator`, `#/bildirimler`, `#/asistan`, `#/sezon`, `#/benzer`.
 
+**Takip** (`#/takip`): followed players from the on-device store, Elo ↓, 3-month change,
+yaşına göre, klasman, last match; select two to compare (matches between them and common
+opponents come from their own Elo histories, no extra request). "Başka cihaza taşı" exports
+the list as a `KX1.` code (base64 JSON: id, name, birth year, role) and imports it; nothing
+goes to a server. **Takım** (`#/takip?takim=1`, FAZ 4): players marked "Takım arkadaşı";
+alert rule = ≥5 matches in 3 months and Elo change below +10 ("Elo durağan"), "yaş
+beklentisini aşan" = 3-month change above the ~30 age drift.
+
 **Klasman rank** (`klasman_rank`, A-11) is computed (players of that list and gender with
 more points + 1) and always labelled "hesaplanan, resmi değil". The client calls it through
 `dbApiSoft`: a failure only blanks that tile and never sets `remoteOff`.
