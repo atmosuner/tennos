@@ -87,6 +87,3 @@ npx wrangler deploy                               # worker (CI does it on push o
 - Long local scrapes: run under `caffeinate -is`.
 - The worker's `/db/*` edge cache is keyed by data version. After a worker-only change, old
   answers persist until the next data refresh.
-- Untracked scratch files in the repo root (player_*, tournament_*, compare_*, clubs,
-  tournaments.txt) and `work/web/dbapi.js` (an old copy of the dbApi block) are not part of
-  the app.
