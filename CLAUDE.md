@@ -53,6 +53,22 @@ rebuilds DB + web DB in one shot. Run manually when tournament results need upda
 
 **Filters:** 8–14 yaş only (checks `turnuvaAdi`); drops doubles/takım, drops 15+ yaş.
 
+### Matches only in files (consolation draws)
+
+MTB and Türkiye Şampiyonası consolation (feed-in) draws are not in ikort's match program — the
+organisers attach them as PDF/XLS fixtures to the day schedule (`/public/tournamentmatch/*.pdf`; the
+day description says "CONSOLATION … DOSYALARDAN"). Cups (Yaz/Kış/…) do list theirs as stage
+`Teselli`. Those file-only results are transcribed by hand into **`work/data/manual_matches.json`**
+(in the repo, not outputs/; one match per line: tournament, date, ids, winner-first score, result
+completed/retired/walkover; null score = only the winner known). `build_db.py` merges them as
+stage `Teselli` (winner = p1, deterministic `manual|…` match_id), skipping a row if ikort's program
+already has the same pair that day. The scraper stores each day's file links (`files`), and
+`build_db` warns (log + GitHub step summary) about tournaments with files + a consolation hint
+but no Teselli match and no manual rows — transcribe those. Dec 2026: 292 matches from 10
+tournaments (Dec 2024 on); 2016–2024 consolations were played but published nowhere. Backtest:
+prediction neutral (log-loss diff within 1 SE, full or half weight), kept at full weight like cup
+Teselli; moves the players involved up to ±180.
+
 **Flags:** `--dry-run` (print plan, no writes), `--no-rebuild` (scrape only), `--no-gzip`,
 `--no-ssl-verify` (required on corporate proxy networks with SSL inspection).
 

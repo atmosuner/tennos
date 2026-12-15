@@ -18,8 +18,10 @@ Output:
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import hashlib
 import json
+import os
 import re
 import sqlite3
 from collections import Counter, defaultdict
@@ -31,6 +33,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = PROJECT_ROOT / "outputs"
 DETAILS_DIR = OUTPUTS / "tournament_details"
 DB_PATH = OUTPUTS / "tennos.db"
+# Matches ikort published only as files linked from a day's schedule (consolation draws of
+# MTB / Türkiye Şampiyonası), transcribed by hand; kept in the repo, not in outputs/.
+MANUAL_MATCHES = PROJECT_ROOT / "work" / "data" / "manual_matches.json"
+FILE_HINT_RE = re.compile(r"consolation|teselli|dosya", re.I)
+TR_DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
 EVENT_AGE_RE = re.compile(r"(\d+)\s*Yaş", re.I)
 GENDER_RE = re.compile(r"\b(Erkek|Kadın|Kız)\b", re.I)
@@ -207,6 +214,61 @@ def derive_event(event: str) -> tuple[int | None, str | None]:
     return (int(age.group(1)) if age else None, gender_value)
 
 
+def parse_score(score: str | None) -> list[tuple[int, int, int | None, bool]]:
+    """Winner-first score text -> [(winner_games, loser_games, loser_tiebreak, is_match_tiebreak)].
+    '7-6(5)' = a 7-6 set the loser lost 7-5 in the tiebreak (ikort stores only the loser's
+    tiebreak points); '[10-8]' = match tiebreak."""
+    out = []
+    for tok in (score or "").split():
+        m = re.fullmatch(r"(\[)?(\d+)-(\d+)(?:\((\d+)\))?\]?", tok)
+        if not m:
+            raise ValueError(f"bad score token {tok!r} in {score!r}")
+        out.append((int(m.group(2)), int(m.group(3)), int_or_none(m.group(4)), bool(m.group(1))))
+    return out
+
+
+def insert_manual_matches(cur: sqlite3.Cursor, overrides: dict[str, Any], unique_map: dict[str, int]) -> tuple[int, int, set[int]]:
+    """Merge work/data/manual_matches.json. Winner is p1. A row is skipped when the tournament
+    already has a match between the same two players on that date (ikort added it after all).
+    Returns (inserted, skipped, tournament ids covered)."""
+    doc = load_json(MANUAL_MATCHES, {"matches": []})
+    names = {pid: name for pid, name in cur.execute("SELECT player_id, name FROM players")}
+    n_in = n_skip = 0
+    covered: set[int] = set()
+    for m in doc.get("matches", []):
+        tid, w, l, date = m["tournament_id"], m["winner_id"], m["loser_id"], m["date"]
+        covered.add(tid)
+        if cur.execute(
+            "SELECT 1 FROM matches WHERE tournament_id=? AND match_date=? AND "
+            "((winner_id=? AND loser_id=?) OR (winner_id=? AND loser_id=?) OR (p1_id=? AND p2_id=?) OR (p1_id=? AND p2_id=?))",
+            (tid, date, w, l, l, w, w, l, l, w),
+        ).fetchone():
+            n_skip += 1
+            continue
+        mid = hashlib.md5(f"manual|{tid}|{m['gender']}|{m['stage']}|{m['match_code']}".encode("utf-8")).hexdigest()[:16]
+        sets = parse_score(m.get("score"))
+        packed = json.dumps([[a, b, None, tb, 1 if mt else 0] for a, b, tb, mt in sets], separators=(",", ":")) if sets else None
+        result = {"completed": "completed", "retired": "retirement", "walkover": "walkover"}[m["result"]]
+        d, mo, y = (int(x) for x in date.split("."))
+        day_name = TR_DAYS[dt.date(y, mo, d).weekday()]
+        event = f"{m['age_group']} Yaş {m['gender']}"
+        cur.execute(
+            "INSERT OR REPLACE INTO matches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)",
+            (mid, tid, None, day_name, date, None, m["match_code"], None, event, m["age_group"], m["gender"],
+             m["stage"], 0, result, w, l, w, l, f"manual: {m.get('winner')} d. {m.get('loser')} {m.get('score') or ''}".strip(), packed),
+        )
+        for pid, won in ((w, 1), (l, 0)):
+            cur.execute(
+                "INSERT INTO match_players VALUES (?,?,?,?,?,?,?)",
+                (mid, pid, names.get(pid) or m.get("winner" if won else "loser"), None,
+                 resolve_club(pid, None, overrides, unique_map), won, None),
+            )
+        for i, (a, b, tb, mt) in enumerate(sets, 1):
+            cur.execute("INSERT INTO sets VALUES (?,?,?,?,?,?,?)", (mid, i, "matchTiebreak" if mt else "set", a, None, b, tb))
+        n_in += 1
+    return n_in, n_skip, covered
+
+
 def insert_clubs(cur: sqlite3.Cursor) -> int:
     clubs = load_json(OUTPUTS / "clubs.json", {"clubs": []})["clubs"]
     cur.executemany(
@@ -381,6 +443,9 @@ def main() -> int:
 
     n_tournaments = n_matches = n_match_players = n_sets = n_groups = 0
     seen_groups: set[int] = set()
+    # tournaments whose schedule links result files and mentions consolation, but whose
+    # match program has no Teselli match -> results likely only in the files (warned below)
+    file_only: dict[int, tuple[str, int]] = {}
 
     for path in sorted(DETAILS_DIR.glob("*.json")):
         try:
@@ -419,7 +484,12 @@ def main() -> int:
             )
             n_groups += 1
 
-        for day in payload.get("matchSchedule", []):
+        days = payload.get("matchSchedule", [])
+        n_files = sum(len(day.get("files") or []) for day in days)
+        if n_files and any(FILE_HINT_RE.search(day.get("description") or "") for day in days) \
+                and not any(m.get("stage") == "Teselli" for day in days for m in day.get("matches", [])):
+            file_only[tid] = (tour.get("name") or "", n_files)
+        for day in days:
             for m in day.get("matches", []):
                 mid = match_uid(str(tid), m.get("dayId"), m.get("court"), m.get("matchCode"), m.get("rawText", ""))
                 age_group, gender = derive_event(m.get("event", ""))
@@ -471,6 +541,17 @@ def main() -> int:
                     )
                     n_sets += 1
 
+    n_manual, n_manual_skip, manual_tids = insert_manual_matches(cur, overrides, unique_map)
+    missing = {tid: v for tid, v in file_only.items() if tid not in manual_tids}
+    for tid, (name, n_files) in sorted(missing.items()):
+        print(f"WARNING: tournament {tid} ({name}) links {n_files} schedule file(s) and mentions consolation, "
+              f"but has no Teselli match: results may exist only in the files -> work/data/manual_matches.json")
+    if missing and os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+            fh.write("### Teselli sonuçları sadece dosyada olabilir\n")
+            for tid, (name, n_files) in sorted(missing.items()):
+                fh.write(f"- {tid} {name}: {n_files} dosya — work/data/manual_matches.json\n")
+
     n_backfilled_players = backfill_missing_players(cur)
     n_club_abbrev = populate_club_abbrev(cur, unique_map)
     populate_tournament_counts(cur)
@@ -482,6 +563,7 @@ def main() -> int:
     print(f"db={args.db}")
     print(f"clubs={n_clubs} (+{n_club_abbrev} with abbrev) players={n_players} (+{n_backfilled_players} backfilled from match data) tournaments={n_tournaments} groups={n_groups}")
     print(f"matches={n_matches} match_players={n_match_players} sets={n_sets}")
+    print(f"manual matches={n_manual} (skipped {n_manual_skip}: already in ikort's program)")
     return 0
 
 

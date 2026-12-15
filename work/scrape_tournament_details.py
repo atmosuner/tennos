@@ -716,6 +716,11 @@ def parse_match_schedule(fragment_html: str, day: dict[str, Any]) -> dict[str, A
         "date": day.get("date"),
         "description": strip_tags(description_match.group(1)) if description_match else "",
         "courts": courts,
+        # files the organisers attach to the day (PDF/XLS fixtures, programs); MTB and
+        # Türkiye Şampiyonası consolation results appear only there (see build_db.py)
+        "files": sorted(set(re.findall(
+            r'https?://www\.ikort\.com\.tr/public/tournamentmatch/[\w.-]+\.(?:pdf|xlsx?|jpe?g|png)',
+            fragment_html, flags=re.I))),
         "matches": matches,
     }
 
