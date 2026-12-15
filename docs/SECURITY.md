@@ -45,15 +45,16 @@ values in the public outputs.
 *websites*, but any script can send an `Origin` header.
 
 **Per-IP rate limits.** Approximate: a per-minute counter in the colo's edge cache.
-- **6/min on every POST.** This covers `/ai/compare` and the profile's legacy free-prompt
-  `POST /`.
+- **6/min on every POST.** This covers `/ai/compare` and `/ai/profile`.
 - **120/min on `/ikort/*`.**
 - `/db/*` is not limited: answers are edge-cached and bounded by D1.
 - Cloudflare's rate-limit binding was tried and never limited on this account (Dec 2026).
 
-**Open risk.** The legacy `POST /` forwards any prompt (up to 8000 chars) to Groq. It is used
-by the profile's AI evaluation (`analyzeWithGemini`). Future improvement: move it to a
-numbers-only endpoint like `/ai/compare`.
+**No free prompts.** Every Groq call is built in the worker from a fixed template:
+`/ai/compare` from cleaned numbers, `/ai/profile` from D1 for a numeric player id. The old
+free-text `POST /` was removed (Dec 2026); `tests/test_ops.py` checks that no endpoint
+forwards client prompt text. Remaining exposure: a script can still trigger cached-per-data
+evaluations up to the rate limit.
 
 **ikort proxy.** `/ikort/*` fetches only fixed ikort URL patterns (numeric ids), so it is not
 an open proxy.

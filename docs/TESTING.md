@@ -12,18 +12,37 @@ Runs in CI on every push and PR (`.github/workflows/tests.yml`), and before ever
 | File | Checks |
 |---|---|
 | `tests/test_mirrors.py` | `ELO_RPT`, `MU`, `MU_AGE`, `DAY_STAGE` in `dbcore.js` and `serve.py` equal the `build_ratings.py` constants; the same-day match order is identical in build_ratings, serve.py and dbcore (300 random rows, run through dbcore's `player` route on a fake DB) |
+| `tests/test_matchup_e2e.py` | Analiz end to end: `serve.py /api/matchup` and dbcore `matchup` return the same numbers (probabilities, corrections, summaries, common list) on a synthetic DB, with `asof` and tournament cut; same for `/api/h2h` and `/api/common` vs dbcore `h2h` / `common` |
+| `tests/test_scrapers.py` | `scrape_tournament_details.parse_match_schedule` on a saved, anonymized ikort day (`tests/fixtures/`): golden output, 62 matches, retirement, tie-breaks, match tie-break last, start times, events; `build_db` ids unique, `pack_sets` |
+| `tests/test_ops.py` | no worker endpoint forwards client prompt text; the site sends only the player id to `/ai/profile`; the profile prompt builds from the dbcore `player` route and is deterministic; `health_check` age helpers; `identity_check` finds injected problems and is clean on clean data; `backtest` overrides recompute derived constants and restore |
 | `tests/test_data_rules.py` | `manual_matches.json` rows are valid, with unique ids and the winner taking more sets; `parse_score`; the manual merge skips pairs ikort already has and is deterministic; `check_outputs.py` passes growth and fails shrink/missing; only the formula scripts read `birth_dates.json`, the plain file is excluded and git-ignored |
+
+**How the JS runs on a real SQLite DB.** `tests/_util.py::dbcore_call` starts node with
+dbcore.js and answers each SQL query it sends over a pipe from Python's sqlite3. So any
+dbcore route can be compared with its serve.py twin on the same file (`make_db` builds a
+small synthetic one: not real data). Node has no built-in sqlite in v20.
+
+**Scraper fixture.** Regenerate the golden file only for an intended parser change:
+
+```bash
+python3 -c "import json,sys; sys.path[:0]=['work','tests']; import test_scrapers as t; \
+json.dump(t.parsed(), open('tests/fixtures/ikort_match_schedule.expected.json','w',encoding='utf-8'), \
+ensure_ascii=False, indent=1, sort_keys=True)"
+```
+
+then review the diff. A new fixture must be anonymized (names → `OYUNCU n`, ids → 900000+n)
+and carry no contact data.
 
 ## Not covered (known gaps)
 
-- **Backtests.** The backtests behind every Elo / matchup constant were run ad hoc; their
-  scripts are not in the repo. Results are in `ELO_MODEL.md`. Re-run one before changing a
-  constant.
-- **The full `matchupModel` ↔ `matchup_model` computation.** Only the constants and ordering
-  are checked, not end-to-end probabilities on real histories.
-- **Scrapers.** There are no fixtures; ikort HTML changes surface as empty scrapes, which
-  `check_outputs.py` catches only when tables shrink.
-- **UI / E2E.** No browser tests.
+- **Analiz backtests.** `work/backtest.py` covers `build_ratings` constants; the `MU*`
+  matchup constants have no script yet (results in `ELO_MODEL.md`).
+- **Other scraper pages.** Only the day schedule has a fixture; detail, participants,
+  klasman and player directory parsers have none. ikort format changes there surface as
+  empty scrapes (`check_outputs.py` shrink guard, `health_check.py data` freshness).
+- **Other dbcore routes** (`player`, `tournament`, `elo_report`, club routes) are not
+  compared with serve.py yet; the bridge makes it a short test each.
+- **UI / E2E.** No browser tests (they would need a third-party tool such as Playwright).
 
 ## Adding tests
 

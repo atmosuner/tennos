@@ -330,10 +330,11 @@ def matchup_model(ha: list[dict], hb: list[dict], a: int, b: int,
     sig = lambda x: 1 / (1 + math.exp(-x))
     hw = sum(1 for r in h2h if r["won"])
     return {
-        "p": round(sig(logit), 4),
-        "pElo": round(sig(base), 4),
-        "adj": {k: round(v, 3) for k, v in adj.items()},
-        "shrink": round(shrink, 3),
+        # Math.round(x*1e4)/1e4 as in dbcore.js (Python's round() is half-even: 0.9025 -> 0.902)
+        "p": js_round(sig(logit) * 1e4) / 1e4,
+        "pElo": js_round(sig(base) * 1e4) / 1e4,
+        "adj": {k: js_round(v * 1e3) / 1e3 for k, v in adj.items()},
+        "shrink": js_round(shrink * 1e3) / 1e3,
         "confidence": ["düşük", "orta", "yüksek"][conf],
         "h2hW": hw, "h2hL": len(h2h) - hw,
         "commonCount": len(common),
@@ -805,7 +806,7 @@ class Handler(BaseHTTPRequestHandler):
         a_sum = {"w": 0, "l": 0}
         b_sum = {"w": 0, "l": 0}
         a_better = b_better = even = 0
-        for oid in common_ids:
+        for oid in sorted(common_ids):  # id order before the stable sort: ties as dbcore.js (Object.keys)
             aw, al = ra[oid]["w"], ra[oid]["l"]
             bw, bl = rb[oid]["w"], rb[oid]["l"]
             a_sum["w"] += aw; a_sum["l"] += al

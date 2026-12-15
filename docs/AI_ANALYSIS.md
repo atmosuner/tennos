@@ -22,12 +22,19 @@ wording, and no stored evaluation set.
 **PDF.** "PDF olarak kaydet" (`cmpPdf`) opens a print-styled window (template + AI text) and
 calls `print()`. There is no PDF library.
 
-## Profile — AI evaluation (legacy `POST /`)
+## Profile — AI evaluation (`POST /ai/profile`)
 
-`analyzeWithGemini` (the name is historical) posts a client-built free-text prompt
-(`window._currentAiPrompt`, up to 8000 chars, max_tokens 1500). It has no server-side prompt
-control, no cache and no number check; the answer is cached in `localStorage` per player.
-Rate-limited with the other POSTs (`SECURITY.md`).
+`analyzeWithGemini` (the name is historical) posts only `{id}`. The worker reads the player
+from D1 with the dbcore `player` route and builds the prompt with `work/web/aiprompt.js`
+(`buildProfilePrompt`, max_tokens 1500). The browser loads the same file to show the prompt
+under "Promptu Kopyala", so the shown prompt equals the one sent (same data version).
+- The answer is edge-cached for a day per hash of model + prompt (= per player per data
+  version), and in `localStorage` per player.
+- No number check (unlike nothing else here: the compare screen has none either).
+- Until Dec 2026 this was a free-text `POST /` that forwarded any client prompt; it was
+  removed because anyone could spend the Groq key with it.
+- Changing the prompt: edit `aiprompt.js`, bump its `?v=` in index.html; CI redeploys the
+  worker (`deploy-worker.yml` watches the file).
 
 ## Governance rules
 

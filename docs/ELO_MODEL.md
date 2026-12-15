@@ -5,6 +5,25 @@ change a constant or the algorithm because an alternative looks better in theory
 backtest (fit on older matches, test on the last 6 months) and keep the change only if the
 test log-loss improves clearly.
 
+**How to backtest.** `work/backtest.py` runs `build_ratings` on a temporary copy of the DB with
+constants overridden and scores the stored pre-match probability (`expected`, plain Elo):
+mean log-loss of the winner's probability, train = before the last 183 days, test = the last
+183 days. The source DB is only read.
+
+```bash
+python3 work/backtest.py                          # baseline
+python3 work/backtest.py --grid KAPPA=1.2,1.4,1.6 # sweep one constant
+python3 work/backtest.py --set UP_GROWTH=0.2 --set A_YOUNG=110   # one combined variant
+```
+
+Each variant takes ~10 s. It needs `outputs/birth_dates.json` for production-equal numbers
+(`--birth-dates`); without it, birth years only. It covers `build_ratings` constants only;
+Analiz (`MU*`) backtests are not scripted yet. Older numbers below came from ad-hoc scripts,
+so compare a variant with a fresh baseline, not with an old number.
+
+Reference run (15 Dec 2026 data, exact birth dates): baseline train 0.42577 / test 0.40600
+(281,569 / 18,548 matches). `UP_GROWTH=0` gives test 0.40887: the play-up factor still helps.
+
 Code: `work/build_ratings.py` (ratings), `serve.py::matchup_model` / `dbcore.js::matchupModel`
 (Analiz), `dbcore.js::elo_report` / `serve.py::api_elo_report` (report).
 Mirrored constants are checked by `tests/test_mirrors.py`.

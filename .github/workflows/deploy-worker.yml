@@ -11,6 +11,7 @@ on:
     paths:
       - work/cloudflare-worker.js
       - work/web/dbcore.js
+      - work/web/aiprompt.js
       - wrangler.toml
   workflow_dispatch:
 

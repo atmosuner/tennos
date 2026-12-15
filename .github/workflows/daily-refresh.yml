@@ -153,3 +153,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}
+
+      # Last, so it never blocks the upload: fail the run (owner gets an e-mail) when the
+      # newest match is over 21 days old — the scrapers may have stopped finding matches.
+      # Also reports identity anomalies (work/identity_check.py) in the step summary.
+      - name: Freshness and identity
+        if: always() && steps.check.outcome == 'success'
+        run: |
+          python3 work/identity_check.py --db outputs/tennos.db || true
+          python3 work/health_check.py data --db outputs/tennos.db

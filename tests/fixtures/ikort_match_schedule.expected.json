@@ -1,0 +1,6595 @@
+{
+ "courts": [
+  "Kort 1",
+  "Kort 2",
+  "Kort 3",
+  "Kort 4",
+  "Kort 5",
+  "Kort 6",
+  "Kort 7",
+  "Kort 8"
+ ],
+ "date": "05.12.2026",
+ "dayId": "1",
+ "dayName": "Cumartesi",
+ "description": "Ana Tablo Maçları 8 Aralık 2026 Salı Günü başlayacaktır. Eleme Maçları Avantaj Skorlu 2 set - setlerin 1-1 olması durumunda Final Seti yerine 10 Puanlık Maç tie-break oynanacaktır",
+ "files": [
+  "https://www.ikort.com.tr/public/tournamentmatch/29311_1796398658.pdf"
+ ],
+ "matches": [
+  {
+   "court": "Kort 1",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M3",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 1 (KLB1)",
+     "playerId": "900001",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900001",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 16,
+       "raw": "16",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "2",
+      "16"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 2 (KLB2)",
+     "playerId": "900002",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900002",
+     "scoreDetails": [
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 18,
+       "raw": "18",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "4",
+      "6",
+      "18"
+     ]
+    }
+   ],
+   "rawText": "M3 BAŞLAMA SAATİ 09:00 12 Yaş Erkek Eleme OYUNCU 1 (KLB1) 6 2 16 OYUNCU 2 (KLB2) 4 6 18",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 1 (KLB1)",
+     "playerId": "900001",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900001"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 2 (KLB2)",
+     "playerId": "900002",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900002"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 16,
+      "raw": "16",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 18,
+      "raw": "18",
+      "tiebreak": null
+     },
+     "setNumber": 3,
+     "type": "matchTiebreak"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "09:00"
+  },
+  {
+   "court": "Kort 2",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M7",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 3 (KLB3)",
+     "playerId": "900003",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900003",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 4 (KLB4)",
+     "playerId": "900004",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900004",
+     "scoreDetails": [
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "4",
+      "1"
+     ]
+    }
+   ],
+   "rawText": "M7 BAŞLAMA SAATİ 09:00 12 Yaş Kadın Eleme OYUNCU 3 (KLB3) 6 6 OYUNCU 4 (KLB4) 4 1",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 4 (KLB4)",
+     "playerId": "900004",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900004"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 3 (KLB3)",
+     "playerId": "900003",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900003"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "09:00"
+  },
+  {
+   "court": "Kort 3",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M6",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 5 (KLB0)",
+     "playerId": "900005",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900005",
+     "scoreDetails": [
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "4",
+      "1"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 6 (KLB1)",
+     "playerId": "900006",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900006",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M6 BAŞLAMA SAATİ 09:00 12 Yaş Kadın Eleme OYUNCU 5 (KLB0) 4 1 OYUNCU 6 (KLB1) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 5 (KLB0)",
+     "playerId": "900005",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900005"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 6 (KLB1)",
+     "playerId": "900006",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900006"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "09:00"
+  },
+  {
+   "court": "Kort 4",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M4",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 7 (KLB2)",
+     "playerId": "900007",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900007",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 8 (KLB3)",
+     "playerId": "900008",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900008",
+     "scoreDetails": [
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "3",
+      "3"
+     ]
+    }
+   ],
+   "rawText": "M4 BAŞLAMA SAATİ 09:00 12 Yaş Kadın Eleme OYUNCU 7 (KLB2) 6 6 OYUNCU 8 (KLB3) 3 3",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 8 (KLB3)",
+     "playerId": "900008",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900008"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 7 (KLB2)",
+     "playerId": "900007",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900007"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "09:00"
+  },
+  {
+   "court": "Kort 5",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M22",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 9 (KLB4)",
+     "playerId": "900009",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900009",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "1"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 10 (KLB0)",
+     "playerId": "900010",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900010",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M22 BAŞLAMA SAATİ 09:00 12 Yaş Erkek Eleme OYUNCU 9 (KLB4) 1 1 OYUNCU 10 (KLB0) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 9 (KLB4)",
+     "playerId": "900009",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900009"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 10 (KLB0)",
+     "playerId": "900010",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900010"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "09:00"
+  },
+  {
+   "court": "Kort 6",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M15",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 11 (KLB1)",
+     "playerId": "900011",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900011",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 12 (KLB2)",
+     "playerId": "900012",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900012",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "1"
+     ]
+    }
+   ],
+   "rawText": "M15 BAŞLAMA SAATİ 09:00 12 Yaş Erkek Eleme OYUNCU 11 (KLB1) 6 6 OYUNCU 12 (KLB2) 1 1",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 12 (KLB2)",
+     "playerId": "900012",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900012"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 11 (KLB1)",
+     "playerId": "900011",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900011"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "09:00"
+  },
+  {
+   "court": "Kort 7",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M18",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 13 (KLB3)",
+     "playerId": "900013",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900013",
+     "scoreDetails": [
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "3",
+      "3"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 14 (KLB4)",
+     "playerId": "900014",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900014",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M18 BAŞLAMA SAATİ 09:00 12 Yaş Kadın Eleme OYUNCU 13 (KLB3) 3 3 OYUNCU 14 (KLB4) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 13 (KLB3)",
+     "playerId": "900013",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900013"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 14 (KLB4)",
+     "playerId": "900014",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900014"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "09:00"
+  },
+  {
+   "court": "Kort 8",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M21",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 15 (KLB0)",
+     "playerId": "900015",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900015",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 16 (KLB1)",
+     "playerId": "900016",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900016",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "2"
+     ]
+    }
+   ],
+   "rawText": "M21 BAŞLAMA SAATİ 09:00 12 Yaş Kadın Eleme OYUNCU 15 (KLB0) 6 6 OYUNCU 16 (KLB1) 2 2",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 16 (KLB1)",
+     "playerId": "900016",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900016"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 15 (KLB0)",
+     "playerId": "900015",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900015"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "09:00"
+  },
+  {
+   "court": "Kort 1",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M11",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 17 (KLB2)",
+     "playerId": "900017",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900017",
+     "scoreDetails": [
+      {
+       "games": 5,
+       "raw": "5",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "5",
+      "2"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 18 (KLB3)",
+     "playerId": "900018",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900018",
+     "scoreDetails": [
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "7",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M11 EN ERKEN 10:00 12 Yaş Erkek Eleme OYUNCU 17 (KLB2) 5 2 OYUNCU 18 (KLB3) 7 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 17 (KLB2)",
+     "playerId": "900017",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900017"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 18 (KLB3)",
+     "playerId": "900018",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900018"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 5,
+      "raw": "5",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "10:00"
+  },
+  {
+   "court": "Kort 2",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M24",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 19 (KLB4)",
+     "playerId": "900019",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900019",
+     "scoreDetails": [
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6 7",
+       "tiebreak": 7
+      }
+     ],
+     "scores": [
+      "4",
+      "6 7"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 20 (KLB0)",
+     "playerId": "900020",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900020",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "7"
+     ]
+    }
+   ],
+   "rawText": "M24 EN ERKEN 10:00 12 Yaş Kadın Eleme OYUNCU 19 (KLB4) 4 6 7 OYUNCU 20 (KLB0) 6 7",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 19 (KLB4)",
+     "playerId": "900019",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900019"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 20 (KLB0)",
+     "playerId": "900020",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900020"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6 7",
+      "tiebreak": 7
+     },
+     "p2": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "10:00"
+  },
+  {
+   "court": "Kort 3",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M25",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 21 (KLB1)",
+     "playerId": "900021",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900021",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "7"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 22 (KLB2)",
+     "playerId": "900022",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900022",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 5,
+       "raw": "5",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "5"
+     ]
+    }
+   ],
+   "rawText": "M25 EN ERKEN 10:00 12 Yaş Kadın Eleme OYUNCU 21 (KLB1) 6 7 OYUNCU 22 (KLB2) 2 5",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 22 (KLB2)",
+     "playerId": "900022",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900022"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 21 (KLB1)",
+     "playerId": "900021",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900021"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 5,
+      "raw": "5",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "10:00"
+  },
+  {
+   "court": "Kort 4",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M13",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 23 (KLB3)",
+     "playerId": "900023",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900023",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 24 (KLB4)",
+     "playerId": "900024",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900024",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "2"
+     ]
+    }
+   ],
+   "rawText": "M13 EN ERKEN 10:00 12 Yaş Erkek Eleme OYUNCU 23 (KLB3) 6 6 OYUNCU 24 (KLB4) 0 2",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 24 (KLB4)",
+     "playerId": "900024",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900024"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 23 (KLB3)",
+     "playerId": "900023",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900023"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "10:00"
+  },
+  {
+   "court": "Kort 5",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M23",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 25 (KLB0)",
+     "playerId": "900025",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900025",
+     "scoreDetails": [
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      },
+      {
+       "games": 5,
+       "raw": "5",
+       "tiebreak": null
+      },
+      {
+       "games": 10,
+       "raw": "10",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "7",
+      "5",
+      "10"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 26 (KLB1)",
+     "playerId": "900026",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900026",
+     "scoreDetails": [
+      {
+       "games": 5,
+       "raw": "5",
+       "tiebreak": null
+      },
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      },
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "5",
+      "7",
+      "7"
+     ]
+    }
+   ],
+   "rawText": "M23 EN ERKEN 10:00 12 Yaş Erkek Eleme OYUNCU 25 (KLB0) 7 5 10 OYUNCU 26 (KLB1) 5 7 7",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 26 (KLB1)",
+     "playerId": "900026",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900026"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 25 (KLB0)",
+     "playerId": "900025",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900025"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 5,
+      "raw": "5",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 5,
+      "raw": "5",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 10,
+      "raw": "10",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "setNumber": 3,
+     "type": "matchTiebreak"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "10:00"
+  },
+  {
+   "court": "Kort 6",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M8",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 27 (KLB2)",
+     "playerId": "900027",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900027",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "1"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 28 (KLB3)",
+     "playerId": "900028",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900028",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M8 EN ERKEN 10:00 12 Yaş Erkek Eleme OYUNCU 27 (KLB2) 0 1 OYUNCU 28 (KLB3) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 27 (KLB2)",
+     "playerId": "900027",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900027"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 28 (KLB3)",
+     "playerId": "900028",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900028"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "10:00"
+  },
+  {
+   "court": "Kort 7",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M13",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 29 (KLB4)",
+     "playerId": "900029",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900029",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 30 (KLB0)",
+     "playerId": "900030",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900030",
+     "scoreDetails": [
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "3",
+      "3"
+     ]
+    }
+   ],
+   "rawText": "M13 EN ERKEN 10:00 12 Yaş Kadın Eleme OYUNCU 29 (KLB4) 6 6 OYUNCU 30 (KLB0) 3 3",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 30 (KLB0)",
+     "playerId": "900030",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900030"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 29 (KLB4)",
+     "playerId": "900029",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900029"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "10:00"
+  },
+  {
+   "court": "Kort 8",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M20",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 31 (KLB1)",
+     "playerId": "900031",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900031",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "1"
+     ],
+     "status": "Retired"
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 32 (KLB2)",
+     "playerId": "900032",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900032",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "1"
+     ]
+    }
+   ],
+   "rawText": "M20 EN ERKEN 10:00 12 Yaş Kadın Eleme OYUNCU 31 (KLB1) Ret. 2 1 OYUNCU 32 (KLB2) 6 1",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 31 (KLB1)",
+     "playerId": "900031",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900031"
+    },
+    "retired": {
+     "name": "OYUNCU 31 (KLB1)",
+     "playerId": "900031",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900031"
+    },
+    "type": "retirement",
+    "winner": {
+     "name": "OYUNCU 32 (KLB2)",
+     "playerId": "900032",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900032"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "10:00"
+  },
+  {
+   "court": "Kort 1",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M2",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 33 (KLB3)",
+     "playerId": "900033",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900033",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 34 (KLB4)",
+     "playerId": "900034",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900034",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "1"
+     ]
+    }
+   ],
+   "rawText": "M2 EN ERKEN 11:00 12 Yaş Kadın Eleme OYUNCU 33 (KLB3) 6 6 OYUNCU 34 (KLB4) 1 1",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 34 (KLB4)",
+     "playerId": "900034",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900034"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 33 (KLB3)",
+     "playerId": "900033",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900033"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "11:00"
+  },
+  {
+   "court": "Kort 2",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M1",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 35 (KLB0)",
+     "playerId": "900035",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900035",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 11,
+       "raw": "11",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "3",
+      "11"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 36 (KLB1)",
+     "playerId": "900036",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900036",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 13,
+       "raw": "13",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "6",
+      "13"
+     ]
+    }
+   ],
+   "rawText": "M1 EN ERKEN 11:00 12 Yaş Erkek Eleme OYUNCU 35 (KLB0) 6 3 11 OYUNCU 36 (KLB1) 2 6 13",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 35 (KLB0)",
+     "playerId": "900035",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900035"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 36 (KLB1)",
+     "playerId": "900036",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900036"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 11,
+      "raw": "11",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 13,
+      "raw": "13",
+      "tiebreak": null
+     },
+     "setNumber": 3,
+     "type": "matchTiebreak"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "11:00"
+  },
+  {
+   "court": "Kort 3",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M12",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 37 (KLB2)",
+     "playerId": "900037",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900037",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "0"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 38 (KLB3)",
+     "playerId": "900038",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900038",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M12 EN ERKEN 11:00 12 Yaş Erkek Eleme OYUNCU 37 (KLB2) 0 0 OYUNCU 38 (KLB3) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 37 (KLB2)",
+     "playerId": "900037",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900037"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 38 (KLB3)",
+     "playerId": "900038",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900038"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "11:00"
+  },
+  {
+   "court": "Kort 4",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M9",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 39 (KLB4)",
+     "playerId": "900039",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900039",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 40 (KLB0)",
+     "playerId": "900040",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900040",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "0"
+     ]
+    }
+   ],
+   "rawText": "M9 EN ERKEN 11:00 12 Yaş Erkek Eleme OYUNCU 39 (KLB4) 6 6 OYUNCU 40 (KLB0) 0 0",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 40 (KLB0)",
+     "playerId": "900040",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900040"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 39 (KLB4)",
+     "playerId": "900039",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900039"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "11:00"
+  },
+  {
+   "court": "Kort 5",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M29",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 41 (KLB1)",
+     "playerId": "900041",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900041",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 42 (KLB2)",
+     "playerId": "900042",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900042",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "1"
+     ]
+    }
+   ],
+   "rawText": "M29 EN ERKEN 11:00 12 Yaş Erkek Eleme OYUNCU 41 (KLB1) 6 6 OYUNCU 42 (KLB2) 1 1",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 42 (KLB2)",
+     "playerId": "900042",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900042"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 41 (KLB1)",
+     "playerId": "900041",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900041"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "11:00"
+  },
+  {
+   "court": "Kort 6",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M30",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 43 (KLB3)",
+     "playerId": "900043",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900043",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 44 (KLB4)",
+     "playerId": "900044",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900044",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "1"
+     ]
+    }
+   ],
+   "rawText": "M30 EN ERKEN 11:00 12 Yaş Erkek Eleme OYUNCU 43 (KLB3) 6 6 OYUNCU 44 (KLB4) 2 1",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 44 (KLB4)",
+     "playerId": "900044",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900044"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 43 (KLB3)",
+     "playerId": "900043",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900043"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "11:00"
+  },
+  {
+   "court": "Kort 7",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M17",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 45 (KLB0)",
+     "playerId": "900045",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900045",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 46 (KLB1)",
+     "playerId": "900046",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900046",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "4"
+     ]
+    }
+   ],
+   "rawText": "M17 EN ERKEN 11:00 12 Yaş Erkek Eleme OYUNCU 45 (KLB0) 6 6 OYUNCU 46 (KLB1) 1 4",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 46 (KLB1)",
+     "playerId": "900046",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900046"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 45 (KLB0)",
+     "playerId": "900045",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900045"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "11:00"
+  },
+  {
+   "court": "Kort 8",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M19",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 47 (KLB2)",
+     "playerId": "900047",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900047",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 48 (KLB3)",
+     "playerId": "900048",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900048",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "2"
+     ]
+    }
+   ],
+   "rawText": "M19 EN ERKEN 11:00 12 Yaş Erkek Eleme OYUNCU 47 (KLB2) 6 6 OYUNCU 48 (KLB3) 1 2",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 48 (KLB3)",
+     "playerId": "900048",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900048"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 47 (KLB2)",
+     "playerId": "900047",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900047"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "11:00"
+  },
+  {
+   "court": "Kort 1",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M4",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 49 (KLB4)",
+     "playerId": "900049",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900049",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "0"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 50 (KLB0)",
+     "playerId": "900050",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900050",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M4 EN ERKEN 12:00 12 Yaş Erkek Eleme OYUNCU 49 (KLB4) 1 0 OYUNCU 50 (KLB0) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 49 (KLB4)",
+     "playerId": "900049",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900049"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 50 (KLB0)",
+     "playerId": "900050",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900050"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "12:00"
+  },
+  {
+   "court": "Kort 2",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M6",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 51 (KLB1)",
+     "playerId": "900051",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900051",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "3"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 52 (KLB2)",
+     "playerId": "900052",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900052",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M6 EN ERKEN 12:00 12 Yaş Erkek Eleme OYUNCU 51 (KLB1) 1 3 OYUNCU 52 (KLB2) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 51 (KLB1)",
+     "playerId": "900051",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900051"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 52 (KLB2)",
+     "playerId": "900052",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900052"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "12:00"
+  },
+  {
+   "court": "Kort 3",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M10",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 53 (KLB3)",
+     "playerId": "900053",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900053",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "0"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 54 (KLB4)",
+     "playerId": "900054",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900054",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M10 EN ERKEN 12:00 12 Yaş Erkek Eleme OYUNCU 53 (KLB3) 2 0 OYUNCU 54 (KLB4) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 53 (KLB3)",
+     "playerId": "900053",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900053"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 54 (KLB4)",
+     "playerId": "900054",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900054"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "12:00"
+  },
+  {
+   "court": "Kort 4",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M25",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 55 (KLB0)",
+     "playerId": "900055",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900055",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 5,
+       "raw": "5",
+       "tiebreak": null
+      },
+      {
+       "games": 8,
+       "raw": "8",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "5",
+      "8"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 56 (KLB1)",
+     "playerId": "900056",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900056",
+     "scoreDetails": [
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      },
+      {
+       "games": 10,
+       "raw": "10",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "3",
+      "7",
+      "10"
+     ]
+    }
+   ],
+   "rawText": "M25 EN ERKEN 12:00 12 Yaş Erkek Eleme OYUNCU 55 (KLB0) 6 5 8 OYUNCU 56 (KLB1) 3 7 10",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 55 (KLB0)",
+     "playerId": "900055",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900055"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 56 (KLB1)",
+     "playerId": "900056",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900056"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 5,
+      "raw": "5",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 8,
+      "raw": "8",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 10,
+      "raw": "10",
+      "tiebreak": null
+     },
+     "setNumber": 3,
+     "type": "matchTiebreak"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "12:00"
+  },
+  {
+   "court": "Kort 5",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M3",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 57 (KLB2)",
+     "playerId": "900057",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900057",
+     "scoreDetails": [
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "7",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 58 (KLB3)",
+     "playerId": "900058",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900058",
+     "scoreDetails": [
+      {
+       "games": 5,
+       "raw": "5",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "5",
+      "3"
+     ]
+    }
+   ],
+   "rawText": "M3 EN ERKEN 12:00 12 Yaş Kadın Eleme OYUNCU 57 (KLB2) 7 6 OYUNCU 58 (KLB3) 5 3",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 58 (KLB3)",
+     "playerId": "900058",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900058"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 57 (KLB2)",
+     "playerId": "900057",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900057"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 5,
+      "raw": "5",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "12:00"
+  },
+  {
+   "court": "Kort 6",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M12",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 59 (KLB4)",
+     "playerId": "900059",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900059",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 10,
+       "raw": "10",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "2",
+      "10"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 60 (KLB0)",
+     "playerId": "900060",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900060",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 8,
+       "raw": "8",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "6",
+      "8"
+     ]
+    }
+   ],
+   "rawText": "M12 EN ERKEN 12:00 12 Yaş Kadın Eleme OYUNCU 59 (KLB4) 6 2 10 OYUNCU 60 (KLB0) 1 6 8",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 60 (KLB0)",
+     "playerId": "900060",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900060"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 59 (KLB4)",
+     "playerId": "900059",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900059"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 10,
+      "raw": "10",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 8,
+      "raw": "8",
+      "tiebreak": null
+     },
+     "setNumber": 3,
+     "type": "matchTiebreak"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "12:00"
+  },
+  {
+   "court": "Kort 7",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M14",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 61 (KLB1)",
+     "playerId": "900061",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900061",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "2"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 62 (KLB2)",
+     "playerId": "900062",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900062",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M14 EN ERKEN 12:00 12 Yaş Erkek Eleme OYUNCU 61 (KLB1) 0 2 OYUNCU 62 (KLB2) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 61 (KLB1)",
+     "playerId": "900061",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900061"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 62 (KLB2)",
+     "playerId": "900062",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900062"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "12:00"
+  },
+  {
+   "court": "Kort 8",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M20",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 63 (KLB3)",
+     "playerId": "900063",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900063",
+     "scoreDetails": [
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "4",
+      "3"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 64 (KLB4)",
+     "playerId": "900064",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900064",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M20 EN ERKEN 12:00 12 Yaş Erkek Eleme OYUNCU 63 (KLB3) 4 3 OYUNCU 64 (KLB4) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 63 (KLB3)",
+     "playerId": "900063",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900063"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 64 (KLB4)",
+     "playerId": "900064",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900064"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "12:00"
+  },
+  {
+   "court": "Kort 1",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M7",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 65 (KLB0)",
+     "playerId": "900065",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900065",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "7"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 66 (KLB1)",
+     "playerId": "900066",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900066",
+     "scoreDetails": [
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      },
+      {
+       "games": 5,
+       "raw": "5",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "4",
+      "5"
+     ]
+    }
+   ],
+   "rawText": "M7 EN ERKEN 13:00 12 Yaş Erkek Eleme OYUNCU 65 (KLB0) 6 7 OYUNCU 66 (KLB1) 4 5",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 66 (KLB1)",
+     "playerId": "900066",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900066"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 65 (KLB0)",
+     "playerId": "900065",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900065"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 5,
+      "raw": "5",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "13:00"
+  },
+  {
+   "court": "Kort 2",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M32",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 67 (KLB2)",
+     "playerId": "900067",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900067",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 68 (KLB3)",
+     "playerId": "900068",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900068",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "0"
+     ]
+    }
+   ],
+   "rawText": "M32 EN ERKEN 13:00 12 Yaş Erkek Eleme OYUNCU 67 (KLB2) 6 6 OYUNCU 68 (KLB3) 0 0",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 68 (KLB3)",
+     "playerId": "900068",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900068"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 67 (KLB2)",
+     "playerId": "900067",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900067"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "13:00"
+  },
+  {
+   "court": "Kort 3",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M23",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 69 (KLB4)",
+     "playerId": "900069",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900069",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 70 (KLB0)",
+     "playerId": "900070",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900070",
+     "scoreDetails": [
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "4",
+      "0"
+     ]
+    }
+   ],
+   "rawText": "M23 EN ERKEN 13:00 12 Yaş Kadın Eleme OYUNCU 69 (KLB4) 6 6 OYUNCU 70 (KLB0) 4 0",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 70 (KLB0)",
+     "playerId": "900070",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900070"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 69 (KLB4)",
+     "playerId": "900069",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900069"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "13:00"
+  },
+  {
+   "court": "Kort 4",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M27",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 71 (KLB1)",
+     "playerId": "900071",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900071",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "2"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 72 (KLB2)",
+     "playerId": "900072",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900072",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M27 EN ERKEN 13:00 12 Yaş Kadın Eleme OYUNCU 71 (KLB1) 1 2 OYUNCU 72 (KLB2) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 71 (KLB1)",
+     "playerId": "900071",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900071"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 72 (KLB2)",
+     "playerId": "900072",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900072"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "13:00"
+  },
+  {
+   "court": "Kort 5",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M16",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 73 (KLB3)",
+     "playerId": "900073",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900073",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 74 (KLB4)",
+     "playerId": "900074",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900074",
+     "scoreDetails": [
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "3",
+      "3"
+     ]
+    }
+   ],
+   "rawText": "M16 EN ERKEN 13:00 12 Yaş Kadın Eleme OYUNCU 73 (KLB3) 6 6 OYUNCU 74 (KLB4) 3 3",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 74 (KLB4)",
+     "playerId": "900074",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900074"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 73 (KLB3)",
+     "playerId": "900073",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900073"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "13:00"
+  },
+  {
+   "court": "Kort 6",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M9",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 75 (KLB0)",
+     "playerId": "900075",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900075",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 76 (KLB1)",
+     "playerId": "900076",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900076",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "3"
+     ]
+    }
+   ],
+   "rawText": "M9 EN ERKEN 13:00 12 Yaş Kadın Eleme OYUNCU 75 (KLB0) 6 6 OYUNCU 76 (KLB1) 1 3",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 76 (KLB1)",
+     "playerId": "900076",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900076"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 75 (KLB0)",
+     "playerId": "900075",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900075"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "13:00"
+  },
+  {
+   "court": "Kort 7",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M10",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 77 (KLB2)",
+     "playerId": "900077",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900077",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 78 (KLB3)",
+     "playerId": "900078",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900078",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "0"
+     ]
+    }
+   ],
+   "rawText": "M10 EN ERKEN 13:00 12 Yaş Kadın Eleme OYUNCU 77 (KLB2) 6 6 OYUNCU 78 (KLB3) 2 0",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 78 (KLB3)",
+     "playerId": "900078",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900078"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 77 (KLB2)",
+     "playerId": "900077",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900077"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "13:00"
+  },
+  {
+   "court": "Kort 8",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M11",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 79 (KLB4)",
+     "playerId": "900079",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900079",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "2"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 80 (KLB0)",
+     "playerId": "900080",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900080",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M11 EN ERKEN 13:00 12 Yaş Kadın Eleme OYUNCU 79 (KLB4) 0 2 OYUNCU 80 (KLB0) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 79 (KLB4)",
+     "playerId": "900079",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900079"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 80 (KLB0)",
+     "playerId": "900080",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900080"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "13:00"
+  },
+  {
+   "court": "Kort 1",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M17",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 81 (KLB1)",
+     "playerId": "900081",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900081",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 82 (KLB2)",
+     "playerId": "900082",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900082",
+     "scoreDetails": [
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "3",
+      "1"
+     ]
+    }
+   ],
+   "rawText": "M17 EN ERKEN 14:00 12 Yaş Kadın Eleme OYUNCU 81 (KLB1) 6 6 OYUNCU 82 (KLB2) 3 1",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 82 (KLB2)",
+     "playerId": "900082",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900082"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 81 (KLB1)",
+     "playerId": "900081",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900081"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "14:00"
+  },
+  {
+   "court": "Kort 2",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M2",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 83 (KLB3)",
+     "playerId": "900083",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900083",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 84 (KLB4)",
+     "playerId": "900084",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900084",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "2"
+     ]
+    }
+   ],
+   "rawText": "M2 EN ERKEN 14:00 12 Yaş Erkek Eleme OYUNCU 83 (KLB3) 6 6 OYUNCU 84 (KLB4) 0 2",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 84 (KLB4)",
+     "playerId": "900084",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900084"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 83 (KLB3)",
+     "playerId": "900083",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900083"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "14:00"
+  },
+  {
+   "court": "Kort 3",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M31",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 85 (KLB0)",
+     "playerId": "900085",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900085",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 15,
+       "raw": "15",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "6",
+      "15"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 86 (KLB1)",
+     "playerId": "900086",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900086",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 13,
+       "raw": "13",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "2",
+      "13"
+     ]
+    }
+   ],
+   "rawText": "M31 EN ERKEN 14:00 12 Yaş Erkek Eleme OYUNCU 85 (KLB0) 0 6 15 OYUNCU 86 (KLB1) 6 2 13",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 86 (KLB1)",
+     "playerId": "900086",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900086"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 85 (KLB0)",
+     "playerId": "900085",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900085"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 15,
+      "raw": "15",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 13,
+      "raw": "13",
+      "tiebreak": null
+     },
+     "setNumber": 3,
+     "type": "matchTiebreak"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "14:00"
+  },
+  {
+   "court": "Kort 4",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M8",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 87 (KLB2)",
+     "playerId": "900087",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900087",
+     "scoreDetails": [
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "3",
+      "1"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 88 (KLB3)",
+     "playerId": "900088",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900088",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M8 EN ERKEN 14:00 12 Yaş Kadın Eleme OYUNCU 87 (KLB2) 3 1 OYUNCU 88 (KLB3) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 87 (KLB2)",
+     "playerId": "900087",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900087"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 88 (KLB3)",
+     "playerId": "900088",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900088"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "14:00"
+  },
+  {
+   "court": "Kort 5",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M28",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 89 (KLB4)",
+     "playerId": "900089",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900089",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "0"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 90 (KLB0)",
+     "playerId": "900090",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900090",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M28 EN ERKEN 14:00 12 Yaş Kadın Eleme OYUNCU 89 (KLB4) 1 0 OYUNCU 90 (KLB0) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 89 (KLB4)",
+     "playerId": "900089",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900089"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 90 (KLB0)",
+     "playerId": "900090",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900090"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "14:00"
+  },
+  {
+   "court": "Kort 6",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M22",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 91 (KLB1)",
+     "playerId": "900091",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900091",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "0"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 92 (KLB2)",
+     "playerId": "900092",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900092",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M22 EN ERKEN 14:00 12 Yaş Kadın Eleme OYUNCU 91 (KLB1) 0 0 OYUNCU 92 (KLB2) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 91 (KLB1)",
+     "playerId": "900091",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900091"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 92 (KLB2)",
+     "playerId": "900092",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900092"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "14:00"
+  },
+  {
+   "court": "Kort 7",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M29",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 93 (KLB3)",
+     "playerId": "900093",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900093",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 94 (KLB4)",
+     "playerId": "900094",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900094",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "1"
+     ]
+    }
+   ],
+   "rawText": "M29 EN ERKEN 14:00 12 Yaş Kadın Eleme OYUNCU 93 (KLB3) 6 6 OYUNCU 94 (KLB4) 0 1",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 94 (KLB4)",
+     "playerId": "900094",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900094"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 93 (KLB3)",
+     "playerId": "900093",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900093"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "14:00"
+  },
+  {
+   "court": "Kort 8",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M26",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 95 (KLB0)",
+     "playerId": "900095",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900095",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "2"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 96 (KLB1)",
+     "playerId": "900096",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900096",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M26 EN ERKEN 14:00 12 Yaş Kadın Eleme OYUNCU 95 (KLB0) 2 2 OYUNCU 96 (KLB1) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 95 (KLB0)",
+     "playerId": "900095",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900095"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 96 (KLB1)",
+     "playerId": "900096",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900096"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "14:00"
+  },
+  {
+   "court": "Kort 1",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M16",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 97 (KLB2)",
+     "playerId": "900097",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900097",
+     "scoreDetails": [
+      {
+       "games": 5,
+       "raw": "5",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "5",
+      "2"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 98 (KLB3)",
+     "playerId": "900098",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900098",
+     "scoreDetails": [
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "7",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M16 EN ERKEN 15:00 12 Yaş Erkek Eleme OYUNCU 97 (KLB2) 5 2 OYUNCU 98 (KLB3) 7 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 97 (KLB2)",
+     "playerId": "900097",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900097"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 98 (KLB3)",
+     "playerId": "900098",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900098"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 5,
+      "raw": "5",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "15:00"
+  },
+  {
+   "court": "Kort 2",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M5",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 99 (KLB4)",
+     "playerId": "900099",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900099",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 100 (KLB0)",
+     "playerId": "900100",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900100",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "3"
+     ]
+    }
+   ],
+   "rawText": "M5 EN ERKEN 15:00 12 Yaş Erkek Eleme OYUNCU 99 (KLB4) 6 6 OYUNCU 100 (KLB0) 1 3",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 100 (KLB0)",
+     "playerId": "900100",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900100"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 99 (KLB4)",
+     "playerId": "900099",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900099"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "15:00"
+  },
+  {
+   "court": "Kort 3",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M15",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 101 (KLB1)",
+     "playerId": "900101",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900101",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 102 (KLB2)",
+     "playerId": "900102",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900102",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "4"
+     ]
+    }
+   ],
+   "rawText": "M15 EN ERKEN 15:00 12 Yaş Kadın Eleme OYUNCU 101 (KLB1) 6 6 OYUNCU 102 (KLB2) 0 4",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 102 (KLB2)",
+     "playerId": "900102",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900102"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 101 (KLB1)",
+     "playerId": "900101",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900101"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "15:00"
+  },
+  {
+   "court": "Kort 4",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M18",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 103 (KLB3)",
+     "playerId": "900103",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900103",
+     "scoreDetails": [
+      {
+       "games": 4,
+       "raw": "4",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "4",
+      "3"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 104 (KLB4)",
+     "playerId": "900104",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900104",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M18 EN ERKEN 15:00 12 Yaş Erkek Eleme OYUNCU 103 (KLB3) 4 3 OYUNCU 104 (KLB4) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 103 (KLB3)",
+     "playerId": "900103",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900103"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 104 (KLB4)",
+     "playerId": "900104",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900104"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 4,
+      "raw": "4",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "15:00"
+  },
+  {
+   "court": "Kort 5",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M14",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 105 (KLB0)",
+     "playerId": "900105",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900105",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "0",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 106 (KLB1)",
+     "playerId": "900106",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900106",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 10,
+       "raw": "10",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "6",
+      "10"
+     ]
+    }
+   ],
+   "rawText": "M14 EN ERKEN 15:00 12 Yaş Kadın Eleme OYUNCU 105 (KLB0) 6 0 6 OYUNCU 106 (KLB1) 1 6 10",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 105 (KLB0)",
+     "playerId": "900105",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900105"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 106 (KLB1)",
+     "playerId": "900106",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900106"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 10,
+      "raw": "10",
+      "tiebreak": null
+     },
+     "setNumber": 3,
+     "type": "matchTiebreak"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "15:00"
+  },
+  {
+   "court": "Kort 6",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M31",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 107 (KLB2)",
+     "playerId": "900107",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900107",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6 2",
+       "tiebreak": 2
+      }
+     ],
+     "scores": [
+      "2",
+      "6 2"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 108 (KLB3)",
+     "playerId": "900108",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900108",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 7,
+       "raw": "7",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "7"
+     ]
+    }
+   ],
+   "rawText": "M31 EN ERKEN 15:00 12 Yaş Kadın Eleme OYUNCU 107 (KLB2) 2 6 2 OYUNCU 108 (KLB3) 6 7",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 107 (KLB2)",
+     "playerId": "900107",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900107"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 108 (KLB3)",
+     "playerId": "900108",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900108"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6 2",
+      "tiebreak": 2
+     },
+     "p2": {
+      "games": 7,
+      "raw": "7",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "15:00"
+  },
+  {
+   "court": "Kort 7",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M32",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 109 (KLB4)",
+     "playerId": "900109",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900109",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "0"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 110 (KLB0)",
+     "playerId": "900110",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900110",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M32 EN ERKEN 15:00 12 Yaş Kadın Eleme OYUNCU 109 (KLB4) 0 0 OYUNCU 110 (KLB0) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 109 (KLB4)",
+     "playerId": "900109",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900109"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 110 (KLB0)",
+     "playerId": "900110",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900110"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "15:00"
+  },
+  {
+   "court": "Kort 8",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M30",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 111 (KLB1)",
+     "playerId": "900111",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900111",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "0"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 112 (KLB2)",
+     "playerId": "900112",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900112",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M30 EN ERKEN 15:00 12 Yaş Kadın Eleme OYUNCU 111 (KLB1) 1 0 OYUNCU 112 (KLB2) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 111 (KLB1)",
+     "playerId": "900111",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900111"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 112 (KLB2)",
+     "playerId": "900112",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900112"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": "15:00"
+  },
+  {
+   "court": "Kort 1",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M21",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 113 (KLB3)",
+     "playerId": "900113",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900113",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 114 (KLB4)",
+     "playerId": "900114",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900114",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "2"
+     ]
+    }
+   ],
+   "rawText": "M21 MÜTEAKİP 12 Yaş Erkek Eleme OYUNCU 113 (KLB3) 6 6 OYUNCU 114 (KLB4) 2 2",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 114 (KLB4)",
+     "playerId": "900114",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900114"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 113 (KLB3)",
+     "playerId": "900113",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900113"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": null
+  },
+  {
+   "court": "Kort 2",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Kadın",
+   "isDouble": false,
+   "matchCode": "M19",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 115 (KLB0)",
+     "playerId": "900115",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900115",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 116 (KLB1)",
+     "playerId": "900116",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900116",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "2"
+     ]
+    }
+   ],
+   "rawText": "M19 MÜTEAKİP 12 Yaş Kadın Eleme OYUNCU 115 (KLB0) 6 6 OYUNCU 116 (KLB1) 1 2",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 116 (KLB1)",
+     "playerId": "900116",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900116"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 115 (KLB0)",
+     "playerId": "900115",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900115"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": null
+  },
+  {
+   "court": "Kort 3",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M24",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 117 (KLB2)",
+     "playerId": "900117",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900117",
+     "scoreDetails": [
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "0",
+      "0"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 118 (KLB3)",
+     "playerId": "900118",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900118",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M24 MÜTEAKİP 12 Yaş Erkek Eleme OYUNCU 117 (KLB2) 0 0 OYUNCU 118 (KLB3) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 117 (KLB2)",
+     "playerId": "900117",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900117"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 118 (KLB3)",
+     "playerId": "900118",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900118"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": null
+  },
+  {
+   "court": "Kort 4",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M26",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 119 (KLB4)",
+     "playerId": "900119",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900119",
+     "scoreDetails": [
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      },
+      {
+       "games": 3,
+       "raw": "3",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "3",
+      "3"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 120 (KLB0)",
+     "playerId": "900120",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900120",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M26 MÜTEAKİP 12 Yaş Erkek Eleme OYUNCU 119 (KLB4) 3 3 OYUNCU 120 (KLB0) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 119 (KLB4)",
+     "playerId": "900119",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900119"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 120 (KLB0)",
+     "playerId": "900120",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900120"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 3,
+      "raw": "3",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": null
+  },
+  {
+   "court": "Kort 5",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M27",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 121 (KLB1)",
+     "playerId": "900121",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900121",
+     "scoreDetails": [
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      },
+      {
+       "games": 1,
+       "raw": "1",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "1",
+      "1"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 122 (KLB2)",
+     "playerId": "900122",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900122",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    }
+   ],
+   "rawText": "M27 MÜTEAKİP 12 Yaş Erkek Eleme OYUNCU 121 (KLB1) 1 1 OYUNCU 122 (KLB2) 6 6",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 121 (KLB1)",
+     "playerId": "900121",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900121"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 122 (KLB2)",
+     "playerId": "900122",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900122"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 1,
+      "raw": "1",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": null
+  },
+  {
+   "court": "Kort 6",
+   "date": "05.12.2026",
+   "dayId": "1",
+   "dayName": "Cumartesi",
+   "event": "12 Yaş Erkek",
+   "isDouble": false,
+   "matchCode": "M28",
+   "players": [
+    {
+     "isTeam": false,
+     "isWinner": true,
+     "name": "OYUNCU 123 (KLB3)",
+     "playerId": "900123",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900123",
+     "scoreDetails": [
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      },
+      {
+       "games": 6,
+       "raw": "6",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "6",
+      "6"
+     ]
+    },
+    {
+     "isTeam": false,
+     "isWinner": false,
+     "name": "OYUNCU 124 (KLB4)",
+     "playerId": "900124",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900124",
+     "scoreDetails": [
+      {
+       "games": 2,
+       "raw": "2",
+       "tiebreak": null
+      },
+      {
+       "games": 0,
+       "raw": "0",
+       "tiebreak": null
+      }
+     ],
+     "scores": [
+      "2",
+      "0"
+     ]
+    }
+   ],
+   "rawText": "M28 MÜTEAKİP 12 Yaş Erkek Eleme OYUNCU 123 (KLB3) 6 6 OYUNCU 124 (KLB4) 2 0",
+   "result": {
+    "loser": {
+     "name": "OYUNCU 124 (KLB4)",
+     "playerId": "900124",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900124"
+    },
+    "type": "completed",
+    "winner": {
+     "name": "OYUNCU 123 (KLB3)",
+     "playerId": "900123",
+     "playerUrl": "https://www.ikort.com.tr/oyuncu-profil/900123"
+    }
+   },
+   "sets": [
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 2,
+      "raw": "2",
+      "tiebreak": null
+     },
+     "setNumber": 1,
+     "type": "set"
+    },
+    {
+     "p1": {
+      "games": 6,
+      "raw": "6",
+      "tiebreak": null
+     },
+     "p2": {
+      "games": 0,
+      "raw": "0",
+      "tiebreak": null
+     },
+     "setNumber": 2,
+     "type": "set"
+    }
+   ],
+   "stage": "Eleme",
+   "startTime": null
+  }
+ ]
+}

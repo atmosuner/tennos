@@ -114,6 +114,28 @@ non-FERDI abbreviation seen in that club's matches.
 **Backfilled players.** Players missing from the directory are added from match data
 (`backfill_missing_players`). Their `gender` = the majority of the singles events they played.
 
+## Identity report (`work/identity_check.py`)
+
+Counts anomalies in `tennos.db`; changes nothing. The daily refresh runs it after the upload
+(report only) and puts the table in the step summary. Locally:
+`python3 work/identity_check.py --show 20`.
+
+| Check | Meaning | 15 Dec 2026 |
+|---|---|---|
+| `self_match` | winner = loser | 0 |
+| `missing_side` | completed/retired singles with one side unknown (W.O. "M Galibi" excluded) | 0 |
+| `p1_not_a_side` | `p1_id` is neither side (score orientation would break) | 0 |
+| `unknown_player` | a match side missing from `players` | 0 |
+| `too_old` | played an age group younger than match year − birth year | 1 |
+| `two_genders` | one player in both boys' and girls' events | 6 |
+| `same_name_birth` | two ids, same folded name and birth year, never in the same tournament | 45 pairs |
+
+`same_name_birth` candidates are possible duplicate identities: one child under two ids, with
+the rating split in two. Some look like that (same club, consecutive periods), others are
+namesakes. İ-KORT ids are not merged automatically; that is an owner decision per pair.
+Limits (`THRESHOLDS`) are the first-run counts plus a little room, so only new problems
+show as `OVER`.
+
 ## Klasman puanı
 
 **Source.** `scrape_klasman_puan.py` → `klasman_puan`, keyed by `player_id, year, week, type`.

@@ -20,7 +20,7 @@ match-level data. **Python standard library only**; JS has no build step.
 | Elo, ranks, Analiz model, Elo raporu, every backtest decision | `docs/ELO_MODEL.md` |
 | Screens (rankings, profile, compare, Analiz, tournament), theming, tooltips | `docs/UI.md` |
 | Groq features, prompt/model governance | `docs/AI_ANALYSIS.md` |
-| CI, Pages/worker/D1 deploy, **backups and restore**, "when you change X" | `docs/DEPLOYMENT.md` |
+| CI, Pages/worker/D1 deploy, **backups and restore**, monitoring, "when you change X" | `docs/DEPLOYMENT.md` |
 | Birth-date privacy, secrets, worker exposure | `docs/SECURITY.md` |
 | Test suite and gaps | `docs/TESTING.md` |
 
@@ -32,6 +32,9 @@ python3 work/refresh_current.py --no-ssl-verify   # local incremental refresh (C
 python3 work/serve.py                             # local API + SPA on :8001
 python3 work/check_outputs.py --counts outputs/tennos.db
 python3 work/release_backup.py list               # dated data backups (restore: docs/DEPLOYMENT.md)
+python3 work/backtest.py --grid KAPPA=1.2,1.4     # Elo constant backtest on a temp DB copy
+python3 work/identity_check.py --show 20          # identity anomaly report
+python3 work/health_check.py live                 # site / worker / D1 freshness
 npx wrangler deploy                               # worker (CI does it on push of worker/dbcore/wrangler.toml)
 ```
 
@@ -43,15 +46,16 @@ npx wrangler deploy                               # worker (CI does it on push o
    those guards (`check_outputs.py`, `release_backup.py`, the upload conditions). Take a local
    copy before risky manual work.
 2. **Birth dates: formula only.** Only `build_ratings.py` and `scrape_birth_dates.py` read
-   `outputs/birth_dates.json`. Show birth *year* only. Never commit or upload the plain file;
+   `outputs/birth_dates.json` (`backtest.py` passes it to build_ratings and prints log-loss
+   only). Show birth *year* only. Never commit or upload the plain file;
    the release copy is encrypted (`docs/SECURITY.md`; one known back-calculation gap,
    accepted).
 3. **Elo constants and algorithm are backtest-chosen owner decisions.** Don't change them
-   because an alternative "looks better"; backtest (fit older, test last 6 months) and record
-   the result in `docs/ELO_MODEL.md`.
+   because an alternative "looks better"; backtest (`work/backtest.py`: fit older, test last
+   6 months) and record the result in `docs/ELO_MODEL.md`.
 4. **Python ↔ JS mirrors stay identical**: `ELO_RPT`, `MU*`, same-day order, endpoints
    (serve.py `/api/*` ↔ dbcore.js/dbApi). `tests/test_mirrors.py` checks the constants and
-   the order.
+   the order; `tests/test_matchup_e2e.py` runs matchup/h2h/common end to end on one DB.
 5. **No leakage in predictions.** Analiz for a started tournament uses `asof` (histories cut
    before the tournament's first match, ratings aged to that day).
 6. **Determinism.** `match_id` is a hash of stable fields (manual: `manual|…`). Ratings are
@@ -65,6 +69,9 @@ npx wrangler deploy                               # worker (CI does it on push o
 | Change | Also |
 |---|---|
 | `work/web/dbcore.js` | tests; worker deploy (CI); bump `dbcore.js?v=` in index.html |
+| `work/web/aiprompt.js` (profile AI prompt) | worker deploy (CI); bump `aiprompt.js?v=` in index.html |
+| a worker AI endpoint | build the prompt in the worker; never forward client text (`tests/test_ops.py`) |
+| a scraper parser | `tests/test_scrapers.py`; regenerate the golden file only if intended (`docs/TESTING.md`) |
 | shape of a web DB (column/table/index) | bump `DB_SCHEMA_VER` in index.html |
 | D1 tables/keys | expect a full D1 load (a whole free-plan day of writes) |
 | an Elo / matchup constant | backtest, update mirrors + `docs/ELO_MODEL.md` |

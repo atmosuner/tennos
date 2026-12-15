@@ -1,15 +1,15 @@
 // Cloudflare Worker — Groq proxy for the Kortex AI evaluation feature.
 //
 // Holds the Groq key server-side (as a Secret env var GROQ_API_KEY) so it never
-// ships to the browser. The static site POSTs {prompt} here; the Worker forwards
-// a fixed model/params request to Groq and returns the response.
+// ships to the browser. Every prompt is built here from fixed templates (/ai/compare from
+// numbers, /ai/profile from D1): no endpoint forwards prompt text from the client.
 //
-// Deploy: paste into the Cloudflare Worker editor, then add the secret:
-//   Settings -> Variables and Secrets -> Add -> Secret -> GROQ_API_KEY = <your-key>
+// Deploy: CI (.github/workflows/deploy-worker.yml) or `npx wrangler deploy`.
 //
 // Origin allowlist blocks other websites from spending your Groq quota.
 
 import "./web/dbcore.js"; // defines globalThis.makeDbCore / dbCoreCall / DB_CORE_ROUTES
+import "./web/aiprompt.js"; // defines globalThis.buildProfilePrompt
 
 const ALLOWED = new Set([
   "https://atmosuner.github.io",
@@ -97,6 +97,33 @@ async function aiCompare(req, env, ctx, cors) {
   if (!g.ok || !text) return new Response(JSON.stringify({ error: { message: d?.error?.message || ("groq " + g.status) } }), { status: g.status === 429 ? 429 : 502, headers: { ...cors, "Content-Type": "application/json" } });
   ctx.waitUntil(cache.put(key, new Response(JSON.stringify({ text }), { headers: { "Cache-Control": "public, max-age=86400" } })));
   return send(text, false);
+}
+
+// ---- /ai/profile: profile "Değerlendir" ----
+// Body {id}. Reads the player from D1 with the same dbcore route the site uses and builds the
+// prompt with the same aiprompt.js, so the text equals what the profile shows under
+// "Promptu Kopyala". Cached for a day per hash of the prompt (= per player per data version).
+async function aiProfile(req, env, ctx, cors) {
+  const out = (o, status) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  let body; try { body = await req.json(); } catch { body = null; }
+  const id = Number(body && body.id);
+  if (!Number.isInteger(id) || id <= 0) return out({ error: { message: "id required" } }, 400);
+  const core = globalThis.makeDbCore({ all: async (sql, p) => (await env.DB.prepare(sql).bind(...p).all()).results });
+  let d; try { d = await globalThis.dbCoreCall(core, ["player", String(id)], {}); }
+  catch (e) { return out({ error: { message: String(e && e.message || e) } }, 500); }
+  if (!d || d.error) return out({ error: { message: "oyuncu bulunamadı" } }, 404);
+  const prompt = globalThis.buildProfilePrompt(id, d);
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(MODEL + prompt)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const key = new Request("https://ai-cache.kortex/profile/" + hash), cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return out({ text: (await hit.json()).text, cached: true, model: MODEL }, 200);
+  const g = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_API_KEY }, body: groqBody(prompt, 1500) });
+  const r = await g.json().catch(() => ({}));
+  const text = r?.choices?.[0]?.message?.content;
+  if (!g.ok || !text) return out({ error: { message: r?.error?.message || ("groq " + g.status) } }, g.status === 429 ? 429 : 502);
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify({ text }), { headers: { "Cache-Control": "public, max-age=86400" } })));
+  return out({ text, cached: false, model: MODEL }, 200);
 }
 
 // ---- ikort entry lists (Analiz screen) ----
@@ -255,8 +282,8 @@ export default {
 
     // Per-IP rate limits. The Origin check above stops other websites, not scripts (anyone
     // can send an Origin header), so this caps what one client can spend of the Groq quota
-    // (1000/day; every POST is a Groq call: /ai/compare and the profile's legacy free-prompt
-    // POST /) or fetch from ikort through us. /db/* is edge-cached and D1-bounded: not limited.
+    // (1000/day; every POST may be a Groq call: /ai/compare, /ai/profile) or fetch from ikort
+    // through us. /db/* is edge-cached and D1-bounded: not limited.
     // Counter = a per-IP, per-minute entry in the colo's edge cache (approximate, not atomic;
     // Cloudflare's rate-limit binding was tried and never limited on this account, Dec 2026).
     {
@@ -380,19 +407,10 @@ export default {
     }
 
     if (req.method !== "POST") return json({ error: { message: "method not allowed" } }, 405);
-    if (new URL(req.url).pathname === "/ai/compare") return aiCompare(req, env, ctx, cors);
-
-    let body;
-    try { body = await req.json(); } catch { return json({ error: { message: "bad json" } }, 400); }
-    const prompt = (body && typeof body.prompt === "string") ? body.prompt.slice(0, 8000) : "";
-    if (!prompt) return json({ error: { message: "prompt required" } }, 400);
-
-    const groq = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_API_KEY },
-      body: groqBody(prompt, 1500),
-    });
-    const text = await groq.text();
-    return new Response(text, { status: groq.status, headers: { ...cors, "Content-Type": "application/json" } });
+    const path = new URL(req.url).pathname;
+    if (path === "/ai/compare") return aiCompare(req, env, ctx, cors);
+    if (path === "/ai/profile") return aiProfile(req, env, ctx, cors);
+    // The old free-prompt POST / was removed (Dec 2026): it let anyone spend the Groq key.
+    return json({ error: { message: "not found" } }, 404);
   },
 };

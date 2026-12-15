@@ -13,9 +13,9 @@ outputs/ ──build_db.py──▶ outputs/tennos.db ◀── scrape_klasman_*
  work/web/tennos-web.db.gz   Cloudflare D1 "tennos"
  work/web/tennos-web-detail.db.gz        │
           │               worker kortex-groq: /db/* (runs dbcore.js on D1, edge cache)
-          │                               /ikort/* (CORS proxy) · /ai/compare, POST / (Groq)
+          │                               /ikort/* (CORS proxy) · /ai/compare, /ai/profile (Groq)
           ▼                   ▼
-   GitHub Pages SPA (index.html + dbcore.js + sql.js from CDN)
+   GitHub Pages SPA (index.html + dbcore.js + aiprompt.js + sql.js from CDN)
 ```
 
 ## Components

@@ -111,7 +111,8 @@ class BirthDatePrivacy(unittest.TestCase):
     Known gap (docs/SECURITY.md): exact dates can be back-calculated from a newcomer's
     first rating_before; the owner accepted it (Dec 2026)."""
 
-    ALLOWED = {"build_ratings.py", "scrape_birth_dates.py", "refresh_current.py"}
+    ALLOWED = {"build_ratings.py", "scrape_birth_dates.py", "refresh_current.py",
+               "backtest.py"}  # backtest: passes the path to build_ratings, prints log-loss only
 
     def test_only_formula_reads_birth_dates(self):
         for p in list(WORK.glob("*.py")) + list((WORK / "web").glob("*.js")) + [WORK / "web" / "index.html",

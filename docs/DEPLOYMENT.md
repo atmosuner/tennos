@@ -6,7 +6,7 @@
 |---|---|---|
 | Static site (`work/web/`) | GitHub Pages, https://atmosuner.github.io/tennos/ | `deploy-pages.yml` on every push to main (+ triggered by the daily refresh) |
 | Web DBs (`work/web/*.db.gz`) | committed to main | daily refresh commits them |
-| Worker `kortex-groq` (`work/cloudflare-worker.js` + bundled `work/web/dbcore.js`) | Cloudflare, account bahadiruner82 | `deploy-worker.yml` on push touching those files, or `npx wrangler deploy` |
+| Worker `kortex-groq` (`work/cloudflare-worker.js` + bundled `work/web/dbcore.js`, `work/web/aiprompt.js`) | Cloudflare, account bahadiruner82 | `deploy-worker.yml` on push touching those files, or `npx wrangler deploy` |
 | D1 `tennos` | Cloudflare | daily refresh (`sync_d1.py diff` → `wrangler d1 execute`) |
 | `outputs.tar.gz`, `birth_dates.json.enc`, `d1-synced.db.gz` | release `outputs-data` | daily refresh |
 | dated backups | release `outputs-backup` | daily refresh (`work/release_backup.py`) |
@@ -39,6 +39,22 @@
    - `birth_dates.json.enc` is replaced only if it has ≥ `BD_PREV_COUNT` entries and decrypts
      back to the identical file.
    - Prune: per name, keep the newest 14 dated copies plus every 1st-of-month copy.
+9. **Freshness and identity** (last, so it never blocks the upload).
+   - `work/identity_check.py`: report only (`|| true`), table in the step summary
+     (`PIPELINE.md`).
+   - `work/health_check.py data`: fails the run when the newest match is over 21 days old,
+     i.e. the scrapers may have stopped finding matches although nothing errored.
+
+## Monitoring (`.github/workflows/health.yml`, 07:00 UTC)
+
+`work/health_check.py live` checks:
+- the Pages site answers and loads `dbcore.js`;
+- the worker answers `/db/*` from D1;
+- D1's data version (`meta.version`, set by each refresh) is at most 36 h old.
+
+Any failure fails the workflow. GitHub then e-mails the owner, as it does for a failed daily
+refresh. Run it by hand with `python3 work/health_check.py live`. There is no other alerting
+service.
 
 **Local copy.** Take one before risky manual work:
 `gh release download outputs-data --dir ~/tennos-backups/$(date +%F)`, then write SHA256 sums.
@@ -69,6 +85,7 @@ and redeploy.
 | Change | Also do |
 |---|---|
 | `work/web/dbcore.js` | worker deploy (CI does it); bump `dbcore.js?v=` in index.html |
+| `work/web/aiprompt.js` (profile AI prompt) | worker deploy (CI does it); bump `aiprompt.js?v=` in index.html |
 | web DB shape (column/table/index) | bump `DB_SCHEMA_VER` in index.html |
 | D1 table shape or keys | expect a full D1 load (millions of rows = a free-plan day) |
 | `cloudflare-worker.js` / `wrangler.toml` | worker deploy (CI does it) |
