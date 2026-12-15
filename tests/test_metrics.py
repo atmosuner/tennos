@@ -61,6 +61,26 @@ class Definitions(unittest.TestCase):
     def test_klasman_rank(self):
         self.assertEqual(km("M.klasmanRank(31,[40,31,31,20,50])"), {"rank": 3, "total": 5})
 
+    def test_klasman_simulator(self):
+        # best-6 rule: full slots replace the lowest (2); a result not above it changes nothing
+        self.assertEqual(km("M.simNew(31,[7,7,6,6,3,2],2+9)"), 40)
+        self.assertEqual(km("M.simNew(31,[7,7,6,6,3,2],2)"), 31)
+        self.assertEqual(km("M.simNew(31,[7,7,6,6,3,2],1+6)"), 36)
+        self.assertEqual(km("M.simNew(20,[7,7,6],5)"), 25)  # free slot: added
+        j = {"rows": [
+            {"type": "header", "cells": ["Klasman Puan Detayları"]},
+            {"type": "header", "cells": ["Haftasonu Turnuvaları Puanları"]},
+            {"type": "data", "cells": ["", "26-11-2026 (48)", "12 Yaş Haftasonu Turnuvası", "K", "Haftasonu-A", "7", "0"], "counted": True},
+            {"type": "data", "cells": ["", "03-09-2026 (36)", "12 Yaş Haftasonu Turnuvası", "K", "Haftasonu-A", "0", "0"], "counted": False},
+            {"type": "header", "cells": ["Kendi Yaş Grubu Puanları"]},
+            {"type": "data", "cells": ["", "19-01-2026 (04)", "12 Yaş Kış Kupası", "K", "Kategori 1", "2", "0"], "counted": True},
+            {"type": "header", "cells": ["Çift Yaş Grubu Puanları"]},
+            {"type": "data", "cells": ["", "19-01-2026 (04)", "Çift", "K", "Kategori 1", "5", "0"], "counted": True},
+        ]}
+        d = km("M.simDetail(%s)" % json.dumps(j))
+        self.assertEqual([(x["pts"], x["counted"], x["wk"]) for x in d], [(7, True, "48"), (0, False, "36"), (2, True, "04")])
+        self.assertEqual(d[0]["day"], km("M.dayOf('26.11.2026')"))
+
     def test_window_bands_upsets(self):
         rows = [row("01.06.2026", 1, 1800, 1810, 1),               # outside the 3-month window
                 row("01.11.2026", 1, 1810, 1840, 2, exp=0.3),      # opp +100 -> strong band, upset

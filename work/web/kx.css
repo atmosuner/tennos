@@ -114,6 +114,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 .inset{background:var(--inset);border-radius:12px;padding:14px 16px}
 .hd{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
 .grid-auto{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.grid-wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:16px}
 .cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
 .cols>.c-main{flex:1 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px}
 .cols>.c-side{flex:0 1 380px;min-width:0;display:flex;flex-direction:column;gap:24px}

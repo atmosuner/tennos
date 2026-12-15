@@ -1271,13 +1271,157 @@
     el.insertAdjacentHTML('afterbegin', html);
   }
 
+  // ---------- GELECEK: Sıralama simülatörü (F-304, 12 yaş) ----------
+  // TTF Performans Genel Klasman Sistemi, 12 yaş, elemeden giriş: [eleme puanı, [[tur, eleme, tur puanı]]].
+  // Checked against the 2026 KLASMAN_12 weekly lists (design/reference gen_sim2). 14 yaş not verified.
+  const SIM12 = {
+    'Kat.1': [2, [['Elemede elenir', 0, 0], ['Ana tablo 1. tur', 2, 0], ['Son 16', 2, 9], ['Çeyrek final', 2, 13], ['Yarı final', 2, 21], ['Final', 2, 28], ['Şampiyon', 2, 34]]],
+    'Kat.2': [1, [['Elemede elenir', 0, 0], ['Ana tablo 1. tur', 1, 0], ['Son 16', 1, 6], ['Çeyrek final', 1, 8], ['Yarı final', 1, 13], ['Final', 1, 21], ['Şampiyon', 1, 25]]],
+  };
+  const SIM_WE = [[13, 11, 9, 7], [12, 10, 8, 6], [11, 9, 7, 5], [10, 8, 6, 4], [9, 7, 5, 3], [8, 6, 4, 2], [7, 5, 3, 1], [0, 0, 0, 0]];
+  const SIM_SLOTS = 6;
+  const dsd = day => M.dlong(day).replace(/ \d{4}$/, '');
+  const simNew = M.simNew, simDetail = M.simDetail;
+  async function simFetch(id) {
+    const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    const r = await fetch(local ? `/api/ikort/${id}/klasman` : `${AI_PROXY_URL}/ikort/${id}/klasman`);
+    const j = await r.json(); if (j.error) throw new Error(j.error); return j;
+  }
+  async function simulator(q) {
+    const s = ++seq; q = q || {};
+    const id = +(q.id || K.store.mine), hedef = +(q.h || 200);
+    const band = K.future('F-304', 'Kullanıma sunulmadı. Puan tablosu ve sayma kuralı (son 52 haftada en iyi 6 tekler sonucu) 2026 talimatından; açılış için listelerin ≥%95\'inin yeniden üretilmesi ve sahip onayı bekleniyor. Tahmini sıra, son haftanın gerçek klasman listesinden hesaplanır.');
+    if (!id) { set(band + K.empty('Oyuncu seçilmedi', 'Simülatör seçtiğiniz oyuncunun klasman puanıyla çalışır.', '<a class="btn-acc" href="#/">Oyuncunuzu seçin</a>')); return; }
+    set(band + K.skelCard(8));
+    let d; try { d = await K.player(id); } catch (e) { if (live(s)) set(band + K.errBox('Oyuncu verisi alınamadı.', 'route()')); return; }
+    if (!live(s)) return;
+    const kl = klasmanOf(d), first = esc(d.name.split(' ')[0]);
+    const hd = header(`${esc(d.name.toLocaleUpperCase('tr'))} · KLASMAN ${kl ? kl.ag : 12} YAŞ`, 'Sıralama simülatörü', '');
+    if (!kl) { set(band + hd + K.empty('Klasman puanı yok', `${first} için 12 yaş klasman listesinde puan bulunmuyor.`)); return; }
+    if (kl.type !== 'KLASMAN_12') { set(band + hd + K.empty('Tablo doğrulanmadı', '14 yaş puan tablosu henüz yayınlanan listelerle doğrulanmadı; simülatör şimdilik yalnızca 12 yaş için çalışır.')); return; }
+    let det = null; try { det = simDetail(await simFetch(id)); } catch (e) { det = null; }
+    if (!live(s)) return;
+    const C = det ? det.filter(x => x.counted) : null, cPts = C ? C.map(x => x.pts) : [];
+    const sumC = cPts.reduce((a, b) => a + b, 0), exact = C && sumC === kl.puan;
+    const base = kl.puan, lo = C && C.length >= SIM_SLOTS ? Math.min(...cPts) : 0;
+    const exp = C && C.length ? C.slice().sort((a, b) => a.day - b.day)[0] : null, expDay = exp ? exp.day + 364 : null;
+    const rows = {}; Object.entries(SIM12).forEach(([k, [, L]]) => { rows[k] = L.map(([n, e, t]) => { const np = C ? simNew(base, cPts, e + t) : base + e + t; return { n, e, t, np, g: np - base }; }); });
+    const uniq = [...new Set(Object.values(rows).flat().map(r => r.np).concat(base))];
+    const ranks = {}; await Promise.all(uniq.map(async v => { const r = await K.klasmanRank(kl.type, kl.year, kl.week, d.gender, v); ranks[v] = r && r.rank ? r : null; }));
+    if (!live(s)) return;
+    const rk = v => ranks[v] ? '#' + M.intTR(ranks[v].rank) : '—', tot = (ranks[base] || {}).total;
+    const need = k => { const r = rows[k].find(r => ranks[r.np] && ranks[r.np].rank <= hedef); return r ? r.n : null; };
+    const n1 = need('Kat.1'), n2 = need('Kat.2');
+    const tbl = k => `<section class="card p24" style="gap:10px"><div class="hd"><h2 class="h2">${k} · elemeden giriş</h2><span class="small muted">eleme puanı ${SIM12[k][0]}</span></div>
+      <div class="tbl-wrap"><table class="t"><thead><tr><th>Ulaşılan tur</th><th class="r">Eleme + tur</th><th class="r">Net artış</th><th class="r">Yeni puan</th><th class="r">Tahmini sıra</th></tr></thead><tbody>
+      ${rows[k].map(r => `<tr${r.n === need(k) ? ' style="background:var(--lime-soft,#FBFDF2)"' : ''}><td><b>${r.n}</b></td><td class="r num muted">${r.e}+${r.t}</td><td class="r num">${r.g ? '+' + r.g : '0'}</td><td class="r num"><b>${r.np}</b></td><td class="r num">${rk(r.np)}</td></tr>`).join('')}</tbody></table></div>
+      <span class="small t2">${need(k) ? `İlk ${hedef} için en az <b>${need(k)}</b>.` : `Bu kademede ilk ${hedef}'e tek turnuvayla ulaşılmıyor${ranks[base] ? '' : ' (sıra hesaplanamadı)'}.`}</span></section>`;
+    const hist = C ? `<section class="card p24" style="gap:10px"><div class="hd"><h2 class="h2">Doğrulama: ${base} puan nereden geldi</h2><span class="cpill ${exact ? 'yuksek' : 'dusuk'}">${exact ? 'birebir' : 'fark var · ' + sumC}</span></div>
+        <div class="tbl-wrap"><table class="t"><thead><tr><th>Hafta</th><th>Turnuva</th><th>Kademe</th><th class="r">Puan</th></tr></thead><tbody>
+        ${C.slice().sort((a, b) => a.day - b.day).map(x => `<tr><td class="num muted">${x.day ? dsd(x.day) : ''} ${x.wk ? '· Hf ' + +x.wk : ''}</td><td>${esc(x.name.replace(/^12 Yaş /, ''))}</td><td>${esc(x.kat)}</td><td class="r num"><b>+${x.pts}</b></td></tr>`).join('')}
+        <tr><td colspan="3"><b>Toplam · sayılan sonuçlar</b></td><td class="r num"><b>${sumC}</b></td></tr></tbody></table></div>
+        <span class="small muted">${det.length - C.length} sonuç sayılmadı (0 puan ya da en iyi ${SIM_SLOTS}'nın dışında). Kaynak: İ-KORT “Klasman Puan Detayları”.</span></section>`
+      : `<section class="card p24">${K.errBox('İ-KORT puan detayı alınamadı; en düşük sayılan sonuç bilinmediği için net artış üst sınır olarak gösteriliyor.', 'route()')}</section>`;
+    const slots = C ? `<section class="card p24" style="gap:12px"><div class="hd"><h2 class="h2">Sayılan sonuçlar · ${SIM_SLOTS} hakkın ${Math.min(C.length, SIM_SLOTS)}'${[1, 2, 7, 8].includes(Math.min(C.length, SIM_SLOTS) % 10) ? 'i' : 'sı'} dolu</h2><span class="small muted">son 52 hafta</span></div>
+        <div class="grid-auto">${C.slice().sort((a, b) => b.pts - a.pts).map((x, i) => { const ex = exp && x === exp; return `<div class="inset" style="${ex ? 'border:1.5px solid var(--warn,#C2410C)' : 'background:var(--fill);color:var(--fill-txt)'}"><span class="lbl" style="color:${ex ? 'var(--warn,#C2410C)' : '#9AA7B8'}">${i + 1} · ${esc(/Haftasonu/i.test(x.kat) ? 'HAFTA SONU' : x.kat.toLocaleUpperCase('tr'))}</span><div class="kpi" style="font-size:24px;color:${ex ? 'var(--warn,#C2410C)' : 'var(--lime)'}">${x.pts}</div><span class="small">${ex ? 'ilk silinecek' : 'Hf ' + +x.wk}</span></div>`; }).join('')}</div>
+        <p class="small t2" style="margin:0">Her turnuva, hafta sonu dahil, ayrı bir hak sayılır ve en yüksek ${SIM_SLOTS} sonuç toplanır. ${C.length >= SIM_SLOTS ? `Sıradaki sonuç en düşük olanın (${lo}) yerine girer.` : `Boş hak olduğu için yeni sonuç doğrudan eklenir.`}</p></section>` : '';
+    set(`${band}<div class="page-hd">${hd}<div style="display:flex;gap:8px;align-items:center">${K.seg([[50, 'İlk 50'], [100, 'İlk 100'], [200, 'İlk 200']], hedef, 'KXS.simH')}</div></div>
+      <div class="grid-auto">
+        ${K.tile({ label: `ŞU AN · ${kl.year}/${kl.week}`, value: base + ' puan', meaning: ranks[base] ? `#${M.intTR(ranks[base].rank)} / ${M.intTR(tot)} (hesaplanan)` : 'sıra hesaplanamadı' })}
+        ${K.tile({ label: 'SİLİNECEK PUAN', value: exp ? '−' + exp.pts : '—', meaning: exp ? `${M.dlong(expDay)} civarı · ${esc(exp.name.replace(/^12 Yaş /, ''))}; yeni sonuç gelmezse puan ${base - exp.pts}'a iner` : 'puan detayı yok' })}
+        <div class="tile" style="background:var(--fill);color:var(--fill-txt)"><span class="lbl" style="color:#9AA7B8">İLK ${hedef} İÇİN EN AZ</span><div class="kpi" style="color:var(--lime)">${n1 || n2 || '—'}</div><span class="small" style="color:#D5DCE5">${n1 && n2 && n1 !== n2 ? `Kat.1'de ${n1}, Kat.2'de ${n2}` : n1 || n2 ? 'elemeden gelerek' : 'tek turnuvayla ulaşılmıyor'}</span></div>
+        ${K.tile({ label: 'SAYILAN SONUÇ', value: C ? `${Math.min(C.length, SIM_SLOTS)} / ${SIM_SLOTS}` : '—', meaning: C ? (C.length >= SIM_SLOTS ? `en düşük sayılan ${lo} puan` : 'boş hak var') : 'puan detayı yok' })}
+      </div>
+      <div class="grid-wide">${tbl('Kat.1')}${tbl('Kat.2')}</div>
+      <p class="small muted" style="margin:0">Elemeden gelen oyuncu eleme puanının üstüne tur puanını alır; ana tabloda ilk maçını kaybederse tur puanı 0'dır. Diğer oyuncuların puanları sabit varsayılır; sıra ${first}'in cinsiyetindeki ${kl.year}/${kl.week} listesinden hesaplanır, resmi değildir.</p>
+      <div class="grid-wide">
+        <section class="card p24" style="gap:10px"><div class="hd"><h2 class="h2">Hafta sonu turnuvası puanları</h2><span class="small muted">sıra × grup</span></div>
+          <div class="tbl-wrap"><table class="t"><thead><tr><th>Sıra</th><th class="r">Grup 1</th><th class="r">Grup 2</th><th class="r">Grup 3</th><th class="r">Grup 4+</th></tr></thead><tbody>${SIM_WE.map((r, i) => `<tr><td class="num"><b>${i + 1}.</b></td>${r.map(x => `<td class="r num">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+        ${hist}</div>
+      ${slots}
+      <section class="card dash" style="gap:8px"><h2 class="h2" style="font-size:17px">Açılış koşulları</h2><p class="small t2" style="margin:0;line-height:1.7">✓ Kademe ve tura göre puan tablosu (2026 listeleriyle doğrulandı) · ✓ 52 hafta sonra silinme · ✓ En iyi 6 tekler sonucu, her hafta sonu ayrı hak · ○ Yayınlanan listelerin ≥%95'inin yeniden üretilmesi · ○ Sahip onayı · ○ 14 yaş tablosu</p>
+        <span class="small muted">Kaynaklar: TTF Performans Genel Klasman Sistemi (tur puanları) · TTF 2026 Ulusal Müsabakaları Puan Talimatı, Madde 9 (sayma kuralları).</span></section>`);
+  }
+  function simH(h) { const q = new URLSearchParams(location.hash.split('?')[1] || ''); q.set('h', h); location.hash = '#/simulator?' + q; }
+
+  // ---------- GELECEK: Bildirimler (F-503) — built from real followed-player data, shown as preview ----------
+  async function bildirimler() {
+    const s = ++seq;
+    const band = K.future('F-503', 'Kullanıma sunulmadı. Hesap veya iletişim bilgisi, bir gönderici ve gizlilik incelemesi gerektirir. Bugün değişiklikler “Son ziyaretinizden beri” bölümünde görünür.');
+    const hd = header('', 'Bildirimler', 'Önizleme: takip ettiğiniz oyuncuların son 7 gündeki gerçek sonuçlarından üretilir.');
+    if (!K.store.follows.length) { set(band + hd + K.empty('Takip ettiğiniz oyuncu yok', 'Bildirimler yalnızca takip ettiğiniz oyuncular için hazırlanır.', '<a class="btn2" href="#/takip">Takip listesi</a>')); return; }
+    set(band + hd + K.skelCard(5));
+    const R = await loadFollows(); if (!live(s)) return;
+    const today = (R.find(x => !x.err) || {}).d ? R.find(x => !x.err).d.today : K.today();
+    const N = [];
+    R.filter(x => !x.err).forEach(x => {
+      const G = x.d.G.filter(g => g.d > today - 7); if (!G.length) return;
+      const byT = {}; G.forEach(g => (byT[g.tid] = byT[g.tid] || []).push(g));
+      Object.values(byT).forEach(L => { const w = L.filter(g => g.won).length, up = L.filter(g => g.upset).length, dl = L.reduce((a, g) => a + (g.delta || 0), 0);
+        N.push({ d: L[L.length - 1].d, who: x.d.name, mine: x.f.role === 'mine', t: `${esc(x.d.name.split(' ')[0])}: ${esc(K.tShort(L[0]))} sonuçları işlendi`, s: `${L.length} maç · ${w}G ${L.length - w}M · Elo ${M.sgn(dl)}${up ? ` · ${up} sürpriz` : ''}`, h: `#/player/${x.d.id}/maclar` }); });
+    });
+    N.sort((a, b) => b.d - a.d);
+    set(`${band}${hd}<div style="max-width:640px;display:flex;flex-direction:column;gap:10px">
+      ${N.length ? N.map(n => `<a class="card" href="${n.h}" style="flex-direction:row;align-items:center;gap:12px;padding:14px;text-decoration:none;color:inherit">${K.av(n.who, n.mine)}<div style="flex:1;min-width:0"><b>${n.t}</b><div class="small muted">${n.s}</div></div><span class="small muted num">${dsd(n.d)}</span></a>`).join('') : K.empty('Bu hafta bildirim yok', 'Takip ettiğiniz oyuncuların son 7 günde işlenmiş maçı yok.')}
+      <div class="card dash" style="gap:4px"><b>Örnek: açık turnuva kaydı kapanıyor</b><span class="small muted">Temsili · açık turnuva verisi geldiğinde görünür</span></div>
+      <p class="small muted" style="margin:0">Bildirimler yalnızca takip ettiğiniz oyuncular için; çocuklar hakkında herkese açık bildirim yoktur.</p></div>`);
+  }
+
+  // ---------- GELECEK: AI asistan (F-502) — answers are the real computed figures ----------
+  async function asistan() {
+    const s = ++seq, id = +K.store.mine;
+    const band = K.future('F-502', 'Kullanıma sunulmadı. Önce kanıt etiketli profil yorumu (F-106) kanıtlanmalı; her yanıt hazır analiz fonksiyonlarını çağırır, serbest SQL yok.');
+    if (!id) { set(band + header('', 'Kortex\'e sor', '') + K.empty('Oyuncu seçilmedi', 'Asistan seçtiğiniz oyuncu hakkında yanıt verir.', '<a class="btn-acc" href="#/">Oyuncunuzu seçin</a>')); return; }
+    set(band + K.skelCard(5));
+    let d; try { d = await K.player(id); } catch (e) { if (live(s)) set(band + K.errBox('Oyuncu verisi alınamadı.', 'route()')); return; }
+    if (!live(s)) return;
+    const f = esc(d.name.split(' ')[0]), W12 = M.windowStats(d.G, 12, d.today, d.adj), W3 = M.windowStats(d.G, 3, d.today, d.adj);
+    const g12 = W12.bands.g, g3 = W3.bands.g, n3 = g3[0] + g3[1];
+    const cl = d.G.filter(g => g.close && g.d > d.today - 365), clw = cl.filter(g => g.won).length;
+    const q = t => `<div style="align-self:flex-end;max-width:85%;background:var(--fill);color:var(--fill-txt);border-radius:14px 14px 4px 14px;padding:10px 14px">${t}</div>`;
+    const a = (h, tags) => `<div class="card" style="max-width:92%;gap:8px;padding:14px">${h}${tags ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${tags.map(t => `<span class="chip">${t}</span>`).join('')}</div>` : ''}</div>`;
+    set(`${band}${header(esc(d.name.toLocaleUpperCase('tr')), 'Kortex\'e sor', 'Önizleme: yanıtlardaki sayılar gerçek; soru-cevap akışı temsilidir.')}
+      <div style="max-width:640px;display:flex;flex-direction:column;gap:12px">
+        ${q(`${f} güçlü rakiplere karşı gelişiyor mu?`)}
+        ${a(`${K.obs(`12 ayda kendinden ≥80 güçlü rakiplere ${g12[0]}–${g12[1]} (${g12[0] + g12[1]} maç). Son 3 ayda ${g3[0]}–${g3[1]} (${n3} maç).`)}${K.yorum(n3 ? `${n3 < 10 ? `${n3} maç küçük bir örneklem (${K.confOf(n3).label.toLocaleLowerCase('tr')}); ` : ''}son 3 aydaki oran ${g3[0] / n3 > (g12[0] / Math.max(1, g12[0] + g12[1])) ? '12 aylık orandan iyi' : '12 aylık orandan iyi değil'}.` : 'Son 3 ayda kendinden güçlü rakiple maç yok.')}`, ['rakip seviyesi · 12 ay', 'rakip seviyesi · 3 ay', '✓ sayılar hesaplandı'])}
+        ${q('Forehand\'i zayıf mı?')}
+        ${a(`<p style="margin:0">Kortex yalnızca maç sonuçlarını görür; vuruş veya teknik hakkında bilgi veremem. Bunun yerine uzayan maçlardaki sonuçlara bakabilirim.</p>`)}
+        ${q('Uzayan maçlarda nasıl?')}
+        ${a(K.obs(cl.length ? `Son 12 ayda uzayan ${cl.length} maçta ${clw}G ${cl.length - clw}M.` : 'Son 12 ayda uzayan maç yok.'), ['skor özelliği · 12 ay'])}
+        <div style="display:flex;gap:8px"><input disabled placeholder="Soru (yakında)" style="flex:1;height:44px;border-radius:10px;border:1px solid var(--ctl);padding:0 12px;background:var(--surface)"><button class="btn" disabled>Sor</button></div></div>`);
+  }
+
+  // ---------- GELECEK: Sezon planı (F-305) — temsili ----------
+  function sezon() {
+    ++seq;
+    const band = K.future('F-305', 'Kullanıma sunulmadı. Güvenilir bir İ-KORT takvim kaynağı gerekir. Aşağıdaki plan <b>temsilidir</b>: turnuva adları ve saha güçleri örnektir.');
+    const P = [['Ocak', 'Örnek Kat.1', 'Hedef', '~1550'], ['Ocak', 'Örnek hafta sonu', 'Seçenek', '~1420'], ['Şubat', 'Örnek Kat.2 · üst yaş', 'Üst yaş', '~1700'], ['Mart', 'Örnek Kat.1', 'Hedef', '~1590'], ['Nisan', 'Örnek Kat.2', 'Seçenek', '~1530'], ['Haziran', 'Örnek şampiyona', 'Hedef', '~1680']];
+    const mons = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran'];
+    set(`${band}${header('TEMSİLİ', 'Sezon planı', '')}
+      <div class="grid-auto">${K.tile({ label: 'PLANLANAN', value: '6 turnuva', meaning: 'temsili' })}${K.tile({ label: 'GÜÇLÜ SAHA', value: '4 / 6', meaning: 'temsili · geçen yılki aynı turnuvadan tahmin' })}${K.tile({ label: 'YOĞUNLUK UYARISI', value: 'Ocak', meaning: 'temsili · üst üste hafta sonları' })}</div>
+      <section class="card p24" style="gap:12px"><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">${mons.map(m => `<div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">${m.toLocaleUpperCase('tr')}</span>${P.filter(p => p[0] === m).map(p => `<div class="inset" style="${p[2] === 'Hedef' ? 'background:var(--fill);color:var(--fill-txt)' : 'border:1.5px dashed var(--ctl);background:transparent'}"><b class="small">${p[1]}</b><span class="small" style="opacity:.75">${p[2]} · saha ${p[3]}</span></div>`).join('')}</div>`).join('')}</div>
+        <span class="small muted">■ Hedef ┅ Seçenek ┅ Üst yaş · Yalnızca rekabet takvimi; antrenman planı içermez.</span></section>`);
+  }
+
+  // ---------- GELECEK: Benzer gelişim yolları (F-209) + Zemine göre Elo (F-506) — temsili ----------
+  function benzer(id) {
+    ++seq;
+    const band = K.future('F-209', 'Kullanıma sunulmadı. Yöntem doğrulanmadı: yalnızca doğum yılı kullanılabilir ve bırakan oyuncular kaybolur (hayatta kalma yanlılığı). Tahmin değildir. Aşağıdaki değerler <b>temsilidir</b>.');
+    const B = [['Elo +150 ve üstü', 4], ['+50 ile +150 arası', 6], ['+50\'den az', 2], ['Maç vermeyi bıraktı', 2]];
+    set(`${band}${header('TEMSİLİ', 'Benzer gelişim yolları', '12 ay önce bugünkü seviyeye benzer olan, aynı doğum yılından oyuncular: şimdi neredeler?')}
+      <div class="cols"><div class="c-main"><section class="card p24" style="gap:10px"><h2 class="h2">Benzer başlangıç, farklı yollar</h2>
+        <div style="height:180px;border-radius:12px;background:repeating-linear-gradient(135deg,var(--bg) 0 10px,transparent 10px 20px);display:flex;align-items:center;justify-content:center"><span class="small muted">Grafik yöntem doğrulanınca gösterilir</span></div>
+        <span class="small muted">Gri çizgiler başka oyuncuların geçmişidir, bu oyuncunun geleceği değildir.</span></section></div>
+      <div class="c-side"><section class="card p24" style="gap:8px"><h2 class="h2">14 benzer oyuncu, 12 ay sonra</h2><span class="small muted">temsili</span>${B.map(([l, n]) => `<div class="prow"><span>${l}</span><b class="num">${n}</b></div>`).join('')}<span class="small muted">Küçük havuz (n=14): düşük güven.</span></section></div></div>
+      ${K.future('F-506', 'Kullanıma sunulmadı. Model kararı: yalnızca backtest test kaybını iyileştirirse.')}
+      <section class="card dash" style="gap:8px"><h2 class="h2">Zemine göre Elo (araştırma)</h2><div class="grid-auto">${K.tile({ label: 'TOPRAK · TEMSİLİ', value: '—', meaning: 'model doğrulanırsa' })}${K.tile({ label: 'SERT · TEMSİLİ', value: '—', meaning: 'model doğrulanırsa' })}</div><span class="small muted">Şu an tek Elo kullanılır.</span>${id ? `<a href="#/seviye/${+id}" style="font-size:13px;font-weight:600">← Seviyemdekiler</a>` : ''}</section>`);
+  }
+
   // ---------- placeholders (filled screen by screen) ----------
-  const soon = title => () => { ++seq; set(header('', esc(title), '') + K.empty('Hazırlanıyor', 'Bu ekran yeni tasarıma taşınıyor.')); };
 
   window.KXS = {
     home, ilk, ilkSearch, followAs, setPer, toggleDigest, tinfo, tourList, klasmanOf, header, rangeTxt, tTitle, SURF, ymd, live: s => live(s), next: () => ++seq,
     seviye, rakip, yardim, ayarlar, setTheme, clearAsk, rapor, insights, turnuvalar, turnuva, pickSheetT, compare, pickSheet, cmpSearch, maclar, mac, keepScroll, performans, perfPer, profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, 
-    simulator: soon('Sıralama simülatörü'), bildirimler: soon('Bildirimler'), asistan: soon('AI asistan'),
-    sezon: soon('Sezon planı'), benzer: soon('Benzer yollar'),
+    simulator, simH, bildirimler, asistan, sezon, benzer,
   };
 })();

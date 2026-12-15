@@ -181,6 +181,26 @@
 
   // ---------- klasman (A-11) ----------
   // weekly list → computed rank: players of the same list/gender with more points + 1
+  // ---- klasman simulator (12 yaş, best-6 singles results; docs/UI.md) ----
+  // new total after one more counted singles result worth g; the lowest drops out when all slots are full
+  function simNew(base, counted, g, slots = 6) {
+    if (counted.length < slots) return base + g;
+    const lo = Math.min(...counted);
+    return g > lo ? base - lo + g : base;
+  }
+  // İ-KORT "Klasman Puan Detayları" rows → singles results (doubles sections skipped)
+  function simDetail(j) {
+    const out = []; let sec = '';
+    ((j && j.rows) || []).forEach(r => {
+      if (r.type === 'header') { sec = r.cells[0] || ''; return; }
+      if (/Çift/i.test(sec) || !/Puan/i.test(sec)) return;
+      const c = r.cells, pts = +c[5];
+      if (c[5] === '' || !Number.isFinite(pts)) return;
+      out.push({ day: dayOf(c[1]), wk: (/\((\d+)\)/.exec(c[1]) || [])[1], name: c[2] || '', club: c[3] || '', kat: c[4] || '', pts, counted: !!r.counted, sec });
+    });
+    return out;
+  }
+
   function klasmanRank(points, list) {
     if (points == null || !list) return null;
     return { rank: list.filter(p => p > points).length + 1, total: list.length };
@@ -207,6 +227,6 @@
   root.KxM = {
     intTR, decTR, sgn, pctTR, pctAbl, MON, MON_LONG, dayOf, dayToDate, dshort, dlong, versionDay, titleTR, initials,
     conf, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
-    monthlySeries, sinceVisit, klasmanRank, niceTicks, polyline,
+    monthlySeries, sinceVisit, klasmanRank, simNew, simDetail, niceTicks, polyline,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -38,6 +38,17 @@ Routes added: `#/takip`, `#/seviye/{id}`, `#/mac/{matchId}`, `#/rakip/{a}/{b}`, 
 `#/ayarlar`, `#/rapor/…`, `#/player/{id}/performans`, `#/player/{id}/maclar`, and the
 GELECEK screens `#/simulator`, `#/bildirimler`, `#/asistan`, `#/sezon`, `#/benzer`.
 
+**GELECEK screens** (NOT NOW band on each; nothing here is launched):
+- Sıralama simülatörü (`#/simulator?h=50|100|200`, F-304): 12 yaş only, 14 yaş shows "tablo
+  doğrulanmadı". Round points are the TTF table checked against 2026 lists (`SIM12` in
+  kx-screens.js); the counted results come live from İ-KORT "Klasman Puan Detayları"
+  (`/ikort/{id}/klasman`, best 6 singles, `KxM.simDetail`), new totals from `KxM.simNew`, ranks
+  from `klasman_rank` per hypothetical total ("—" if the worker can't answer).
+- Bildirimler (F-503): preview built from followed players' real results of the last 7 days.
+- Asistan (F-502): fixed questions answered with real computed figures; input disabled.
+- Sezon planı (F-305) and Benzer yollar / Zemine göre Elo (F-209, F-506): fully *temsili*,
+  labelled so; no player data.
+
 **Profil** (`#/player/{id}`, tabs `?tab=turnuvalar`, `?elo=1` opens the Elo report): status
 strip (same four tiles as Oyuncum), Elo chart with optional klasman-points overlay (own
 scale), "Kime karşı nasıl?" (12-month bands, close/dominant), last five matches, a
