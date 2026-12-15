@@ -682,13 +682,106 @@
           <span class="num" style="font-weight:600;white-space:nowrap">${w}G ${t.g.length - w}M</span><span class="dl num ${K.deltaCls(Math.round(de))}">${M.sgn(de)}</span></a>`; }).join('')}</section>`;
   }
 
+  // ---------- Performans ve gelişim (A-01…A-06) + Rekabet profili (FAZ 2) ----------
+  function quarters(W, months, today) {
+    const start = today - Math.floor(months * 30.44), len = (today - start) / 4, out = [];
+    for (let k = 0; k < 4; k++) {
+      const L = W.games.filter(g => g.orb != null && g.d > start + k * len && g.d <= start + (k + 1) * len);
+      out.push(L.length ? Math.round(L.reduce((a, g) => a + g.orb, 0) / L.length) : null);
+    }
+    return out;
+  }
+  function milestones(d) {
+    const G = d.G, out = [];
+    if (!G.length) return out;
+    let pk = G[0]; G.forEach(g => { if (g.ra >= pk.ra) pk = g; });
+    out.push([M.dshort(pk.date), `Kariyer en yüksek Elo: <b>${M.intTR(Math.max(pk.ra, d.adj))}</b>`]);
+    const up = G.filter(g => g.won && g.orb != null).sort((a, b) => (b.orb - b.rb) - (a.orb - a.rb))[0];
+    if (up && up.orb - up.rb >= 50) out.push([M.dshort(up.date), `Maç başında ${M.intTR(up.orb - up.rb)} puan güçlü rakibe galibiyet (${esc([up.tier === 'Süper/MTB/TŞ' ? 'MTB/TŞ' : up.tier, M.stageTR(up.stage).toLocaleLowerCase('tr')].filter(Boolean).join(' '))})`]);
+    const n = Math.floor(G.length / 50) * 50;
+    if (n) out.push([M.dshort(G[n - 1].date), `${n}. Elo'lu maç`]);
+    const mainWin = G.some(g => g.won && g.stage === 'Ana Tablo');
+    out.push(['Sırada', mainWin ? `${(n || 0) + 50}. Elo'lu maç (${(n || 0) + 50 - G.length} maç kaldı)` : 'İlk ana tablo galibiyeti (henüz yok)']);
+    return out;
+  }
+  async function performans(id, q) {
+    const s = ++seq; id = +id;
+    const months = +(q && q.p) || (matchMedia('(max-width:599px)').matches ? 3 : 12);
+    set(K.skelTiles(4) + K.skelCard(6));
+    let d; try { d = await K.player(id); } catch (e) { if (live(s)) set(K.errBox('Oyuncu verisi alınamadı.', 'route()')); return; }
+    if (!live(s)) return;
+    const W = M.windowStats(d.G, months, d.today, d.adj), W3 = M.windowStats(d.G, 3, d.today, d.adj);
+    const c = K.confOf(W.n, d.r.rating_rd), drift = M.drift(months);
+    const fromMatches = W.games.reduce((a, g) => a + g.delta, 0), other = W.delta != null ? W.delta - fromMatches : null;
+    const Q4 = quarters(W, months, d.today), qv = Q4.filter(v => v != null);
+    const vs = d.p && K.store.visit(id), snapPct = vs && vs.snapPrev && vs.snapPrev.pct;
+    const segH = K.seg([['3', '3 ay'], ['6', '6 ay'], ['12', '12 ay']], String(months), 'KXS.perfPer');
+    const bandRows = [['Kendinden güçlü', '≥ +80', 'g'], ['Denk', '±80', 'd'], ['Zayıf', '≤ −80', 'z']].map(([l, r, k]) => {
+      const [w, ll] = W.bands[k], n = w + ll, diff = w - W.bexp[k];
+      return `<tr><td><b>${l}</b> <span class="muted small">${r}</span></td><td class="num">${w}–${ll} (${n})${n && n < 5 ? ' <span class="lowdata">az veri</span>' : ''}</td><td class="r num">${n ? M.decTR(W.bexp[k]) : '—'}</td>
+        <td class="r num ${n ? (diff >= 0 ? 'pos' : 'neg') : ''}">${n ? M.sgn(diff, 1) : '—'}</td><td class="r num">${n ? M.sgn(W.bdelta[k]) : '—'}</td></tr>`;
+    }).join('');
+    const TO = ['Haftasonu', 'Kat.2', 'Kat.1', 'Süper/MTB/TŞ', 'Diğer'];
+    const tierRows = TO.filter(t => W.tiers[t]).map(t => { const [w, l, de] = W.tiers[t], n = w + l;
+      return `<tr><td><b>${t}</b></td><td class="num">${w}–${l} (${n})${n < 5 ? ' <span class="lowdata">az veri</span>' : ''}</td><td class="r num ${K.deltaCls(Math.round(de))}">${M.sgn(de)}</td></tr>`; }).join('');
+    // Rekabet profili: each item shows its rule, n and confidence
+    const ver = [], pos = [];
+    const strong = c.key === 'yuksek';
+    const put = (ok, item) => (ok ? ver : pos).push(item);
+    if (W.n >= 5 && Math.abs(W.xa) >= 1) put(strong, [W.xa > 0 ? 'Beklenenden fazla kazanıyor' : 'Beklenenden az kazanıyor', `${M.sgn(W.xa, 1)} galibiyet · n=${W.n} · ${c.label.toLocaleLowerCase('tr')}`]);
+    if (qv.length >= 2 && Math.abs(qv[qv.length - 1] - qv[0]) >= 80) put(strong, [qv[qv.length - 1] > qv[0] ? 'Rakip kalitesi yükseliyor' : 'Rakip kalitesi düşüyor', `ortalama ${M.intTR(qv[0])} → ${M.intTR(qv[qv.length - 1])} · n=${W.n}`]);
+    const g3 = W3.bands.g, g12 = W.bands.g, n3 = g3[0] + g3[1], n12 = g12[0] + g12[1];
+    if (months > 3 && n3 >= 4 && n12 >= 5) { const r3 = g3[0] / n3, r12 = g12[0] / n12; if (Math.abs(r3 - r12) >= .1) pos.push([`Güçlü rakiplere karşı son 3 ayda ${r3 > r12 ? 'iyileşme' : 'gerileme'} olabilir`, `${g3[0]}–${g3[1]} · n=${n3} · ${K.confOf(n3).label.toLocaleLowerCase('tr')}`]); }
+    const cn = W.close[0] + W.close[1];
+    if (cn >= 5 && W.close[0] !== W.close[1]) pos.push([`Uzayan maçlarda sonuçlar ${W.close[0] > W.close[1] ? 'önde' : 'geride'}`, `${W.close[0]}–${W.close[1]} · n=${cn} · ${K.confOf(cn).label.replace(' güven', '').toLocaleLowerCase('tr')} · skor özelliği`]);
+    const item = ([t, m], dark) => `<div><b style="font-size:14px">${t}</b><div class="small" style="color:${dark ? '#9AA7B8' : 'var(--muted)'}">${m}</div></div>`;
+    const rekabet = `<section class="card p24" style="gap:14px"><div class="hd"><div><h2 class="h2">Rekabet profili</h2><div class="small muted">Yalnızca maç sonuçlarından · her madde ölçüt, n ve güven gösterir</div></div><span class="faz">FAZ 2 · F-201–F-205 SONRASI</span></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+        <div class="card dark" style="gap:10px;padding:16px"><span class="lbl" style="color:var(--lime)">DOĞRULANMIŞ ÖRÜNTÜ</span>${ver.map(x => item(x, true)).join('') || '<span class="small" style="color:#9AA7B8">Yüksek güvenle doğrulanmış örüntü yok (n ≥ 30 gerekir).</span>'}</div>
+        <div class="card" style="gap:10px;padding:16px"><span class="lbl" style="color:var(--info)">OLASI EĞİLİM</span>${pos.map(x => item(x)).join('') || '<span class="small muted">Belirgin eğilim yok.</span>'}</div>
+        <div class="card" style="gap:10px;padding:16px"><span class="lbl">BİLİNMİYOR</span><span class="small t2">Oyun stili, vuruş tekniği, servis, fiziksel durum. Kortex vuruş ya da video verisi görmez; bu alanlar hiçbir zaman tahmin edilmez.</span></div></div></section>`;
+    const ms = milestones(d);
+    const T = (l, h, b) => `<section class="card p24" style="gap:10px"><div class="hd"><h2 class="h2">${l}</h2>${h || ''}</div>${b}</section>`;
+    const tiles = `<section class="grid-auto">
+      ${K.tile({ label: 'ELO DEĞİŞİMİ · A-01', dark: true, confc: c, value: `<span style="color:var(--lime)">${M.sgn(W.delta)}</span>`, meaning: W.delta == null ? 'Bu dönemde maç yok.' : `${M.intTR(W.from)} → ${M.intTR(W.to)} · maç sonuçlarından ${M.sgn(fromMatches)}, yaş artışı ve diğer düzeltmeler ${M.sgn(other)}` })}
+      ${K.tile({ label: 'BEKLENEN VS GERÇEK · A-03', value: W.n >= 5 ? `<span class="${W.xa >= 0 ? 'pos' : 'neg'}">${M.sgn(W.xa, 1)}</span>` : '—', meaning: W.n >= 5 ? `Beklenen ${M.decTR(W.exp)} galibiyet · gerçek ${W.w}` : 'Yetersiz veri (n &lt; 5)' })}
+      ${K.tile({ label: 'RAKİP KALİTESİ · A-06', value: qv.length >= 2 ? `<span style="font-size:30px">${M.intTR(qv[0])} → ${M.intTR(qv[qv.length - 1])}</span>` : M.intTR(W.oppavg), meaning: `Çeyreklik ortalama rakip Elo · ${Q4.map(v => v == null ? '—' : M.intTR(v)).join(' · ')}` })}
+      ${K.tile({ label: 'YAŞINA GÖRE DEĞİŞİM · A-02', none: snapPct == null, value: snapPct == null ? 'Geçmiş yok' : `${M.pctTR(snapPct)} → ${M.pctTR(d.r.adj_pct)}`, meaning: snapPct == null ? `Yalnızca güncel ${M.pctTR(d.r.adj_pct)} saklanıyor. Veri bağımlılığı.` : 'Bu cihazdaki önceki ziyaretten bu yana.' })}
+    </section>`;
+    set(`<div class="d-only" style="display:flex;flex-direction:column;gap:20px">
+      ${header(`${esc(d.name.toLocaleUpperCase('tr'))} · ÖLÇÜLEBİLİR REKABET DEĞİŞİMİ`, 'Performans ve gelişim', '', `${segH}${K.cpill(c)}<span class="small muted" style="align-self:center">n=${W.n}</span><a class="btn" href="#/rapor/aile/${id}">Aile raporu</a>`)}
+      ${tiles}</div>
+    <div class="m-only" style="flex-direction:column;gap:14px">
+      <div style="display:flex;gap:8px;align-items:center"><a class="icbtn" href="#/" aria-label="Geri">${K.icon('back', 24)}</a><div><h1 class="h1" style="font-size:26px">Performans ve gelişim</h1><div class="sub">${esc(d.name)}</div></div></div>
+      ${K.seg([['3', '3 ay'], ['6', '6 ay'], ['12', '12 ay']], String(months), 'KXS.perfPer', 'full')}
+      <section class="card dark" style="gap:8px"><div class="hd"><span class="lbl" style="color:#9AA7B8">ELO DEĞİŞİMİ</span><span class="small" style="color:var(--lime);font-weight:600">${c.label} · n=${W.n}</span></div>
+        <div style="display:flex;align-items:baseline;gap:10px"><span class="kpi" style="font-size:52px;color:var(--lime)">${M.sgn(W.delta)}</span><span style="color:#D5DCE5">${W.n} maç · ${W.w}G ${W.l}M</span></div>
+        <p style="margin:0;color:#D5DCE5;font-size:15px">Yaş artışı ${months} ayda ~${drift} Elo getirir; ${W.delta == null ? 'bu dönemde maç yok' : W.delta > drift * 1.5 ? 'bunun belirgin şekilde üstünde' : W.delta >= drift * .5 ? 'buna yakın' : 'bunun altında'}.</p></section>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="tile" style="padding:14px"><span class="lbl">BEKLENEN VS GERÇEK</span><span class="kpi ${W.xa >= 0 ? 'pos' : 'neg'}" style="font-size:28px">${W.n >= 5 ? M.sgn(W.xa, 1) : '—'}</span><span class="small t2">beklenen ${M.decTR(W.exp)} · gerçek ${W.w}</span></div>
+        <div class="tile" style="padding:14px"><span class="lbl">ORT. RAKİP ELO</span><span class="kpi" style="font-size:28px">${M.intTR(W.oppavg)}</span><span class="small t2">maç başında</span></div></div>
+      <div class="card dash" style="padding:14px"><span class="small t2"><b>Yaşına göre değişim:</b> ${snapPct == null ? `geçmiş henüz saklanmıyor. Yalnızca güncel ${M.pctTR(d.r.adj_pct)} var.` : `${M.pctTR(snapPct)} → ${M.pctTR(d.r.adj_pct)}`}</span></div></div>
+    <div class="cols"><div class="c-main">
+      ${T('Kime karşı nasıl? <span class="small muted" style="font-family:var(--f-ui);font-weight:400">· maç başındaki Elo farkı ±80</span>', '', `<div class="m-only" style="flex-direction:column;gap:12px">${K.bandRow('Kendinden güçlü', ...W.bands.g)}${K.bandRow('Denk', ...W.bands.d)}${K.bandRow('Zayıf', ...W.bands.z)}</div><div class="tbl-wrap d-only" style="border:0"><table class="t"><thead><tr><th>Rakip seviyesi</th><th>G–M (n)</th><th class="r">Beklenen G</th><th class="r">Fark</th><th class="r">Elo etkisi</th></tr></thead><tbody>${bandRows}</tbody></table></div>
+        <p class="small muted" style="margin:0">Elo etkisi yalnızca maç sonuçlarıdır; yaş artışı ayrıca eklenir. Bantlar Elo raporu ile aynıdır.</p>`)}
+      ${T('Uzayan ve net maçlar', `<span class="small muted">${months} ay</span>`, `<div style="display:flex;gap:32px;flex-wrap:wrap"><div><div class="kpi" style="font-size:26px">${W.close[0]}–${W.close[1]}</div><div class="small muted">Uzayan (${cn})</div></div><div><div class="kpi" style="font-size:26px">${W.domw}</div><div class="small muted">Net galibiyet</div></div><div><div class="kpi" style="font-size:26px">${W.doml}</div><div class="small muted">Net mağlubiyet</div></div></div>
+        <p class="small muted" style="margin:0">Uzayan: 3. set, süper tie-break ya da 1 oyunla biten set. Skor özelliğidir; “zihinsel güç” olarak yorumlanmaz.</p>`)}
+    </div><div class="c-side">
+      ${T('Turnuva kademesine göre', '', tierRows ? `<table class="t"><thead><tr><th>Kademe</th><th>G–M (n)</th><th class="r">Elo</th></tr></thead><tbody>${tierRows}</tbody></table>` : '<p class="muted small">Bu dönemde maç yok.</p>')}
+      ${T('Kilometre taşları', '<span class="faz">COULD</span>', ms.map(([a, b]) => `<div class="kv" style="justify-content:flex-start;gap:14px"><span class="small muted" style="min-width:48px">${a}</span><span style="font-size:14px;color:var(--text)">${b}</span></div>`).join(''))}
+    </div></div>
+    ${rekabet}
+    <div class="m-only"><a class="btn" href="#/rapor/aile/${id}" style="height:52px;width:100%">Aylık aile raporunu aç</a></div>`);
+  }
+  function perfPer(k) { const h = location.hash.split('?')[0]; location.hash = h + '?p=' + k; }
+
   // ---------- placeholders (filled screen by screen) ----------
   const soon = title => () => { ++seq; set(header('', esc(title), '') + K.empty('Hazırlanıyor', 'Bu ekran yeni tasarıma taşınıyor.')); };
 
   window.KXS = {
     home, ilk, ilkSearch, followAs, setPer, toggleDigest, tinfo, tourList, klasmanOf, header, rangeTxt, tTitle, SURF, ymd, live: s => live(s), next: () => ++seq,
-    profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, seviye: soon('Seviyemdekiler'), mac: soon('Maç detayı'), rakip: soon('Rakip kartı'), yardim: soon('Yardım'),
+    performans, perfPer, profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, seviye: soon('Seviyemdekiler'), mac: soon('Maç detayı'), rakip: soon('Rakip kartı'), yardim: soon('Yardım'),
     ayarlar: soon('Ayarlar'), rapor: soon('Rapor'), simulator: soon('Sıralama simülatörü'), bildirimler: soon('Bildirimler'), asistan: soon('AI asistan'),
-    sezon: soon('Sezon planı'), benzer: soon('Benzer yollar'), performans: soon('Performans ve gelişim'), maclar: soon('Maçlar'),
+    sezon: soon('Sezon planı'), benzer: soon('Benzer yollar'), maclar: soon('Maçlar'),
   };
 })();

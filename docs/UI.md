@@ -45,6 +45,13 @@ rule-based Değerlendirme (GÖZLENEN / İSTATİSTİKSEL BULGU / YORUM / ÖNERİ;
 the windows, no technique talk), most-played opponents and last tournament. The previous
 profile (AI analysis, İ-KORT klasman detail, charts) stays at `#/player/{id}/klasik`.
 
+**Performans** (`#/player/{id}/performans?p=3|6|12`): Elo change split into match results
+(sum of per-match deltas) and the rest (age drift and other adjustments), expected vs actual,
+opponent quality per quarter of the window, yaşına göre change (only when this device holds
+an earlier snapshot), band table with expected wins and Elo effect, tier table, close/dominant
+matches, milestones, and the FAZ 2 Rekabet profili (verified pattern needs high confidence,
+n ≥ 30; everything else is "olası eğilim"; style/technique always "bilinmiyor").
+
 **Takip** (`#/takip`): followed players from the on-device store, Elo ↓, 3-month change,
 yaşına göre, klasman, last match; select two to compare (matches between them and common
 opponents come from their own Elo histories, no extra request). "Başka cihaza taşı" exports
