@@ -166,7 +166,7 @@ def player_matches(conn: sqlite3.Connection, player_id: int, limit: int | None =
 
 # ---------- Matchup model (Analiz screen) ----------
 # Elo win probability + small log-odds corrections. Mirrored 1:1 by matchupModel() in
-# index.html's dbApi block — keep the constants and steps identical.
+# web/dbcore.js (matchupModel) — keep the constants and steps identical.
 #
 # Every correction is built from Elo *residuals*: for each past match,
 # resid = actual result - Elo-expected result. Elo already credits plain wins/losses,
@@ -177,7 +177,7 @@ def player_matches(conn: sqlite3.Connection, player_id: int, limit: int | None =
 MU_START = 1500.0
 MU_SCALE = 190.0
 # build_ratings.py constants the Elo report needs (tier + score-margin multipliers);
-# mirrored by ELO_RPT in web/index.html.
+# mirrored by ELO_RPT in web/dbcore.js (tests/test_mirrors.py checks them).
 ELO_RPT = {"RETIRE": 0.5, "MOV_BETA": 0.4, "MOV_MEAN": 0.53, "GAMMA": 0.05, "BASE": 1.3, "SCORE_ALPHA": 0.5, "SCORE_GAMMA": 1.25, "SCORE_FLOOR": 0.2,
            "W": {"super": 1.0, "k1": 0.68, "k2": 0.5, "hs": 0.22},
            "SUPER": {"MTB", "Milli Takım Belirleme", "Türkiye Şampiyonası", "Super kategori", "Süper Kategori"}}
@@ -603,7 +603,7 @@ class Handler(BaseHTTPRequestHandler):
         return {"total": total, "limit": limit, "offset": offset, "years": years, "rankings": rows}
 
     def api_elo_report(self, conn, pid):
-        """Every rated match with the factors build_ratings applied (mirrors dbApi.elo_report)."""
+        """Every rated match with the factors build_ratings applied (mirrors dbcore.js elo_report)."""
         pr = conn.execute("SELECT * FROM player_ratings WHERE player_id=?", (pid,)).fetchone()
         if not pr:
             return {"error": "no rating"}
@@ -1192,7 +1192,7 @@ class Handler(BaseHTTPRequestHandler):
         me = info.get(pid, {"player_id": pid})
         hbs = {o: hist(o) for o in opps}
         # club correction only asks "was this opponent from club X": look up just the
-        # opponents in these histories (= muClubMap in dbApi), not the whole players table
+        # opponents in these histories (= muClubMap in dbcore.js), not the whole players table
         need = {pid, *opps} | {r["opp"] for h in [ha, *hbs.values()] for r in h if r["opp"] is not None}
         club_of = {r[0]: r[1] for r in conn.execute(
             "SELECT player_id, club_id FROM players WHERE player_id IN (SELECT value FROM json_each(?))",

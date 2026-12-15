@@ -1,0 +1,62 @@
+# Security, secrets and privacy
+
+The repo and the `outputs-data` / `outputs-backup` releases are **public**.
+
+## Birth dates (owner's rules)
+
+Full birth dates (DD-MM-YYYY, from ikort participant lists) are used **only in the Elo
+formula**. The UI, the web DBs and D1 show the **birth year only**.
+
+**Rules:**
+- Only `build_ratings.py` and `scrape_birth_dates.py` read `outputs/birth_dates.json`
+  (`refresh_current.py` only checks that it exists). `tests/test_data_rules.py` enforces this.
+- Never add a date column to `build_web_db.py`, `sync_d1.py` or the API output.
+- The plain file is git-ignored and excluded from `outputs.tar.gz`
+  (`--exclude outputs/birth_dates.json`).
+- It is stored only as the encrypted release asset `birth_dates.json.enc`:
+  `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -a`, key = repo secret `BIRTH_DATES_KEY`,
+  local copy `~/.config/tennos/birth_dates_key`. Dated encrypted copies are kept in
+  `outputs-backup`.
+- CI decrypts it before the refresh and re-encrypts it after (with the count and round-trip
+  guards in `DEPLOYMENT.md`).
+- **Never commit or upload the plain file.** That includes scratch copies.
+
+**Known gap (verified Dec 2026, owner chose not to fix).** Exact dates can be back-calculated
+from public data. A newcomer's first `player_rating_history.rating_before` =
+`1500 + age_offset(exact age)`, stored with decimals. Inverting it recovers the birth date to
+within a day for every player with a known date. ikort publishes the same dates on its
+participant lists, so this is a breach of the project rule rather than new exposure.
+Possible fixes: a year-based start rating (formula change + backtest) or year-based first-row
+values in the public outputs.
+
+## Secrets
+
+| Secret | Where | Never |
+|---|---|---|
+| `GROQ_API_KEY` | Cloudflare worker secret | in the repo or browser |
+| `CLOUDFLARE_API_TOKEN` | repo secret | in logs |
+| `BIRTH_DATES_KEY` | repo secret + `~/.config/tennos/birth_dates_key` | anywhere else |
+| `work/web/config.js` | local only, git-ignored (holds a Groq key) | commit or share |
+| `work/ikort_cookies.txt` | local only, git-ignored | commit |
+
+## Worker exposure (`work/cloudflare-worker.js`)
+
+**Origin allowlist.** `ALLOWED`: the Pages origin plus localhost:8001. It blocks other
+*websites*, but any script can send an `Origin` header.
+
+**Per-IP rate limits.** Approximate: a per-minute counter in the colo's edge cache.
+- **6/min on every POST.** This covers `/ai/compare` and the profile's legacy free-prompt
+  `POST /`.
+- **120/min on `/ikort/*`.**
+- `/db/*` is not limited: answers are edge-cached and bounded by D1.
+- Cloudflare's rate-limit binding was tried and never limited on this account (Dec 2026).
+
+**Open risk.** The legacy `POST /` forwards any prompt (up to 8000 chars) to Groq. It is used
+by the profile's AI evaluation (`analyzeWithGemini`). Future improvement: move it to a
+numbers-only endpoint like `/ai/compare`.
+
+**ikort proxy.** `/ikort/*` fetches only fixed ikort URL patterns (numeric ids), so it is not
+an open proxy.
+
+**Trademarks.** The Grand Slam logos in `work/web/logos/` are trademarked; they are kept at
+the owner's request.

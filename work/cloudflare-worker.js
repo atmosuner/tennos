@@ -227,6 +227,17 @@ async function dbRoute(req, env, ctx, cors) {
 
 export { parseFixture };
 
+// Approximate per-IP, per-minute request counter in the edge cache (see fetch()).
+async function overLimit(req, ctx, bucket, limit) {
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  const minute = Math.floor(Date.now() / 60000);
+  const key = new Request(`https://rl.kortex/${bucket}/${encodeURIComponent(ip)}/${minute}`);
+  const hit = await caches.default.match(key);
+  const n = (hit ? parseInt(await hit.text(), 10) || 0 : 0) + 1;
+  ctx.waitUntil(caches.default.put(key, new Response(String(n), { headers: { "Cache-Control": "max-age=120" } })));
+  return n > limit;
+}
+
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get("Origin") || "";
@@ -241,6 +252,21 @@ export default {
 
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (!ALLOWED.has(origin)) return json({ error: { message: "origin not allowed" } }, 403);
+
+    // Per-IP rate limits. The Origin check above stops other websites, not scripts (anyone
+    // can send an Origin header), so this caps what one client can spend of the Groq quota
+    // (1000/day; every POST is a Groq call: /ai/compare and the profile's legacy free-prompt
+    // POST /) or fetch from ikort through us. /db/* is edge-cached and D1-bounded: not limited.
+    // Counter = a per-IP, per-minute entry in the colo's edge cache (approximate, not atomic;
+    // Cloudflare's rate-limit binding was tried and never limited on this account, Dec 2026).
+    {
+      const path = new URL(req.url).pathname;
+      const lim = (req.method === "POST" || path.startsWith("/ai/")) ? ["ai", 6]
+        : path.startsWith("/ikort/") ? ["ikort", 120] : null;
+      if (lim && await overLimit(req, ctx, lim[0], lim[1])) {
+        return json({ error: { message: "çok fazla istek — biraz sonra tekrar deneyin" } }, 429);
+      }
+    }
 
     if (req.method === "GET" && new URL(req.url).pathname.startsWith("/db/")) return dbRoute(req, env, ctx, cors);
 

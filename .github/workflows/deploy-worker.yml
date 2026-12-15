@@ -1,0 +1,36 @@
+name: Deploy Cloudflare Worker
+
+# The worker bundles work/web/dbcore.js, so any change to it (or to the worker / wrangler
+# config) must be deployed, or the site's /db/* answers drift from the browser fallback.
+# Needs repo secret CLOUDFLARE_API_TOKEN with "Workers Scripts: Edit" (plus D1 edit, which
+# the daily refresh already uses). Secrets such as GROQ_API_KEY live in Cloudflare and are
+# kept across deploys.
+on:
+  push:
+    branches: [main]
+    paths:
+      - work/cloudflare-worker.js
+      - work/web/dbcore.js
+      - wrangler.toml
+  workflow_dispatch:
+
+concurrency:
+  group: worker-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests (mirrors, invariants)
+        run: python3 -m unittest discover -s tests -v
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: a30b4ca7107997fa0beb5eef9721bcb8
+        run: npx --yes wrangler@4 deploy

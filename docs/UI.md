@@ -1,0 +1,118 @@
+# Web app (work/web/index.html)
+
+Vanilla JS single-page app with hash routing. `const api=p=>window.dbApi(p)` is hardcoded:
+- **Non-match routes** run on the core sql.js DB.
+- **`DB_CORE_ROUTES`** (player, elo_report, h2h, common, tournament, club_opponents,
+  club_vs_club, matchup) go to the worker's `/db/{route}?…&v=<data version>`, which runs
+  `dbcore.js` on D1. On failure, or with `localStorage.kxLocalDb='1'`, the same `dbcore.js`
+  runs on the detail DB in the browser.
+
+`serve.py` mirrors every endpoint as `/api/*` for curl and testing; the UI never calls it.
+Keep both in sync.
+
+**serve.py details.** Endpoints: stats, home, rankings, player, h2h, common, players,
+tournaments, tournament, clubs, club, club_opponents, club_vs_club, search, matchup,
+field_strength, cat_stats, elo_report, ikort. It opens the DB read-only on port 8001.
+`send_file` sets MIME types from a small map (`.html/.js/.css/.svg/.png/.json`); anything
+else is served as octet-stream.
+
+## Lists
+
+**Rankings (`/rankings`).** Driven from `players` LEFT JOIN `player_ratings`, so unrated
+players still appear, sorted last.
+- Filters (`club_id`, `gender`, `birth_year`, `city`, `q`) hit `players` columns.
+- `active_only` is opt-in (last 6 months).
+- Rows carry `club_abbrev` and `kp`.
+- With an `age_group` filter, W-L = `ag_wins/ag_losses`. Category-only lists are ordered by
+  `overall_rank` and numbered 1..n.
+- Filter option lists come from `web_precomputed.facets`; serve.py still runs DISTINCT
+  queries (same output).
+
+**Search.** `/search` joins `clubs` for `club_abbrev`. The compare picker shows it in parens,
+falling back to `(FERDI)`.
+
+## Profile
+
+**Photo.** Worker `/ikort/{id}` → `photo` (ikort `playerp_img`; null for the placeholder),
+loaded with `referrerpolicy=no-referrer` because ikort returns 403 for foreign referers.
+Clicking opens a full-size overlay.
+
+**Stat cards:**
+- Rank (age group + gender), with a gauge of the category's Elo spread (`/cat_stats`: min ·
+  median · 10th-best · max).
+- Win % career vs the last 12 months (played matches only).
+- Total matches, split into played vs W.O./retired. W.O. and retirements never count toward
+  W-L.
+
+**Matches and form band.** Matches are listed newest first, with same-day matches in playing
+order (`ELO_MODEL.md`). The "Son Form Bandı" shows the latest 30 matches in chronological
+order.
+
+**Chart.** One Chart.js chart: Elo (`rating_after`, left axis) and klasman puanı (right axis),
+with İkisi/Elo/Klasman toggles. Players with no list history get a "Klasman birikimi" step
+line: the döküm rows ikort marks as counted (their sum = Genel Klasman Puanı, checked 25/25),
+cumulated by date. It is not the real value of past weeks.
+
+**Elo raporu.** Click the Elo box, or open `#/player/{id}?elo=1`. Details in `ELO_MODEL.md`.
+
+## Compare — "Karşılaştırma analizi" (`cmpAnalysisHtml`)
+
+Rule-based text with no AI tokens. Built from `/elo_report` of both players, `/matchup?p=a&opps=b`
+and `/common`. Sections:
+- **Data caveats:** unrated, idle >365 d, <10 matches, RD >85, different gender.
+- **Bugün:** Elo gap → başa baş <55% / hafif <65% / favori <80% / açık favori; birth-year
+  gap; ±6-month percentiles.
+- **G-M:** 12-month table, expected vs actual wins, opponent-Elo bands.
+- **Aralarındaki maçlar:** Elo and p at the time, upsets, close losses (≥45% of games), rating
+  change since the last meeting (≥80 apart).
+- **Gidişat:** 3/12-month change over periods with matches, gap closing/opening ±40, biggest
+  ±60 single-tournament move, a caution when ≥60% of a ≥100 rise came from one event.
+- **Ortak rakipler.**
+- **Modelin özeti.**
+
+Turkish suffixes come from `trGen`/`trDat` (vowel harmony + palatal-l names like Alp'in). AI
+add-on: `AI_ANALYSIS.md`.
+
+## Analiz (`#/analysis?p=&t=&g=&run=1`)
+
+Player + tournament → win probability vs every entrant (`ELO_MODEL.md`). Entry lists come
+live from ikort through the worker (ikort sends no CORS headers):
+- `/ikort/tournament/{id}` → singles groups.
+- `/ikort/participants/{groupId}` → entrants.
+- `/ikort/fixture/{main|eleme}/{groupId}` → bracket slots.
+
+**Display-only extras** (never fed into `p`):
+- **Sahadaki yerin:** Elo rank vs KS rank in the field. `Alternatif` entrants are excluded.
+- **Saha gücü:** top-16 mean `ratingNow` vs `/field_strength`, i.e. the same age/gender fields
+  of the last 365 days (precomputed in `web_precomputed.fieldStrength`).
+- **KS vs Elo mismatch** chip per opponent.
+- **Puan kaynağı:** on demand via worker `/ikort/{pid}/klasman`. Counted rows are bucketed
+  K1/K2 · MTB/TŞ/Master · Haftasonu · Gelişim Ligi · Yurtdışı · Çift, and cached 24 h in
+  localStorage.
+- **Tablo yolu.** `anSimBlock` propagates who-reaches-each-slot distributions.
+  - The player's own matches use Analiz `p`; other pairings use plain Elo on `ratingNow`.
+  - Unplayed eleme → the main-draw empty slots are a mix of the eleme group winners.
+  - Played rounds show the probability at that match (`asof`).
+  - One line gives the draw-time forecast.
+  - Weekend tournaments (round-robin groups) get no tablo yolu.
+
+## Tournament detail
+
+Per event: `championId/Name` and `finalistId/Name` (`DATA_MODEL.md`). Each match carries
+`winnerRating`/`loserRating`, each player's Elo going into that match day. `/player` returns
+`lastFinals` for the last-tournament card.
+
+## Look and feel
+
+**Themes.** Light + dark × four palettes, one per Grand Slam surface: `ausopen` (cyan),
+`clay`, `grass`, `hard`.
+- Each palette is a `[data-palette=...]` CSS-var block plus a dark variant. Both attributes
+  are set on `<html>` from localStorage before first paint.
+- `PAL_ORDER` and `PAL_META` (slam name, host-city label, logo) live in the head script.
+- Palettes are labelled by host city (Paris/Londra/New York/Melbourne).
+- Desktop has a 4-swatch row; mobile has a tap-to-cycle button (`cyclePalette`).
+- Logos are in `work/web/logos/*.svg` on a white chip.
+
+**Tooltips.** One pattern app-wide. Write plain `title="…"` (or `data-tip`); a delegated
+handler moves it to `data-tip` and shows the `.tt` bubble. Never add another tooltip style.
+Chart.js uses `chartTip({...})`.
