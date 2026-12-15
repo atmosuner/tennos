@@ -640,7 +640,7 @@
     const son = `<section class="card p24" style="gap:4px"><div class="hd"><h2 class="h2">Son maçlar</h2><a href="#/player/${id}/maclar" style="font-size:13px;font-weight:600">Tüm maçlar (${d.r.matches || d.G.length}) →</a></div>
       ${recent.map(g => K.matchRow(g, { pid: id, showT: true, date: true })).join('') || '<p class="muted">Maç yok.</p>'}</section>`;
     const opp = (d.p.topOpponents || []).slice(0, 5);
-    const enCok = `<section class="card p24" style="gap:6px"><h2 class="h2">En çok karşılaştığı</h2>${opp.map(o => `<a class="prow" href="#/compare?a=${id}&b=${o.playerId}" style="color:inherit;text-decoration:none"><span><b>${esc(M.titleTR(o.name))}</b></span><span class="num">${o.w}–${o.l} <span class="muted">(${o.total})</span></span></a>`).join('') || '<p class="muted small">—</p>'}</section>`;
+    const enCok = `<section class="card p24" style="gap:6px"><h2 class="h2">En çok karşılaştığı</h2>${opp.map(o => `<a class="prow" href="#/compare?a=${id}&b=${o.playerId}" onclick="return KXS.rakipOpen(${id},${o.playerId})" style="color:inherit;text-decoration:none"><span><b>${esc(M.titleTR(o.name))}</b></span><span class="num">${o.w}–${o.l} <span class="muted">(${o.total})</span></span></a>`).join('') || '<p class="muted small">—</p>'}</section>`;
     let kNote = '';
     if (ks) {
       const vals = []; ks.pts.forEach(p => { if (p.v != null && vals[vals.length - 1] !== p.v) vals.push(p.v); });
@@ -873,7 +873,7 @@
         ${K.tile({ label: 'SONRAKİ TUR', value: nx ? `<span style="font-size:18px">${esc(M.titleTR(nx.oname))}</span>` : '—', meaning: nx ? `${esc(M.scoreTxt(nx.score))} · ${M.dshort(nx.date)} · ${nx.won ? 'G' : 'M'}` : 'Turnuvadaki son maçı' })}
       </section>
       <div class="cols"><div class="c-main"><section class="card p24" style="gap:12px"><h2 class="h2">Bu maç ne anlatıyor?</h2>${K.obs(obsT)}${K.yorum(yorT)}
-        <div style="display:flex;gap:16px;flex-wrap:wrap"><a href="#/tournament/${g.tid}" style="font-weight:600;font-size:13px">Turnuva analizi →</a><a href="#/player/${id}/maclar" style="font-weight:600;font-size:13px">Tüm maçlar →</a><a href="#/rakip/${id}/${g.opp}" style="font-weight:600;font-size:13px">Rakip kartı →</a></div></section></div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap"><a href="#/tournament/${g.tid}" style="font-weight:600;font-size:13px">Turnuva analizi →</a><a href="#/player/${id}/maclar" style="font-weight:600;font-size:13px">Tüm maçlar →</a><a href="#/rakip/${id}/${g.opp}" onclick="return KXS.rakipOpen(${id},${g.opp})" style="font-weight:600;font-size:13px">Rakip kartı →</a></div></section></div>
       <div class="c-side"><section class="card dash" style="gap:6px"><h2 class="h2">Maç istatistikleri</h2><p class="small t2" style="margin:0">İ-KORT yalnızca skoru yayınlar. Servis, vuruş, süre gibi istatistikler yoktur ve Kortex bunları tahmin etmez.</p></section></div></div>
       <a class="btn m-only" href="#/tournament/${g.tid}" style="height:52px">Turnuva analizi</a>`);
   }
@@ -1047,7 +1047,7 @@
     const strip = `<svg viewBox="0 0 ${W} 110" role="img" aria-label="${n} oyuncunun turnuva başındaki Elo dağılımı" style="width:100%;height:auto">
       <line x1="20" y1="76" x2="${W - 20}" y2="76" stroke="var(--grid)"/><line x1="${medX}" y1="10" x2="${medX}" y2="76" stroke="var(--ctl)" stroke-dasharray="3 3"/><text x="${medX}" y="8" text-anchor="middle" style="font:500 10px var(--f-ui);fill:var(--muted)">medyan</text>
       ${dots}${ticks.map(v => `<text x="${Math.round(20 + (W - 40) * (v - lo) / span)}" y="108" text-anchor="middle" style="font:500 11px var(--f-mono);fill:var(--muted)">${Math.round(v)}</text>`).join('')}</svg>`;
-    const oppRows = mine.map(g => `<tr><td><a href="#/rakip/${pid}/${g.opp}"><b>${esc(M.titleTR(g.oname))}</b></a></td><td class="r num">${g.orb != null ? Math.round(g.orb) : '—'}</td><td>${esc(M.stageTR(g.stage))}</td>
+    const oppRows = mine.map(g => `<tr><td><a href="#/rakip/${pid}/${g.opp}" onclick="return KXS.rakipOpen(${pid},${g.opp})"><b>${esc(M.titleTR(g.oname))}</b></a></td><td class="r num">${g.orb != null ? Math.round(g.orb) : '—'}</td><td>${esc(M.stageTR(g.stage))}</td>
       <td class="num"><span style="display:inline-flex;align-items:center;gap:8px">${pct(g.exp)}<span class="bar" style="width:60px;display:inline-block"><i style="width:${Math.round(g.exp * 100)}%"></i></span></span></td><td class="num">${esc(M.scoreTxt(g.score))}</td><td class="c"><span class="${g.won ? 'rw' : 'rl'}">${g.won ? 'G' : 'M'}</span></td></tr>`).join('');
     const lastG = mine[mine.length - 1];
     const LOC = { 'Ana Tablo': 'ana tabloda', 'Eleme': 'elemede', 'Haftasonu Grup': 'grupta', 'Final': 'final grubunda', 'Teselli': 'teselli tablosunda' };
@@ -1094,7 +1094,7 @@
     if (!live(s)) return;
     if (!P || P.error) { set(K.empty('Liste yok', 'Bu oyuncu için yaşa göre düzeltilmiş Elo yok.')); return; }
     let L = P.peers; if (q.yeni) L = L.filter(p => !K.store.isFollowed(p.id));
-    const all = !!q.tum, shown = L.slice(0, all ? 50 : 10), first = esc(d.name.split(' ')[0]);
+    const all = !!q.tum, shown = L.slice(0, all ? 50 : 8), first = esc(d.name.split(' ')[0]);
     const lo = M.intTR(P.me.adj - 75), hi = M.intTR(P.me.adj + 75);
     const info = p => JSON.stringify({ id: p.id, name: M.titleTR(p.name), by: p.by, club: K.clubName(p.club || '') }).replace(/"/g, '&quot;');
     const act = p => `${K.store.isFollowed(p.id) ? '<span class="small muted">✓ Takipte</span>' : `<button class="btn2 sm" onclick="KXS.followAs(${info(p)},'other')">+ Takip et</button>`}<a class="btn2 sm" href="#/compare?a=${id}&b=${p.id}">Karşılaştır</a>`;
@@ -1117,11 +1117,9 @@
   }
 
   // ---------- Rakip kartı (F-303) ----------
-  async function rakip(me, opp) {
-    const s = ++seq; me = +me; opp = +opp;
-    set(K.skelCard(6));
-    let A, B; try { [A, B] = await Promise.all([K.player(me), K.player(opp)]); } catch (e) { if (live(s)) set(K.errBox('Rakip verisi alınamadı.', 'route()')); return; }
-    if (!live(s)) return;
+  // card body, shared by the full page (#/rakip/a/b, direct links) and the sheet/side panel
+  async function rakipBody(me, opp, inSheet) {
+    const [A, B] = await Promise.all([K.player(me), K.player(opp)]);
     const W = M.windowStats(B.G, 12, B.today, B.adj), fa = esc(A.name.split(' ')[0]), fb = esc(B.name.split(' ')[0]);
     const H = A.G.filter(g => +g.opp === opp), hw = H.filter(g => g.won).length, last = H[H.length - 1];
     const oa = {}, ob = {};
@@ -1131,9 +1129,7 @@
     const f = K.store.get(opp), role = f ? (f.role === 'team' ? 'takım arkadaşı' : 'takipte') : 'rakip';
     const info = JSON.stringify({ id: opp, name: B.name, by: B.by, club: B.club }).replace(/"/g, '&quot;');
     const p = winP(A.adj - B.adj);
-    set(`<div style="max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px;width:100%">
-      <a class="crumb" href="javascript:history.back()">← Geri</a>
-      <section class="card p24" style="gap:16px"><div style="display:flex;gap:12px;align-items:center">${K.av(B.name, false, 'xl')}<div><h1 class="h1" style="font-size:26px">${esc(B.name)}</h1><div class="sub">${esc(B.club)} · ${B.by || ''} · ${role}</div></div></div>
+    return `<section class="${inSheet ? '' : 'card p24'}" style="display:flex;flex-direction:column;gap:16px"><div style="display:flex;gap:12px;align-items:center">${K.av(B.name, false, 'xl')}<div><h1 class="h1" style="font-size:26px">${esc(B.name)}</h1><div class="sub">${esc(B.club)} · ${B.by || ''} · ${role}</div></div></div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
           <div class="inset"><span class="lbl">ELO</span><div class="kpi" style="font-size:24px">${M.intTR(B.adj)}</div><span class="small ${K.deltaCls(W.delta)}">${W.delta == null ? '—' : (W.delta >= 0 ? '▲ ' : '▼ ') + M.intTR(Math.abs(W.delta)) + ' · 12 ay'}</span></div>
           <div class="inset"><span class="lbl">YAŞINA GÖRE</span><div class="kpi" style="font-size:24px">${M.pctTR(B.r.adj_pct)}</div><span class="small muted">${K.confOf(B.r.matches, B.r.rating_rd).label.replace(' güven', '')}</span></div>
@@ -1144,8 +1140,24 @@
           <span class="small t2">${last ? `Son: ${M.dshort(last.date)} · ${esc(M.scoreTxt(last.score))} · ${last.won ? fa : fb} · ` : ''}${H.length ? `${fa} ${hw}–${H.length - hw}` : 'Resmi maç yok'}</span>
           <span class="small t2">Ortak rakipler (${cm.length}): ${fa} ${ca[0]}–${ca[1]} · ${fb} ${cb[0]}–${cb[1]}</span>
           ${H.length && H.length < 5 ? `<span class="small muted">Aralarındaki ${H.length} maç küçük bir örneklem (${K.confOf(H.length).label.toLocaleLowerCase('tr')}).</span>` : ''}</div>
-        <div style="display:flex;gap:8px">${f ? '<span class="btn2" style="flex:1;cursor:default">✓ Takipte</span>' : `<button class="btn2" style="flex:1" onclick="KXS.followAs(${info},'other')">+ Takip et</button>`}<a class="btn" style="flex:1" href="#/compare?a=${me}&b=${opp}">Tam karşılaştırma</a></div>
-      </section></div>`);
+        <div style="display:flex;gap:8px">${f ? '<span class="btn2" style="flex:1;cursor:default">✓ Takipte</span>' : `<button class="btn2" style="flex:1" onclick="KXS.followAs(${info},'other');this.outerHTML='<span class=&quot;btn2&quot; style=&quot;flex:1;cursor:default&quot;>✓ Takipte</span>'">+ Takip et</button>`}<a class="btn" style="flex:1" href="#/compare?a=${me}&b=${opp}">Tam karşılaştırma</a></div>
+      </section>`;
+  }
+  async function rakip(me, opp) {
+    const s = ++seq; me = +me; opp = +opp;
+    set(K.skelCard(6));
+    let h; try { h = await rakipBody(me, opp); } catch (e) { if (live(s)) set(K.errBox('Rakip verisi alınamadı.', 'route()')); return; }
+    if (!live(s)) return;
+    set(`<div style="max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px;width:100%"><a class="crumb" href="javascript:history.back()">← Geri</a>${h}</div>`);
+  }
+  // from lists: bottom sheet on mobile, side panel from 600px; the page underneath stays
+  let rkTok = 0;
+  function rakipOpen(me, opp) {
+    const t = ++rkTok, top = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl">RAKİP KARTI</span><button type="button" class="icbtn" onclick="KX.closeSheet()" aria-label="Kapat">✕</button></div>`;
+    K.sheet(top + K.skelCard(5), { side: true, label: 'Rakip kartı' });
+    const fill = h => { const el = document.querySelector('#kxLayer .sheet'); if (el && t === rkTok) el.innerHTML = '<div class="grab"><span></span></div>' + top + h; };
+    rakipBody(+me, +opp, true).then(fill, () => fill(K.errBox('Rakip verisi alınamadı.', `KXS.rakipOpen(${+me},${+opp})`)));
+    return false;
   }
 
   // ---------- Yardım (sözlük) ----------
@@ -1421,7 +1433,7 @@
 
   window.KXS = {
     home, ilk, ilkSearch, followAs, setPer, toggleDigest, tinfo, tourList, klasmanOf, header, rangeTxt, tTitle, SURF, ymd, live: s => live(s), next: () => ++seq,
-    seviye, rakip, yardim, ayarlar, setTheme, clearAsk, rapor, insights, turnuvalar, turnuva, pickSheetT, compare, pickSheet, cmpSearch, maclar, mac, keepScroll, performans, perfPer, profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, 
+    seviye, rakip, rakipOpen, yardim, ayarlar, setTheme, clearAsk, rapor, insights, turnuvalar, turnuva, pickSheetT, compare, pickSheet, cmpSearch, maclar, mac, keepScroll, performans, perfPer, profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, 
     simulator, simH, bildirimler, asistan, sezon, benzer,
   };
 })();

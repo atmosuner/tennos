@@ -86,8 +86,8 @@ pre-match expectations), and the klasman change (no simulation). Without a playe
 played, or with `&klasik=1`, the previous tournament page is shown. The pre-tournament
 Analiz (`#/analysis`, leak-free `asof`) is unchanged.
 
-**Other Kortex screens.** Seviyemdekiler (`#/seviye/{id}`, `peers` route, top 10 → 50),
-Rakip kartı (`#/rakip/{me}/{opp}`), Yardım (`#/yardim?k=`, glossary), Ayarlar
+**Other Kortex screens.** Seviyemdekiler (`#/seviye/{id}`, `peers` route, top 8 → 50),
+Rakip kartı (from lists `KXS.rakipOpen`: bottom sheet below 600px, side panel above; direct link `#/rakip/{me}/{opp}` is a full page), Yardım (`#/yardim?k=`, glossary), Ayarlar
 (`#/ayarlar`: my player, light/dark/system theme, list code, clear list, privacy),
 Aile raporu (`#/rapor/aile/{id}`, last 30 days, print-ready) and Takım raporu
 (`#/rapor/takim`). Oyuncular (`#/rankings`) opens with the season insights that used to be
