@@ -800,7 +800,7 @@
     const tog = (key, l) => `<a class="chipb" aria-pressed="${!!q[key]}" href="${link({ [key]: q[key] ? '' : '1', pg: '' })}" style="text-decoration:none">${l}</a>`;
     const first = esc(d.name.split(' ')[0]);
     const rowD = g => `<tr ${g.upset ? 'class="hl"' : ''} style="cursor:pointer" onclick="location.hash='#/mac/${g.matchId}?p=${id}'">
-      <td class="num">${M.dshort(g.date)}</td><td>${esc(K.tShort(g))} · ${esc(M.stageTR(g.stage))}</td>
+      <td class="num">${M.dshort(g.date)}</td><td>${[esc(K.tShort(g)), esc(M.stageTR(g.stage))].filter(Boolean).join(' · ')}</td>
       <td><a href="#/mac/${g.matchId}?p=${id}" style="color:inherit"><b>${esc(M.titleTR(g.oname))}</b></a> <span class="muted num">${g.orb != null ? Math.round(g.orb) : ''}</span>${g.upset ? ' <span class="tag lime">SÜRPRİZ</span>' : ''}</td>
       <td class="num">${esc(M.scoreTxt(g.score))}</td><td class="c"><span class="${g.won ? 'rw' : 'rl'}">${g.won ? 'G' : 'M'}</span></td>
       <td class="r num ${K.deltaCls(Math.round(g.delta))}">${M.sgn(g.delta)}</td>
@@ -808,7 +808,7 @@
     const rowM = g => `<a class="card" href="#/mac/${g.matchId}?p=${id}" style="flex-direction:row;align-items:center;gap:12px;padding:14px;text-decoration:none;color:inherit">
       <span class="${g.won ? 'rw' : 'rl'}" style="width:32px;height:32px">${g.won ? 'G' : 'M'}</span>
       <span style="flex:1;min-width:0"><b>${esc(M.titleTR(g.oname))}</b> <span class="muted num">${g.orb != null ? Math.round(g.orb) : ''}</span>${g.upset ? ' <span class="tag lime">SÜRPRİZ</span>' : ''}
-        <span class="small muted" style="display:block">${M.dshort(g.date)} · ${esc(K.tShort(g))} · ${esc(M.stageTR(g.stage))}</span><b class="num" style="display:block;font-size:14px">${esc(M.scoreTxt(g.score))}</b></span>
+        <span class="small muted" style="display:block">${[M.dshort(g.date), esc(K.tShort(g)), esc(M.stageTR(g.stage))].filter(Boolean).join(' · ')}</span><b class="num" style="display:block;font-size:14px">${esc(M.scoreTxt(g.score))}</b></span>
       <span style="text-align:right"><b class="num ${K.deltaCls(Math.round(g.delta))}" style="display:block">${M.sgn(g.delta)}</b><span class="small muted num">%${Math.round(g.exp * 100)}</span></span></a>`;
     const perLbl = { 3: 'son 3 ay', 6: 'son 6 ay', 12: 'son 12 ay', all: 'tüm kariyer' }[per];
     const empty = K.empty('Bu filtrelerle maç yok', 'Filtreleri değiştirin ya da dönemi genişletin.', `<a class="btn2" href="#/player/${id}/maclar">Filtreleri temizle</a>`);
@@ -878,12 +878,97 @@
       <a class="btn m-only" href="#/tournament/${g.tid}" style="height:52px">Turnuva analizi</a>`);
   }
 
+  // ---------- Karşılaştır (F-009) ----------
+  const winP = diff => 1 / (1 + Math.pow(10, -diff / 190));
+  function cmpLink(a, b) { return `#/compare?${new URLSearchParams(Object.assign({}, a ? { a } : {}, b ? { b } : {})).toString()}`; }
+  function pickSheet(slot, a, b) {
+    const other = slot === 'a' ? b : a;
+    const F = K.store.follows.filter(f => +f.id !== +other);
+    K.sheet(`<h2 class="h2">${slot === 'a' ? 'Birinci' : 'İkinci'} oyuncu</h2>
+      ${F.length ? `<div class="lbl">TAKİP LİSTESİ</div>${F.map(f => `<a class="pick" href="${cmpLink(slot === 'a' ? f.id : a, slot === 'b' ? f.id : b)}" onclick="KX.closeSheet()" style="text-decoration:none">${K.av(f.name, f.role === 'mine')}<b style="flex:1">${esc(f.name)}</b><span class="small muted">${f.by || ''}</span></a>`).join('')}` : ''}
+      <div class="lbl">ARA</div><input class="input" placeholder="Oyuncu ara (en az 2 harf)" autocomplete="off" aria-label="Oyuncu ara" oninput="KXS.cmpSearch(this.value,'${slot}','${a || ''}','${b || ''}')">
+      <div id="kxCmpR" style="display:flex;flex-direction:column;gap:6px;max-height:45vh;overflow:auto"></div>`, { label: 'Oyuncu seç' });
+  }
+  let cmpT = null;
+  function cmpSearch(v, slot, a, b) {
+    clearTimeout(cmpT); const box = document.getElementById('kxCmpR'); if (!box) return; v = v.trim();
+    if (v.length < 2) { box.innerHTML = ''; return; }
+    cmpT = setTimeout(async () => {
+      const r = await api('/search?q=' + encodeURIComponent(v)).catch(() => null);
+      const P = r && r.players ? r.players.slice(0, 8) : [];
+      box.innerHTML = P.map(p => `<a class="pick" href="${cmpLink(slot === 'a' ? p.player_id : a, slot === 'b' ? p.player_id : b)}" onclick="KX.closeSheet()" style="text-decoration:none"><b style="flex:1">${esc(M.titleTR(p.name))}</b><span class="small muted num">${p.birth_year || ''} · ${M.intTR(p.adj_rating || p.rating)}</span></a>`).join('') || '<p class="small muted">Sonuç yok.</p>';
+    }, 200);
+  }
+  async function compare(q) {
+    const s = ++seq; q = q || {};
+    if (q.klasik) return window.compareLegacy(q);
+    const a = q.a ? +q.a : null, b = q.b ? +q.b : null;
+    const slotCard = (id, d, slot, dark) => d ? `<div class="card ${dark ? 'dark' : ''}" style="flex-direction:row;align-items:center;gap:12px;padding:14px 16px;${dark ? '' : 'border:2px solid var(--text)'}">${K.av(d.name, dark, 'lg')}
+        <a href="#/player/${id}" style="flex:1;min-width:0;color:inherit;text-decoration:none"><b style="font-family:var(--f-disp);font-size:17px">${esc(d.name)}</b><span class="small" style="display:block;color:${dark ? '#9AA7B8' : 'var(--muted)'}">${d.by || ''} · ${esc(d.club)} · ${M.intTR(d.adj)}</span></a>
+        <button class="${dark ? 'btn-acc' : 'btn2'} sm" onclick="KXS.pickSheet('${slot}',${a || 'null'},${b || 'null'})">Değiştir</button></div>`
+      : `<button class="card dash" style="flex-direction:row;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;font:inherit;color:inherit;text-align:left" onclick="KXS.pickSheet('${slot}',${a || 'null'},${b || 'null'})"><span class="av">${K.icon('plus', 16)}</span><b>${slot === 'a' ? 'Birinci' : 'İkinci'} oyuncuyu seçin</b></button>`;
+    const shell = (da, db, body) => `${header('', 'Karşılaştır', '', `<a class="btn2 sm" href="#/compare-clubs">Kulüp karşılaştır</a>${a && b ? `<a class="btn2 sm" href="#/compare?a=${a}&b=${b}&klasik=1">Ayrıntılı analiz</a>` : ''}`)}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">${slotCard(a, da, 'a', true)}${slotCard(b, db, 'b', false)}</div>${body}`;
+    if (!a || !b) {
+      const da = a ? await K.player(a).catch(() => null) : null, db = b ? await K.player(b).catch(() => null) : null;
+      if (!live(s)) return;
+      const sug = K.store.follows.filter(f => +f.id !== +(a || b)).slice(0, 4);
+      set(shell(da, db, K.empty('İki oyuncu seçin', 'Elo, yaşına göre seviye, klasman, aralarındaki maçlar ve ortak rakipler yan yana gösterilir.', sug.length && (a || b) ? `<div class="chips" style="justify-content:center">${sug.map(f => `<a class="chipb" href="${cmpLink(a || f.id, a ? f.id : b)}" style="text-decoration:none">${esc(f.name)}</a>`).join('')}</div>` : '')));
+      return;
+    }
+    set(shell(null, null, K.skelCard(7)));
+    let A, B; try { [A, B] = await Promise.all([K.player(a), K.player(b)]); } catch (e) { if (live(s)) set(K.errBox('Oyuncu verisi alınamadı.', 'route()')); return; }
+    if (!live(s)) return;
+    const fa = esc(A.name.split(' ')[0]), fb = esc(B.name.split(' ')[0]);
+    const wa = M.windowStats(A.G, 12, A.today, A.adj), wb = M.windowStats(B.G, 12, B.today, B.adj), fma = M.form(A.G), fmb = M.form(B.G);
+    const ka = klasmanOf(A), kb = klasmanOf(B), sameK = ka && kb && ka.type === kb.type;
+    const dia = (x, y) => x == null || y == null || x === y ? ['', ''] : x > y ? ['◆ ', ''] : ['', '◆ '];
+    const row = (l, x, y, fx, note) => { const [p, r] = dia(x, y); return `<tr><td><b>${l}</b></td><td class="r num"><b>${p}</b>${fx(x)}</td><td class="r num"><b>${r}</b>${fx(y)}</td><td class="small muted d-only">${note || ''}</td></tr>`; };
+    const diff = Math.round(A.adj - B.adj);
+    const rows = [
+      row('Elo', A.adj, B.adj, M.intTR, `${M.intTR(Math.abs(diff))} fark`),
+      row('Yaşına göre', A.r.adj_pct, B.r.adj_pct, M.pctTR, A.by === B.by ? 'Aynı doğum yılı' : 'Kendi yaş havuzunda'),
+      sameK ? row(`Klasman puanı · ${ka.ag}`, ka.puan, kb.puan, M.intTR, 'Puan ≠ seviye') : `<tr><td><b>Klasman puanı</b></td><td class="r num">${ka ? M.intTR(ka.puan) + ' (' + ka.ag + ')' : '—'}</td><td class="r num">${kb ? M.intTR(kb.puan) + ' (' + kb.ag + ')' : '—'}</td><td class="small muted d-only">Farklı listeler</td></tr>`,
+      row('Elo · 12 ay', wa.delta, wb.delta, M.sgn, `Yaş artışı ~${M.drift(12)}`),
+      row('Beklenen vs gerçek', wa.n >= 5 ? wa.xa : null, wb.n >= 5 ? wb.xa : null, v => v == null ? '—' : M.sgn(v, 1), K.confOf(Math.min(wa.n, wb.n)).label),
+      `<tr><td><b>G–M · 12 ay</b></td><td class="r num">${wa.w}–${wa.l}</td><td class="r num">${wb.w}–${wb.l}</td><td class="small muted d-only">${Math.abs(wa.w / (wa.n || 1) - wb.w / (wb.n || 1)) < .08 ? 'Benzer oran' : ''}</td></tr>`,
+      `<tr><td><b>Form · son 10</b></td><td class="r num">${fma.w}G ${fma.l}M</td><td class="r num">${fmb.w}G ${fmb.l}M</td><td class="small muted d-only">${fma.w === fmb.w ? 'Fark yok' : ''}</td></tr>`].join('');
+    const sa = M.monthlySeries(A.G, A.today, A.adj), sb = M.monthlySeries(B.G, B.today, B.adj);
+    const d0 = Math.round(sa[0].v - sb[0].v), d1 = diff;
+    const lead = d1 >= 0 ? fa : fb;
+    const obsT = `Fark 12 ayda ${M.intTR(Math.abs(d0))} puandan ${M.intTR(Math.abs(d1))} puana ${Math.abs(d1) >= Math.abs(d0) ? 'çıktı' : 'indi'}${Math.sign(d0) !== Math.sign(d1) && d0 && d1 ? ' (sıralama değişti)' : ''}.${wa.delta > 180 && wb.delta > 180 ? ` İkisi de yaş beklentisinin (~${M.drift(12)}) çok üstünde yükseldi.` : ''}`;
+    const H = A.G.filter(g => +g.opp === b), hw = H.filter(g => g.won).length;
+    const oa = {}, ob = {};
+    A.G.forEach(g => { if (+g.opp !== b) (oa[g.opp] = oa[g.opp] || [0, 0])[g.won ? 0 : 1]++; });
+    B.G.forEach(g => { if (+g.opp !== a) (ob[g.opp] = ob[g.opp] || [0, 0])[g.won ? 0 : 1]++; });
+    const common = Object.keys(oa).filter(k => ob[k]);
+    const sum = (o) => common.reduce((t, k) => [t[0] + o[k][0], t[1] + o[k][1]], [0, 0]);
+    const ca = sum(oa), cb = sum(ob);
+    const pNext = winP(diff);
+    const lastH = H[H.length - 1];
+    const pa = A.r.adj_pct || 0, pb = B.r.adj_pct || 0, pl = pa > pb ? fa : pb > pa ? fb : null;
+    const yor = [pl === lead ? `${lead} şu an Elo ve yaşına göre seviyede önde` : pl ? `${lead} Elo'da, ${pl} yaşına göre seviyede önde` : `${lead} şu an Elo'da önde`,
+      sameK && ka.puan !== kb.puan ? `${ka.puan > kb.puan ? fa : fb}'in klasman puanı daha yüksek (daha çok turnuva puanı toplamış)` : '',
+      lastH ? `aralarındaki son maçı ${lastH.won ? fa : fb} ${M.scoreTxt(lastH.score)} ile aldı` : 'aralarında resmi maç yok'].filter(Boolean).join('; ') + '.';
+    const T = (h, b2, side) => `<section class="card p24" style="gap:10px"><div class="hd"><h2 class="h2">${h}</h2>${side || ''}</div>${b2}</section>`;
+    set(shell(A, B, `
+      ${T('Yan yana', `<div class="tbl-wrap" style="border:0"><table class="t"><thead><tr><th>Ölçüt</th><th class="r">${fa}</th><th class="r">${fb}</th><th class="d-only">Not</th></tr></thead><tbody>${rows}</tbody></table></div>`, '<span class="small muted">◆ = o ölçütte önde · tek bir “kazanan” seçilmez</span>')}
+      <div class="cols"><div class="c-main">${T('Fark açılıyor mu?', `${K.lineChart(sa.map(p => ({ v: p.v, label: `${fa} · ${M.MON[p.m]} ${p.y}` })), { second: sb.map(p => ({ v: p.v })), shared: true, xlabels: K.seriesXL(sa), aria: `${fa} ve ${fb} Elo, 12 ay` })}${K.obs(obsT)}`,
+          `<span class="small muted">━ ${fa} &nbsp; ┅ ${fb}</span>`)}</div>
+        <div class="c-side">
+          ${T('Aralarında', `${H.slice().reverse().map(g => `<div class="kv"><span class="small">${[esc(K.tShort(g)), esc(M.stageTR(g.stage)), M.dshort(g.date), g.won ? 'G' : 'M'].filter(Boolean).join(' · ')}</span><b class="num">${esc(M.scoreTxt(g.score))}</b></div>`).join('') || '<p class="small muted" style="margin:0">Resmi maç yok.</p>'}
+            <p class="small muted" style="margin:0">${H.length ? `${H.length} maç: ${K.confOf(H.length).label.toLocaleLowerCase('tr')}. ` : ''}Sıradaki maç için ${fa}'in olasılığı %${Math.round(pNext * 100)} (Elo farkı ${M.intTR(Math.abs(diff))}).</p>`, `<b class="kpi" style="font-size:22px">${hw}–${H.length - hw}</b>`)}
+          ${T('Ortak rakipler', common.length ? `<div style="display:flex;gap:28px"><div><span class="small muted">${fa}</span><div class="kpi" style="font-size:22px">${ca[0]}–${ca[1]}</div></div><div><span class="small muted">${fb}</span><div class="kpi" style="font-size:22px">${cb[0]}–${cb[1]}</div></div></div>` : '<p class="small muted" style="margin:0">Ortak rakip yok.</p>', `<span class="small muted">${common.length} oyuncu</span>`)}
+        </div></div>
+      <section class="card dark" style="flex-direction:row;align-items:center;gap:16px;flex-wrap:wrap"><p style="margin:0;flex:1 1 320px;font-size:14px;line-height:1.5"><span class="yorum" style="border-color:var(--lime);color:var(--lime)">YORUM</span> ${yor}</p><button class="btn2 sm no-print" onclick="window.print()">PDF olarak yazdır</button></section>`));
+  }
+
   // ---------- placeholders (filled screen by screen) ----------
   const soon = title => () => { ++seq; set(header('', esc(title), '') + K.empty('Hazırlanıyor', 'Bu ekran yeni tasarıma taşınıyor.')); };
 
   window.KXS = {
     home, ilk, ilkSearch, followAs, setPer, toggleDigest, tinfo, tourList, klasmanOf, header, rangeTxt, tTitle, SURF, ymd, live: s => live(s), next: () => ++seq,
-    maclar, mac, keepScroll, performans, perfPer, profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, seviye: soon('Seviyemdekiler'), rakip: soon('Rakip kartı'), yardim: soon('Yardım'),
+    compare, pickSheet, cmpSearch, maclar, mac, keepScroll, performans, perfPer, profil, prK, prMenu, statusTiles, fillKlasmanRank, takip, tkSel, tkFilter, tkMenu, redraw, copyCode, codeSheet, applyCode, addSheet, addSearch, addAs, takim, seviye: soon('Seviyemdekiler'), rakip: soon('Rakip kartı'), yardim: soon('Yardım'),
     ayarlar: soon('Ayarlar'), rapor: soon('Rapor'), simulator: soon('Sıralama simülatörü'), bildirimler: soon('Bildirimler'), asistan: soon('AI asistan'),
     sezon: soon('Sezon planı'), benzer: soon('Benzer yollar'),
   };

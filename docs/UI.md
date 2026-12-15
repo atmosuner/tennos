@@ -59,6 +59,11 @@ matches (walkovers are not in the Elo history), filters kept in the hash, 25 per
 (`#/mac/{matchId}?p={id}`): score card, pre-match probability, Elo effect, head-to-head,
 next round, observed/interpretation notes; no serve/shot statistics (İ-KORT has only scores).
 
+**Karşılaştır** (`#/compare?a=&b=`): two slot cards (pick from the follow list or search),
+side-by-side table with ◆ on the better value (no overall "winner"), both Elo lines on one
+scale, matches between them, common opponents, next-match probability
+1/(1+10^(−Δ/190)) and a short YORUM. The previous analysis stays at `&klasik=1`.
+
 **Takip** (`#/takip`): followed players from the on-device store, Elo ↓, 3-month change,
 yaşına göre, klasman, last match; select two to compare (matches between them and common
 opponents come from their own Elo histories, no extra request). "Başka cihaza taşı" exports

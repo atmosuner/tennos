@@ -170,6 +170,7 @@
     const W = opts.w || 760, H = opts.h || 190, x0 = opts.x0 || 40, x1 = W - 10, y0 = 24, y1 = H - 46;
     const vals = series.map(p => p.v).filter(v => v != null);
     if (!vals.length) return '<div class="muted small">Grafik için veri yok.</div>';
+    if (opts.second && opts.shared) opts.second.forEach(p => { if (p.v != null) vals.push(p.v); });
     let lo = Math.min(...vals), hi = Math.max(...vals);
     const ticks = M.niceTicks(lo, hi, 3); lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
     const tk = ticks.filter(t => t >= lo && t <= hi);
@@ -180,7 +181,7 @@
     let s2 = '';
     if (opts.second && opts.second.length > 1) {
       const v2 = opts.second.map(p => p.v); const l2 = Math.min(...v2), h2 = Math.max(...v2);
-      const p2 = M.polyline(v2, x0, x1, y0, y1, l2 - (h2 - l2 || 1) * .1, h2 + (h2 - l2 || 1) * .1);
+      const p2 = opts.shared ? M.polyline(v2, x0, x1, y0, y1, lo, hi) : M.polyline(v2, x0, x1, y0, y1, l2 - (h2 - l2 || 1) * .1, h2 + (h2 - l2 || 1) * .1);
       s2 = `<polyline class="ln2" points="${p2.map(p => p.join(',')).join(' ')}"/>`;
     }
     const hits = pts.map((p, i) => `<circle class="hit" cx="${p[0]}" cy="${p[1]}" r="10" tabindex="0" data-tip="${esc((series[i].label || '') + ' · Elo ' + M.intTR(series[i].v))}"/>`).join('');
