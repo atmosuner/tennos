@@ -122,6 +122,28 @@ class KlasmanRankEndToEnd(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_http_route_sends(self):
+        """route_api must answer /api/klasman_rank (it once computed the result and sent nothing)."""
+        sent = []
+        h = serve.Handler.__new__(serve.Handler)
+        h.send_json = lambda payload, status=200: sent.append((status, payload))
+        orig = serve.db
+        serve.db = lambda: sqlite3.connect(self.db)
+        try:
+            q = {"type": "KLASMAN_12", "year": "2026", "week": "50", "gender": "Erkek", "points": "31"}
+            h.route_api("/api/klasman_rank", q)
+        finally:
+            serve.db = orig
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][0], 200)
+        self.assertEqual(sent[0][1]["points"], 31)
+
+    def test_every_api_branch_sends(self):
+        """No route_api branch may compute a result without sending it."""
+        import inspect, re
+        src = inspect.getsource(serve.Handler.route_api)
+        self.assertEqual(re.findall(r"^\s+\w+ = self\.api_\w+\(", src, re.M), [])
+
 
 if __name__ == "__main__":
     unittest.main()

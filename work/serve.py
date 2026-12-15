@@ -463,9 +463,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/field_strength":
                 self.send_json(self.api_field_strength(conn, q))
             elif path == "/api/peers":
-                data = self.api_peers(conn, q)
+                self.send_json(self.api_peers(conn, q))
             elif path == "/api/klasman_rank":
-                data = self.api_klasman_rank(conn, q)
+                self.send_json(self.api_klasman_rank(conn, q))
             elif path == "/api/cat_stats":
                 self.send_json(self.api_cat_stats(conn, q))
             elif path.startswith("/api/ikort/") and path.endswith("/klasman"):
