@@ -64,6 +64,17 @@ side-by-side table with ◆ on the better value (no overall "winner"), both Elo 
 scale, matches between them, common opponents, next-match probability
 1/(1+10^(−Δ/190)) and a short YORUM. The previous analysis stays at `&klasik=1`.
 
+**Turnuvalar** (`#/tournaments?tab=acik|gecmis|takvim`): "Açık turnuvalar" is the FAZ 3
+empty state (no verified source; current records are all cancelled), "Geçmiş" lists the
+selected player's tournaments (path, W–L, Elo change), "Tüm turnuvalar" is the previous
+searchable list. **Turnuva + Analiz** (`#/tournament/{id}?p={player}`): retrospective view
+for a player who played there — field strength (median of ratings at each player's first
+match there), entry rank, teammate, a dot strip of the field, pre-match probability vs
+result per opponent, probability of winning every qualifying match (product of the
+pre-match expectations), and the klasman change (no simulation). Without a player who
+played, or with `&klasik=1`, the previous tournament page is shown. The pre-tournament
+Analiz (`#/analysis`, leak-free `asof`) is unchanged.
+
 **Takip** (`#/takip`): followed players from the on-device store, Elo ↓, 3-month change,
 yaşına göre, klasman, last match; select two to compare (matches between them and common
 opponents come from their own Elo histories, no extra request). "Başka cihaza taşı" exports

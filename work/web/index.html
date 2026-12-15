@@ -2161,6 +2161,7 @@ async function players_dir(params){
 // ---------- Tournaments ----------
 function isWeekendTour(t){ return /haftasonu|lig/i.test((t.name||'')+' '+(t.title||'')+' '+(t.type_text||'')); }
 const TOUR_PAGE_SIZE=48;
+window.tournamentsLegacy=p=>tournaments(p);
 async function tournaments(params){
   const yr=params.year||'', term=params.q||'', incl=params.include_ongoing||'', ag=params.age_group||'', city=params.city||'', sort=params.sort||'date';
   let page=Math.max(1,+params.page||1);
@@ -2207,6 +2208,7 @@ async function tournaments(params){
     </div>`;
 }
 
+window.tournamentLegacy=id=>tournament(id);
 async function tournament(id){
   app().innerHTML='<div class="loading">yükleniyor…</div>';
   const d=await api('/tournament/'+id);
@@ -3588,8 +3590,8 @@ async function route(){
     if(parts[0]==='compare-clubs') return compareClubs(parseQ(query));
     if(parts[0]==='analysis') return analysis(parseQ(query));
     if(parts[0]==='players') return players_dir(parseQ(query));
-    if(parts[0]==='tournaments') return tournaments(parseQ(query));
-    if(parts[0]==='tournament') return tournament(parts[1]);
+    if(parts[0]==='tournaments') return K.turnuvalar(parseQ(query));
+    if(parts[0]==='tournament') return K.turnuva(parts[1],parseQ(query));
     if(parts[0]==='clubs') return clubs(parseQ(query));
     if(parts[0]==='club') return clubDetail(parts[1]);
     app().innerHTML='<p class="muted">Sayfa yok.</p>';
