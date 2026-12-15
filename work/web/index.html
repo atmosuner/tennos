@@ -3582,7 +3582,7 @@ async function route(){
     if(parts[0]==='benzer') return K.benzer(parts[1]);
     if(parts[0]==='player'&&parts[2]==='performans') return K.performans(parts[1],parseQ(query));
     if(parts[0]==='player'&&parts[2]==='maclar') return K.maclar(parts[1],parseQ(query));
-    if(parts[0]==='rankings'){return rankings(parseQ(query));}
+    if(parts[0]==='rankings'){await rankings(parseQ(query));const rq=parseQ(query);if(!Object.keys(rq).some(k=>rq[k]&&k!=='page')&&!(+rq.page>1))K.insights();return;}
     if(parts[0]==='player'&&parts[2]==='klasik'){await player(parts[1]);return;}
     if(parts[0]==='player'){await K.profil(parts[1],parseQ(query));if(parseQ(query).elo)openEloReport(parts[1]);return;}
     if(parts[0]==='h2h') return h2h(parts[1],parts[2]);

@@ -75,6 +75,13 @@ pre-match expectations), and the klasman change (no simulation). Without a playe
 played, or with `&klasik=1`, the previous tournament page is shown. The pre-tournament
 Analiz (`#/analysis`, leak-free `asof`) is unchanged.
 
+**Other Kortex screens.** Seviyemdekiler (`#/seviye/{id}`, `peers` route, top 10 → 50),
+Rakip kartı (`#/rakip/{me}/{opp}`), Yardım (`#/yardim?k=`, glossary), Ayarlar
+(`#/ayarlar`: my player, light/dark/system theme, list code, clear list, privacy),
+Aile raporu (`#/rapor/aile/{id}`, last 30 days, print-ready) and Takım raporu
+(`#/rapor/takim`). Oyuncular (`#/rankings`) opens with the season insights that used to be
+on the home page (collapsible; only on the unfiltered first page).
+
 **Takip** (`#/takip`): followed players from the on-device store, Elo ↓, 3-month change,
 yaşına göre, klasman, last match; select two to compare (matches between them and common
 opponents come from their own Elo histories, no extra request). "Başka cihaza taşı" exports

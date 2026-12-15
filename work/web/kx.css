@@ -56,7 +56,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 .kx-nav a.sub{height:36px;padding-left:28px;font-size:13px}
 .kx-nav a svg{flex:none}
 .kx-side .foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:11px;color:var(--rail-sub);padding:0 8px}
-.kx-side .foot a{color:var(--rail-txt)}
+.kx-side .foot a{color:var(--rail-txt)} .kx-side .foot .kx-nav a.on{color:#0E1A2B}
 .kx-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .kx-page{width:100%;max-width:1240px;box-sizing:border-box;padding:32px 40px 48px;display:flex;flex-direction:column;gap:20px}
 .kx-mtop{display:none}
