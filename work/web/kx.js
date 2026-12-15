@@ -135,7 +135,7 @@
     const href = opts.href === false ? null : (g.matchId ? `#/mac/${g.matchId}?p=${opts.pid || ''}` : null);
     const tag = href ? 'a' : 'div';
     return `<${tag} class="mrow" ${href ? `href="${href}"` : ''}>
-      <span class="${g.won ? 'w' : 'l'}">${g.won ? 'G' : 'M'}</span>
+      <span class="${g.won ? 'rw' : 'rl'}">${g.won ? 'G' : 'M'}</span>
       <div class="who"><div class="n">${esc(M.titleTR(g.oname))}${g.orb != null ? ` <span class="r num">${Math.round(g.orb)}</span>` : ''}${g.upset ? ' <span class="tag lime">SÜRPRİZ</span>' : ''}</div>
         <div class="s">${sub}</div></div>
       ${opts.scoreInSub ? '' : `<span class="sc num">${esc(M.scoreTxt(g.score))}</span>`}

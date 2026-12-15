@@ -69,6 +69,7 @@ npx wrangler deploy                               # worker (CI does it on push o
 | Change | Also |
 |---|---|
 | `work/web/dbcore.js` | tests; worker deploy (CI); bump `dbcore.js?v=` in index.html |
+| `work/web/metrics.js`, `kx*.js`, `kx.css` | `tests/test_metrics.py`; bump their `?v=` in index.html; `docs/UI.md` |
 | `work/web/aiprompt.js` (profile AI prompt) | worker deploy (CI); bump `aiprompt.js?v=` in index.html |
 | a worker AI endpoint | build the prompt in the worker; never forward client text (`tests/test_ops.py`) |
 | a scraper parser | `tests/test_scrapers.py`; regenerate the golden file only if intended (`docs/TESTING.md`) |

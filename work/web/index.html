@@ -3037,8 +3037,8 @@ if($('#q'))$('#q').addEventListener('input',e=>{clearTimeout(st);const v=e.targe
     $('#sr').innerHTML=h||'<div class="r muted">sonuç yok</div>';$('#sr').classList.add('show');},200);});
 document.addEventListener('click',e=>{if($('#sr')&&!e.target.closest('.search')&&!e.target.closest('.search-toggle')){$('#sr').classList.remove('show');$('.search')?.classList.remove('open');}});
 window.openMobileSearch=()=>{const s=$('.search');s.classList.add('open');const i=$('#q');i.focus();};
-$('#q').addEventListener('blur',()=>setTimeout(()=>{if(window.innerWidth<=980&&!$('#sr').classList.contains('show'))$('.search').classList.remove('open');},200));
-$('#q').addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sr').classList.remove('show');$('.search').classList.remove('open');$('#q').blur();}});
+if($('#q'))$('#q').addEventListener('blur',()=>setTimeout(()=>{if(window.innerWidth<=980&&!$('#sr').classList.contains('show'))$('.search').classList.remove('open');},200));
+if($('#q'))$('#q').addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sr').classList.remove('show');$('.search').classList.remove('open');$('#q').blur();}});
 window.go=h=>{if($('#q')){$('#q').value='';$('#sr').classList.remove('show');}location.hash=h;};
 
 // ---------- Analiz ----------

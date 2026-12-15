@@ -3,7 +3,7 @@
 Vanilla JS single-page app with hash routing. `const api=p=>window.dbApi(p)` is hardcoded:
 - **Non-match routes** run on the core sql.js DB.
 - **`DB_CORE_ROUTES`** (player, elo_report, h2h, common, tournament, club_opponents,
-  club_vs_club, matchup) go to the worker's `/db/{route}?…&v=<data version>`, which runs
+  club_vs_club, matchup, klasman_rank) go to the worker's `/db/{route}?…&v=<data version>`, which runs
   `dbcore.js` on D1. On failure, or with `localStorage.kxLocalDb='1'`, the same `dbcore.js`
   runs on the detail DB in the browser.
 
@@ -12,9 +12,37 @@ Keep both in sync.
 
 **serve.py details.** Endpoints: stats, home, rankings, player, h2h, common, players,
 tournaments, tournament, clubs, club, club_opponents, club_vs_club, search, matchup,
-field_strength, cat_stats, elo_report, ikort. It opens the DB read-only on port 8001.
+field_strength, cat_stats, elo_report, ikort, klasman_rank, peers. It opens the DB read-only on port 8001.
 `send_file` sets MIME types from a small map (`.html/.js/.css/.svg/.png/.json`); anything
 else is served as octet-stream.
+
+## Kortex shell and screens (redesign)
+
+The Kortex design (`design/kortex/`, local only, never committed) is implemented in three
+files loaded after `index.html`'s own script:
+- **`metrics.js`** (`KxM`, pure, node-testable): Turkish number format, confidence (A-00:
+  n<5 yetersiz, 5–9 or RD>85 or idle düşük, 10–29 orta, ≥30 yüksek), `buildGames` (joins
+  `/elo_report` rows to `/player` matches), period windows (start = today − ⌊months×30.44⌋,
+  end Elo = `adj_rating`), opponent bands (match-day opponent Elo − my rating before, ±80),
+  upsets (won vs ≥50 higher), close/dominant scores, form, 13-point monthly series.
+  Tests: `tests/test_metrics.py`.
+- **`kx.js`** (`KX`): shell (sidebar ≥1024 px, icon rail 600–1023, header + 5-item bottom
+  nav <600), on-device store `localStorage['kx-store-v1']` (follows, "benim oyuncum", last
+  visit per player; nothing is sent to a server), player switcher and "Daha fazla" sheets,
+  toast with undo, shared components (tile, confidence pill, match row, segmented control,
+  bands, empty/error/skeleton states, GELECEK band), SVG line chart.
+- **`kx-screens.js`** (`KXS`): one function per route. `#/` is Oyuncum (or İlk ziyaret when
+  nothing is followed); the old stats home is gone.
+
+Routes added: `#/takip`, `#/seviye/{id}`, `#/mac/{matchId}`, `#/rakip/{a}/{b}`, `#/yardim`,
+`#/ayarlar`, `#/rapor/…`, `#/player/{id}/performans`, `#/player/{id}/maclar`, and the
+GELECEK screens `#/simulator`, `#/bildirimler`, `#/asistan`, `#/sezon`, `#/benzer`.
+
+**Klasman rank** (`klasman_rank`, A-11) is computed (players of that list and gender with
+more points + 1) and always labelled "hesaplanan, resmi değil". The client calls it through
+`dbApiSoft`: a failure only blanks that tile and never sets `remoteOff`.
+**Seviyemdekiler** (`peers`, core DB): same gender, birth year ±1, `adj_rating` ±75, last
+match within 365 days of the data day; nearest first, then most recent.
 
 ## Lists
 
@@ -104,14 +132,11 @@ Per event: `championId/Name` and `finalistId/Name` (`DATA_MODEL.md`). Each match
 
 ## Look and feel
 
-**Themes.** Light + dark × four palettes, one per Grand Slam surface: `ausopen` (cyan),
-`clay`, `grass`, `hard`.
-- Each palette is a `[data-palette=...]` CSS-var block plus a dark variant. Both attributes
-  are set on `<html>` from localStorage before first paint.
-- `PAL_ORDER` and `PAL_META` (slam name, host-city label, logo) live in the head script.
-- Palettes are labelled by host city (Paris/Londra/New York/Melbourne).
-- Desktop has a 4-swatch row; mobile has a tap-to-cycle button (`cyclePalette`).
-- Logos are in `work/web/logos/*.svg` on a white chip.
+**Themes.** One light theme and a dark theme (`[data-theme="dark"]`), tokens in `kx.css`.
+`localStorage['tennos-theme']` is applied before first paint; Ayarlar toggles it. The old
+inline CSS sits in `@layer legacy` and `kx.css` in `@layer kx`, so Kortex styles win where
+both define a class. Kortex result boxes are `.rw/.rl/.ro` (legacy `.w/.l` stay text
+colours). Fonts: Space Grotesk (display), Inter (UI), JetBrains Mono (labels).
 
 **Tooltips.** One pattern app-wide. Write plain `title="…"` (or `data-tip`); a delegated
 handler moves it to `data-tip` and shows the `.tt` bubble. Never add another tooltip style.

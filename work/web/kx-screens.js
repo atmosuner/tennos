@@ -83,7 +83,10 @@
     const yorumElo = d12 == null ? 'Son 12 ayda maç yok.' :
       `Elo yaşla birlikte yılda ~120 artar; 12 ayda ${M.sgn(d12)}${d12 > 240 ? `, bunun yaklaşık ${['', 'bir', 'iki', 'üç', 'dört', 'beş'][Math.min(5, Math.round(d12 / 120))] || Math.round(d12 / 120)} katı` : d12 > 120 ? ', bunun biraz üstünde' : d12 >= 60 ? ', yaş artışına yakın' : ', yaş artışının altında'}.`;
     const peers = api(`/peers?id=${id}&today=${ymd(d.today)}`).catch(() => null);
-    const sinceRows = showGames.slice().reverse().map(g => K.matchRow(g, { pid: id })).join('');
+    const CAP = 8, recent = showGames.slice().reverse();
+    const more = recent.length > CAP ? `<a href="#/player/${id}/maclar" style="font-size:13px;font-weight:600;display:block;padding-top:10px">Tüm ${recent.length} maç →</a>` : '';
+    const sinceRows = recent.slice(0, CAP).map(g => K.matchRow(g, { pid: id })).join('') + more;
+    const story = digestStory(recent);
     const ti = lastT ? await tinfo(lastT) : null;
     if (!live(s)) return;
     const tg = d.G.filter(g => g.tid === lastT);
@@ -108,7 +111,7 @@
     ${K.tile({ label: 'YAŞINA GÖRE SEVİYE', confc: pctConf, dark: true, value: M.pctTR(pct), meaning: `<div class="bar lime" style="margin:0 0 10px"><i style="width:${pct || 0}%"></i></div>${pctTxt}` })}
     ${K.tile({ label: 'ELO', confc: K.confOf(W3.n, rd, active), value: `${M.intTR(d.adj)} ${arrow(W3.delta)}`, meaning: deltaTxt(W3, 3) })}
     ${klTile}
-    ${K.tile({ label: 'FORM · SON 10 MAÇ', confc: K.confOf(fm.n, rd, active), value: K.formRow(fm.list), meaning: `${fm.w}G ${fm.l}M · beklenen ${M.decTR(fm.exp)} galibiyetin <b>${M.decTR(Math.abs(fm.xa))} ${fm.xa >= 0 ? 'üstünde' : 'altında'}</b>.` }).replace('class="tv num"', 'class="tv num" style="font-size:inherit"')}
+    ${K.tile({ label: 'FORM · SON 10 MAÇ', confc: K.confOf(fm.n, rd, active), value: `${fm.w}G ${fm.l}M`, meaning: `${K.formRow(fm.list)}<div style="margin-top:8px">Beklenenin <b>${M.decTR(Math.abs(fm.xa))}</b> galibiyet ${fm.xa >= 0 ? 'üstünde' : 'altında'}.</div>` })}
   </section>
   <div class="cols">
     <div class="c-main">
@@ -122,6 +125,7 @@
         </div>
         ${tLine ? `<div style="font-size:13px;font-weight:600;color:var(--muted)">${esc(tLine)}</div>` : ''}
         <div>${sinceRows || '<p class="muted">Bu dönemde maç yok.</p>'}</div>
+        ${story ? `<div class="note">${story}</div>` : ''}
       </section>
       <section class="card p24">
         <div class="hd"><h2 class="h2 lg">Elo yükseliyor mu?</h2><a href="#/player/${id}/performans" style="font-size:13px;font-weight:600">Ayrıntılı performans →</a></div>
@@ -175,7 +179,8 @@
         <button class="btn-danger" style="color:var(--link);height:32px;font-size:13px" onclick="KXS.toggleDigest()" id="kxDigBtn">${home.digest === false ? 'Göster' : 'Gizle'}</button></div>
       <div id="kxDig" ${home.digest === false ? 'hidden' : ''}>
         ${tLine ? `<div style="font-size:12px;font-weight:600;color:var(--muted)">${esc(tLine.split(' · ').slice(0, 3).join(' · '))}</div>` : ''}
-        ${showGames.slice().reverse().map(g => K.matchRow(g, { pid: id, scoreInSub: true })).join('')}
+        ${recent.slice(0, CAP).map(g => K.matchRow(g, { pid: id, scoreInSub: true })).join('')}${more}
+        ${story ? `<div class="small t2" style="padding-top:8px;line-height:1.45">${story}</div>` : ''}
         ${since && since.n ? '' : '<div class="small muted" style="padding-top:8px">İlk ziyaretiniz: son turnuva gösteriliyor.</div>'}
       </div>
     </section>
@@ -202,6 +207,22 @@
     });
   }
   home.per = '3';
+  // one-line observed summary of a match list (facts only: opponent Elo gap at match start)
+  function digestStory(G) {
+    if (!G.length) return '';
+    const st = {};
+    G.forEach(g => { const k = M.stageTR(g.stage) || 'Maç'; (st[k] = st[k] || []).push(g); });
+    const parts = Object.entries(st).map(([k, L]) => {
+      const up = L.filter(g => g.upset), w = L.filter(g => g.won).length;
+      const gaps = up.map(g => Math.round(g.orb - g.myrb));
+      const loss = L.filter(g => !g.won && g.orb != null).sort((a, b) => b.orb - a.orb)[0];
+      let t = `${k}: ${w}G ${L.length - w}M`;
+      if (up.length) t += `, maç başında kendinden ${Math.min(...gaps) === Math.max(...gaps) ? Math.max(...gaps) : Math.min(...gaps) + '–' + Math.max(...gaps)} puan güçlü ${up.length} rakibi yendi`;
+      if (loss && !up.length && L.length - w === 1) t += `, ${M.intTR(loss.orb)} Elo'lu rakibe kaybetti`;
+      return t;
+    });
+    return parts.slice(0, 3).join('; ') + '.';
+  }
   function gelisimCard(P, months, rd, id) {
     const c = K.confOf(P.n, rd);
     const b = P.bands;

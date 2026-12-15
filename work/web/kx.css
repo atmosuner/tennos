@@ -171,14 +171,15 @@ select.input{padding-right:30px}
 .faz{font-family:var(--f-mono);font-size:10px;padding:3px 6px;border-radius:4px;background:var(--hair);color:var(--text2)}
 
 /* ---------- results ---------- */
-.w,.l,.o{display:inline-flex;width:26px;height:26px;border-radius:7px;font:700 12px var(--f-ui);align-items:center;justify-content:center;flex-shrink:0}
-.w{background:var(--fill);color:var(--lime)}
-.l{border:1.5px solid var(--lossb);color:var(--text)}
-.o{border:1.5px dashed var(--ctl);color:var(--muted)}
+.rw,.rl,.ro{display:inline-flex;width:26px;height:26px;border-radius:7px;font:700 12px var(--f-ui);align-items:center;justify-content:center;flex-shrink:0}
+.rw{background:var(--fill);color:var(--lime)}
+.rl{border:1.5px solid var(--lossb);color:var(--text)}
+.ro{border:1.5px dashed var(--ctl);color:var(--muted)}
 .formrow{display:flex;gap:4px;flex-wrap:wrap}
 .formrow span{width:22px;height:26px;border-radius:5px;font:700 11px var(--f-ui);display:flex;align-items:center;justify-content:center}
 .formrow .fw{background:var(--fill);color:var(--lime)}
 .formrow .fl{border:1.5px solid var(--lossb)}
+.tile .formrow{flex-wrap:nowrap;gap:3px}.tile .formrow span{flex:1 1 0;min-width:0;max-width:22px;height:22px;font-size:10px}
 .mrow{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--hair);color:inherit;text-decoration:none}
 .mrow:last-child{border-bottom:0}
 .mrow .who{flex:1;min-width:0}
