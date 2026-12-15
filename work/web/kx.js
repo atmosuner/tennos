@@ -131,7 +131,8 @@
   const deltaCls = d => d > 0 ? 'pos' : d < 0 ? 'neg' : 'muted';
   // match row: G/M · opponent + pre-match Elo · score · Elo Δ · SÜRPRİZ
   function matchRow(g, opts = {}) {
-    const sub = [opts.showT ? esc(g.tname ? tShort(g) : '') : '', esc(M.stageTR(g.stage)), opts.scoreInSub ? esc(M.scoreTxt(g.score)) : ''].filter(Boolean).join(' · ');
+    const sub = [opts.showT ? esc(g.tname ? tShort(g) : '') : '', esc(M.stageTR(g.stage)), opts.scoreInSub ? esc(M.scoreTxt(g.score)) : '', opts.date ? M.dshort(g.date) : ''].filter(Boolean).join(' · ')
+      + (opts.scoreInSub ? '' : `<span class="msc"> · ${esc(M.scoreTxt(g.score))}</span>`);
     const href = opts.href === false ? null : (g.matchId ? `#/mac/${g.matchId}?p=${opts.pid || ''}` : null);
     const tag = href ? 'a' : 'div';
     return `<${tag} class="mrow" ${href ? `href="${href}"` : ''}>

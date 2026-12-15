@@ -38,6 +38,13 @@ Routes added: `#/takip`, `#/seviye/{id}`, `#/mac/{matchId}`, `#/rakip/{a}/{b}`, 
 `#/ayarlar`, `#/rapor/…`, `#/player/{id}/performans`, `#/player/{id}/maclar`, and the
 GELECEK screens `#/simulator`, `#/bildirimler`, `#/asistan`, `#/sezon`, `#/benzer`.
 
+**Profil** (`#/player/{id}`, tabs `?tab=turnuvalar`, `?elo=1` opens the Elo report): status
+strip (same four tiles as Oyuncum), Elo chart with optional klasman-points overlay (own
+scale), "Kime karşı nasıl?" (12-month bands, close/dominant), last five matches, a
+rule-based Değerlendirme (GÖZLENEN / İSTATİSTİKSEL BULGU / YORUM / ÖNERİ; every number from
+the windows, no technique talk), most-played opponents and last tournament. The previous
+profile (AI analysis, İ-KORT klasman detail, charts) stays at `#/player/{id}/klasik`.
+
 **Takip** (`#/takip`): followed players from the on-device store, Elo ↓, 3-month change,
 yaşına göre, klasman, last match; select two to compare (matches between them and common
 opponents come from their own Elo histories, no extra request). "Başka cihaza taşı" exports
