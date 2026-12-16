@@ -57,6 +57,24 @@ class Definitions(unittest.TestCase):
         got = km("['4-2 4-1','2-4 1-4','4-1 5-3','4-2 4-3','4-2 3-4 10-6','6-4 4-2'].map(M.closeness)")
         self.assertEqual(got, ["dom", "dom", "dom", "close", "close", ""])
 
+    def test_tiebreaks(self):
+        cases = {
+            "7-6 6-4": [["set", True]],
+            "6-7 6-4 10-8": [["set", False], ["match", True]],
+            "4-2 3-5 4-7": [["match", False]],          # 7-point match tie-break after short sets
+            "5-4 2-4 7-5": [["set", True], ["match", True]],
+            "6-4 4-6 7-5": [],                          # a full third set, not a tie-break
+            "6-4 4-6 7-6": [["set", True]],
+            "2-6 6-3 13-11": [["match", True]],
+            "4-5 4-2": [["set", False]],
+            "6-5 6-4": [],                              # 6-5 is not a finished tie-break set
+            "": [],
+        }
+        got = km("(" + json.dumps(list(cases)) + ").map(s=>M.tiebreaks(s).map(t=>[t.kind,t.won]))")
+        self.assertEqual(got, list(cases.values()))
+        st = km("M.tbStats([{d:5,score:'7-6 6-7 10-4'},{d:9,score:'4-5 4-2'},{d:2,score:'7-6 6-1'}],3)")
+        self.assertEqual(st, {"set": [1, 2], "match": [1, 0]})
+
     def test_klasman_rank(self):
         self.assertEqual(km("M.klasmanRank(31,[40,31,31,20,50])"), {"rank": 3, "total": 5})
 
