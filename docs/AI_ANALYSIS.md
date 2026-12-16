@@ -27,26 +27,10 @@ calls `print()`. There is no PDF library.
 `analyzeWithGemini` (the name is historical) posts only `{id}`. The worker reads the player
 from D1 with the dbcore `player` route and builds the prompt with `work/web/aiprompt.js`
 (`buildProfilePrompt`, max_tokens 1500). The browser loads the same file to show the prompt
-under "Promptu Kopyala", so the shown prompt equals the one sent (same data version and day).
-- **Evidence-labelled prompt (F-106, Dec 2026).** Only cleaned numbers go in: no player,
-  opponent or club names, no match list. Facts: level (Elo, ±RD, yaşıt %, category rank, age
-  growth), 3 / 12 months and last 10 (G–M, Elo from matches only), opponent level ±80 by
-  match-day Elo, deciding sets and 7-6 sets. Each line carries `n` and the A-00 label
-  (`KxAiPrompt.confLabel`, mirrored from `KxM.conf`, tested); lines with n < 5 say "yetersiz
-  veri — bulgu yapma". Output: exactly **Gözlenen · İstatistiksel bulgu · Yorum · Öneri ·
-  Güven**; no level label; suggestions only about tournament choice, volume and targets.
-- **Guards in the UI (`aiProfileCheck`).** Numbers in the answer (before Öneri, which holds
-  targets) that are not in the prompt are flagged, as on compare (`cmpAiCheck`); missing
-  sections are flagged.
+under "Promptu Kopyala", so the shown prompt equals the one sent (same data version).
 - The answer is edge-cached for a day per hash of model + prompt (= per player per data
-  version and day), and in `localStorage['ai_analysis2_<id>']` (the key changed with the
-  format, so old-format answers are not shown).
-- **Local testing.** On localhost the page posts to serve.py `/api/ai/profile`, which builds
-  the same prompt (node + aiprompt.js) from the local DB, or the worker's `/db/player` if the
-  local DB is older, and calls Groq with the key in the git-ignored `work/web/config.js` and
-  the worker's `MODEL`. The worker picks up a prompt change only when main deploys it.
-- The profile card ("AI Değerlendirmesi", collapsed) had been hidden since June 2026; it is
-  visible again with F-106.
+  version), and in `localStorage` per player.
+- No number check (unlike nothing else here: the compare screen has none either).
 - Until Dec 2026 this was a free-text `POST /` that forwarded any client prompt; it was
   removed because anyone could spend the Groq key with it.
 - Changing the prompt: edit `aiprompt.js`, bump its `?v=` in index.html; CI redeploys the
@@ -62,4 +46,4 @@ under "Promptu Kopyala", so the shown prompt equals the one sent (same data vers
   numbers-in / text-out.
 - **Rule-based text first.** The rule-based "Karşılaştırma analizi" (`UI.md`) is the primary
   text; AI output is an optional rewording of the same facts.
-- The profile prompt is facts-only since F-106 (built in the worker from D1, numbers only).
+- **Recommended:** move the profile feature to a facts-only endpoint like `/ai/compare`.

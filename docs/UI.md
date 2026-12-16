@@ -35,12 +35,6 @@ last visit).
   `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and
   stays highlighted on my player's tabs; with nothing chosen it shows the first-visit search.
   Özet (`#/`) is first in the menu and stays the home page.
-- **Status strip** (F-104, `#pfStrip`, replaces the old Sıra / Kazanma / Toplam Maç / Son
-  turnuva cards): four tiles, each a number, a plain sentence, n and the A-00 confidence label,
-  with a "?" to the Sözlük. 1 Yaşına göre seviye (`adj_pct`, category Elo rank and the gauge;
-  drawn by `player()`); 2 Elo · son 3 ay, split into matches (Σ match deltas) and age growth;
-  3 Resmi sıralama (İ-KORT rank and points, `ikortKlasman`, our list's points until it loads);
-  4 Form · son 10 maç vs Elo expectation (`KxM.form`). Tiles 2–4 are filled by `Oy.strip`.
 - **Profile extras** (`Oy.profileExtra`, into `#oyExtra` above Son Form Bandı):
   - **Son turnuva:** the last tournament's matches with the pre-match win probability (`expected`
     from `/elo_report`), Elo change (before its first to after its last match), upsets, wins vs
@@ -117,17 +111,21 @@ falling back to `(FERDI)`.
 loaded with `referrerpolicy=no-referrer` because ikort returns 403 for foreign referers.
 Clicking opens a full-size overlay.
 
-**Stat cards:** replaced by the F-104 status strip (Oyuncum and Takip section above). The
-category gauge (`/cat_stats`: min · median · 10th-best · max) sits in its first tile. Career
-win % and total matches are no longer cards; Sezonlar has G–M per year. W.O. and retirements
-never count toward W-L.
+**Stat cards:**
+- Rank (age group + gender), with a gauge of the category's Elo spread (`/cat_stats`: min ·
+  median · 10th-best · max).
+- Win % career vs the last 12 months (played matches only).
+- Total matches, split into played vs W.O./retired. W.O. and retirements never count toward
+  W-L.
 
 **Matches and form band.** Matches are listed newest first, with same-day matches in playing
 order (`ELO_MODEL.md`). The "Son Form Bandı" shows the latest 30 matches in chronological
 order.
 
-**Chart.** The profile has no chart since Dec 2026 (see Oyuncum and Takip); the Elo raporu
-tab draws "Reyting yolculuğu".
+**Chart.** One Chart.js chart: Elo (`rating_after`, left axis) and klasman puanı (right axis),
+with İkisi/Elo/Klasman toggles. Players with no list history get a "Klasman birikimi" step
+line: the döküm rows ikort marks as counted (their sum = Genel Klasman Puanı, checked 25/25),
+cumulated by date. It is not the real value of past weeks.
 
 **Elo raporu.** The "Elo raporu" tab of the player screen (`#/player/{id}/elo`; `?elo=1` redirects). Details in `ELO_MODEL.md`.
 

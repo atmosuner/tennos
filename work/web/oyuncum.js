@@ -209,43 +209,14 @@
     if (store.mine) { location.replace('#/player/' + store.mine); return; }
     ilk();
   }
-  // F-104 status strip, tiles 2–4 (tile 1, level for age, is drawn by index.html player()):
-  // plain sentence + n + confidence (A-00) each; numbers equal the Gelişim card's.
-  function strip(d) {
-    const box = document.getElementById('pfStrip'); if (!box) return;
-    const tile = (k, v, l, cs) => { const t = box.querySelector(`[data-st="${k}"]`); if (t) t.innerHTML = `<div class="v">${v}</div><div class="l">${l}</div><div class="cs">${cs}</div>`; };
-    const rd = d.r.rating_rd, cf = n => `<span class="tag">${M.conf(n, rd).label.toLowerCase()}</span>`;
-    // split the 3-month change: matches (Σ match deltas) vs age growth (the rest)
-    const W = M.windowStats(d.G, 3, d.today, d.adj), mde = Math.round(W.games.reduce((a, g) => a + (g.ra - g.rb), 0));
-    const age = W.delta == null ? null : W.delta - mde;
-    const split = W.delta == null ? '' : `maçlardan <b>${M.sgn(mde)}</b>, yaş gelişiminden ${M.sgn(age)}`;
-    if (W.n < 5) tile('elo', W.delta == null ? '—' : M.sgn(W.delta), `Elo · son 3 ay ${help('yas')}`,
-      `Yeterli veri yok: son 3 ayda ${W.n} maç.${split ? ' ' + split.charAt(0).toUpperCase() + split.slice(1) + '.' : ''}<br>${cf(W.n)}`);
-    else tile('elo', `<span class="${W.delta >= 0 ? 'w' : 'l'}">${M.sgn(W.delta)}</span>`, `Elo · son 3 ay ${help('yas')}`,
-      `${W.n} maçta ${W.w}G ${W.l}M; ${split}.<br>${cf(W.n)}`);
-    const F = M.form(d.G, 10);
-    if (F.n < 5) tile('form', '—', `Form · son 10 maç ${help('beklenen')}`, `Yeterli veri yok: ${F.n} maç.<br>${cf(F.n)}`);
-    else tile('form', `${F.w}G ${F.l}M`, `Form · son ${F.n} maç ${help('beklenen')}`,
-      `Elo'ya göre beklenen ${M.decTR(F.exp)} galibiyet; ${F.xa >= 0.5 ? `<b class="up">${M.sgn(F.xa, 1)}</b> üstünde` : F.xa <= -0.5 ? `<b class="dn">${M.sgn(F.xa, 1)}</b> altında` : 'beklenen düzeyde'}.<br>${cf(F.n)}`);
-    const k = klasmanOf(d);
-    const kl = k ? (k.genel ? 'Genel klasman' : `${k.ag} yaş klasmanı`) : null;
-    tile('resmi', '<span data-stsira>…</span>', `Resmi sıralama ${help('klasman')}`,
-      `${k ? `${kl} · <b data-stpuan>${M.intTR(k.puan)}</b> puan.` : 'Sıra İ-KORT profilinden.'}<br><span class="tag">İ-KORT</span>`);
-    ikortKlasman(d.id).then(x => {
-      const el = box.querySelector('[data-stsira]'); if (!el) return;
-      if (x && x.sira) { el.textContent = '#' + M.intTR(x.sira); const pu = box.querySelector('[data-stpuan]'); if (pu && x.puan != null) pu.textContent = M.intTR(x.puan); }
-      else { el.textContent = '—'; const c = box.querySelector('[data-st="resmi"] .cs'); if (c && !k) c.innerHTML = 'Bu yaş için resmi sıralama yok ya da İ-KORT\'a ulaşılamadı.'; }
-    });
-  }
   async function profileExtra(id) {
     const s = ++seq; id = +id; curId = id;
     const qp = +new URLSearchParams(location.hash.split('?')[1] || '').get('p'); if ([3, 6, 12].includes(qp)) per = qp;
     const el = document.getElementById('oyExtra'); if (!el) return;
     if (!el.firstElementChild) el.innerHTML = skel();
     let d;
-    try { d = await player(id); } catch (e) { el.innerHTML = ''; const b = document.getElementById('pfStrip'); if (b) b.querySelectorAll('[data-st] .v').forEach(v => { v.textContent = '—'; }); return; }
+    try { d = await player(id); } catch (e) { el.innerHTML = ''; return; }
     if (!live(s) || !document.getElementById('oyExtra')) return;
-    strip(d);
     if (!d.G.length) { el.innerHTML = ''; return; }
     const rd = d.r.rating_rd;
     const W = M.windowStats(d.G, per, d.today, d.adj);

@@ -16,8 +16,7 @@ redesign look; these were built in the classic look instead:
 - **F-006** most-met opponents replaced by the Maçlar | Rakipler view.
 - **F-401** done as Takip (table, roles, pick two to compare).
 - **F-402** partly: print styles for any profile (no separate report).
-- **F-104** status strip and **F-106** evidence-labelled profile AI: built on `dev` for review.
-- Not built: F-2xx beyond the above, F-3xx, F-5xx.
+- Not built: F-104 status strip, F-106, F-2xx beyond the above, F-3xx, F-5xx.
 
 **ID ranges:**
 - F-0xx: existing.
