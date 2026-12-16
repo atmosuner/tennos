@@ -202,6 +202,27 @@ function makeDbCore(db) {
     // Elo report: every rated match with the factors build_ratings.py applied (tier and
     // score-margin multipliers recomputed here; K = Δ / ((won−exp)·tier·margin), so it is the
     // K actually used). Mirrored by serve.py api_elo_report — keep ELO_RPT == build_ratings.
+    // Elo raporu "En iyilerin yolu": today's 20 best players aged 14 (birth year y−14, gender g,
+    // ranked, by adj_rating) and their Elo (last rating_after) at each calendar age 8–14
+    // (calendar age = year − birth year). Ages with < 5 of them are left out. y comes from the
+    // client so no MAX() scan runs on D1. Mirrored by serve.py api_age_bench.
+    async age_bench(q){
+      const y=+q.y||new Date().getFullYear(), g=q.g||'', by=y-14;
+      const top=await Q(`SELECT player_id FROM player_ratings WHERE gender=? AND birth_year=? AND age_group_rank IS NOT NULL
+        ORDER BY coalesce(adj_rating,rating) DESC, player_id LIMIT 20`,[g,by]);
+      const ids=top.map(r=>r.player_id), last={};
+      if(ids.length) for(const r of await Q(`SELECT player_id,match_date,rating_after FROM player_rating_history
+          WHERE player_id IN (SELECT value FROM json_each(?)) ORDER BY rowid`,[J(ids)])){
+        const a=+String(r.match_date).slice(6,10)-by; (last[r.player_id]=last[r.player_id]||{})[a]=r.rating_after;}
+      const R=x=>Math.round(x), ages=[];
+      for(let a=8;a<=14;a++){
+        const v=ids.map(i=>last[i]&&last[i][a]).filter(x=>x!=null).sort((p,q)=>p-q), n=v.length;
+        if(n<5) continue;
+        const qt=f=>v[Math.floor((n-1)*f)];
+        ages.push({age:a,n,min:R(v[0]),p25:R(qt(.25)),median:R(n%2?v[n>>1]:(v[n/2-1]+v[n/2])/2),p75:R(qt(.75)),max:R(v[n-1])});
+      }
+      return {cohort:by,gender:g,n:ids.length,ages};
+    },
     async elo_report(id){
       id=+id; const pr=await one('SELECT * FROM player_ratings WHERE player_id=?',[id]);
       if(!pr) return {error:'no rating'};
@@ -394,8 +415,9 @@ async function dbCoreCall(core, parts, q) {
   if (r === 'club_opponents') return core.club_opponents(q);
   if (r === 'club_vs_club') return core.club_vs_club(q);
   if (r === 'matchup') return core.matchup(q);
+  if (r === 'age_bench') return core.age_bench(q);
   return undefined;
 }
-const DB_CORE_ROUTES = ['player', 'elo_report', 'h2h', 'common', 'tournament', 'club_opponents', 'club_vs_club', 'matchup'];
+const DB_CORE_ROUTES = ['player', 'elo_report', 'h2h', 'common', 'tournament', 'club_opponents', 'club_vs_club', 'matchup', 'age_bench'];
 root.makeDbCore = makeDbCore; root.dbCoreCall = dbCoreCall; root.DB_CORE_ROUTES = DB_CORE_ROUTES;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
