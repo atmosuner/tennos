@@ -35,7 +35,7 @@ last visit).
   `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and
   stays highlighted on my player's tabs; with nothing chosen it shows the first-visit search.
   Özet (`#/`) is first in the menu and stays the home page.
-- **Profile extras** (`Oy.profileExtra`, into `#oyExtra` above Son Form Bandı):
+- **Profile extras** (`Oy.profileExtra`, into `#oyExtra`, right below Son Form Bandı):
   - **Son turnuva:** the last tournament's matches with the pre-match win probability (`expected`
     from `/elo_report`), Elo change (before its first to after its last match), upsets, wins vs
     expected. One `/tournament/{tid}` call (`fieldInfo`) adds a sentence: field size and the

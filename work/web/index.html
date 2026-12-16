@@ -1781,11 +1781,11 @@ async function player(id){
         <div class="cs">${wins+losses} oynanan${nOther?` · ${nOther} W.O./yarıda`:''}<br>son 12 ayda <b>${m12}</b> maç</div></div>
       ${allMatches.length?`<div class="card" id="pfForm"><div class="v"><span class="oy-skel" style="display:inline-block;width:90px;height:28px"></span></div><div class="l">Form · son 10 maç</div></div>`:''}
     </div>
-    <div id="oyExtra"></div>
     <div class="card" style="padding:20px 22px;margin-bottom:14px">
       <h2 style="margin:0 0 14px">Son Form Bandı <span class="muted" style="font-size:13px;font-weight:400">(son 30 maç)</span></h2>
       ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:3px;height:44px;overflow:hidden">${formBand}</div>`:'<p class="muted">veri yok</p>'}
     </div>
+    <div id="oyExtra"></div>
     <div class="card" style="padding:0;margin-bottom:14px">
       <details>
         <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;padding:16px 22px">
