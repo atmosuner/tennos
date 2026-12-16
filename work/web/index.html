@@ -1399,7 +1399,7 @@ function drawEloReport(){
     <div class="elo-kick">Elo raporu</div>
     <div style="display:flex;align-items:flex-end;gap:14px;margin-top:6px">
       <div style="flex:1;min-width:0"><h2 style="margin:0;font-size:clamp(19px,5.4vw,26px);line-height:1.15;overflow-wrap:anywhere">${esc(pr.name)}</h2>
-        <div class="muted" style="font-size:13px;margin-top:4px">${pr.birth_year?pr.birth_year+' doğ. · ':''}${esc(pr.gender||'')}${pr.club_name?' · '+esc(pr.club_name):''}</div></div>
+        <div class="muted" style="font-size:13px;margin-top:4px">${pr.birth_year?pr.birth_year+' doğ. · ':''}${esc(pr.gender||'')}${pr.club_name?'<br>'+esc(pr.club_name):''}</div></div>
       <div style="flex-shrink:0;text-align:right">
         ${pr.adj_rating!=null?`<div class="elo-kick" style="letter-spacing:.12em">Elo</div>
         <div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(pr.adj_rating)}</div>
