@@ -764,5 +764,71 @@
     "court": "kapali"
    }
   ]
- }
+ },
+ "holidays": [
+  {
+   "start": "2027-01-01",
+   "end": "2027-01-01",
+   "name": "Yılbaşı"
+  },
+  {
+   "start": "2027-03-08",
+   "end": "2027-03-08",
+   "name": "Ramazan Bayramı arifesi",
+   "half": true
+  },
+  {
+   "start": "2027-03-09",
+   "end": "2027-03-11",
+   "name": "Ramazan Bayramı"
+  },
+  {
+   "start": "2027-04-23",
+   "end": "2027-04-23",
+   "name": "Ulusal Egemenlik ve Çocuk Bayramı"
+  },
+  {
+   "start": "2027-05-01",
+   "end": "2027-05-01",
+   "name": "Emek ve Dayanışma Günü"
+  },
+  {
+   "start": "2027-05-15",
+   "end": "2027-05-15",
+   "name": "Kurban Bayramı arifesi",
+   "half": true
+  },
+  {
+   "start": "2027-05-16",
+   "end": "2027-05-19",
+   "name": "Kurban Bayramı"
+  },
+  {
+   "start": "2027-05-19",
+   "end": "2027-05-19",
+   "name": "Atatürk'ü Anma, Gençlik ve Spor Bayramı"
+  },
+  {
+   "start": "2027-07-15",
+   "end": "2027-07-15",
+   "name": "Demokrasi ve Millî Birlik Günü"
+  },
+  {
+   "start": "2027-08-30",
+   "end": "2027-08-30",
+   "name": "Zafer Bayramı"
+  },
+  {
+   "start": "2027-10-28",
+   "end": "2027-10-28",
+   "name": "Cumhuriyet Bayramı arifesi",
+   "half": true
+  },
+  {
+   "start": "2027-10-29",
+   "end": "2027-10-29",
+   "name": "Cumhuriyet Bayramı"
+  }
+ ],
+ "holidays_source": "Resmi tatiller; dini bayramlar Diyanet takvimine göre"
 }
