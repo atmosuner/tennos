@@ -45,6 +45,8 @@
     get follows() { return S.follows; },
     get mine() { return S.mine; },
     get ok() { return storageOk; },
+    // re-spell saved names once the İ/ı repair map is known (names saved before it stay wrong otherwise)
+    renorm() { let ch = false; S.follows.forEach(f => { const n = M.titleTR(f.name); if (n && n !== f.name) { f.name = n; ch = true; } }); if (ch) save(); },
     isFollowed: id => S.follows.some(f => +f.id === +id),
     get: id => S.follows.find(f => +f.id === +id) || null,
     // f: {id,name,by,club,role:'mine'|'team'|'other'}

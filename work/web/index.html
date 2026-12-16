@@ -507,8 +507,8 @@ function toggleTheme(){setTheme(document.documentElement.getAttribute('data-them
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-kxrank"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
-<script src="metrics.js?v=2026-12-15b"></script>
-<script src="kx.js?v=2026-12-15b"></script>
+<script src="metrics.js?v=2026-12-16"></script>
+<script src="kx.js?v=2026-12-16"></script>
 <script src="kx-screens.js?v=2026-12-16"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -557,6 +557,10 @@ function toggleTheme(){setTheme(document.documentElement.getAttribute('data-them
     SQL=await initSqlJs({locateFile:f=>`https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}`});
     DB=await fetchDB('tennos-web.db.gz');
     DB.exec(CORE_INDEX_SQL);
+    // display-only İ/ı repair for names typed with a plain "I" (metrics.js nameFixMap)
+    try{ const W=new Map(), st=DB.prepare('SELECT name FROM players UNION ALL SELECT name FROM clubs');
+      while(st.step()){ const n=st.get()[0]; if(n) String(n).split(/\s+/).forEach(w=>{ if(w) W.set(w,(W.get(w)||0)+1); }); }
+      st.free(); KxM.setNameFix(KxM.nameFixMap(W)); if(window.KX) KX.store.renorm(); }catch(e){}
   };
   // Detail db (matches/sets/klasman_puan/player_rating_history, plus a self-contained copy
   // of the core tables — sql.js has no ATTACH-from-bytes, so it can't join across two

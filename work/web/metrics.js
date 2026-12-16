@@ -46,8 +46,29 @@
   }
   // "TED TENİS ESKRİM DAĞCILIK" → "Ted Tenis Eskrim Dağcılık" (Turkish i/ı aware)
   const KEEP_UP = new Set(['TED', 'MTB', 'TŞ', 'ODTÜ', 'TOBB', 'ENKA', 'İTÜ', 'ODTU', 'GSK', 'SK', 'TK', 'TSK']);
+  // İ-KORT names are upper case and often typed with a plain "I" where Turkish needs "İ"
+  // (NEHIR for NEHİR). Per word, the spelling most players in the data use wins; a word
+  // nobody writes with "İ" keeps "ı" (YILMAZ). Display only: stored names never change.
+  let NAME_FIX = new Map();
+  function nameFixMap(counts) {
+    const out = new Map();
+    counts.forEach((n, w) => {
+      const pos = []; for (let i = 0; i < w.length; i++) if (w[i] === 'I') pos.push(i);
+      if (!pos.length || pos.length > 6) return;
+      let best = w, bestN = n;
+      for (let m = 1; m < (1 << pos.length); m++) {
+        const ch = w.split(''); pos.forEach((p, k) => { if (m & (1 << k)) ch[p] = 'İ'; });
+        const v = ch.join(''), c = counts.get(v) || 0;
+        if (c > bestN) { best = v; bestN = c; }
+      }
+      if (best !== w) out.set(w, best);
+    });
+    return out;
+  }
+  function setNameFix(m) { NAME_FIX = m instanceof Map ? m : new Map(); }
   function titleTR(s) {
-    return String(s || '').trim().split(/\s+/).map(w => {
+    return String(s || '').trim().toLocaleUpperCase('tr').split(/\s+/).map(w => {
+      w = NAME_FIX.get(w) || w;
       if (KEEP_UP.has(w)) return w;
       const low = w.replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase();
       const f = low[0]; if (!f) return '';
@@ -227,6 +248,6 @@
   root.KxM = {
     intTR, decTR, sgn, pctTR, pctAbl, MON, MON_LONG, dayOf, dayToDate, dshort, dlong, versionDay, titleTR, initials,
     conf, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
-    monthlySeries, sinceVisit, klasmanRank, simNew, simDetail, niceTicks, polyline,
+    monthlySeries, sinceVisit, klasmanRank, simNew, simDetail, nameFixMap, setNameFix, niceTicks, polyline,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

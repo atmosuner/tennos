@@ -86,6 +86,13 @@ pre-match expectations), and the klasman change (no simulation). Without a playe
 played, or with `&klasik=1`, the previous tournament page is shown. The pre-tournament
 Analiz (`#/analysis`, leak-free `asof`) is unchanged.
 
+**Name spelling.** İ-KORT names are upper case and often typed with a plain `I` where Turkish
+needs `İ` (NEHIR). `KxM.titleTR` would turn that into "Nehır". On boot the core DB's player and
+club names are counted per word (`KxM.nameFixMap`): if the spelling with `İ` at some `I`
+positions is strictly more common, it is used (NEHIR → Nehir); otherwise `ı` stays (YILMAZ →
+Yılmaz). Display only; saved follow names are re-spelled once (`store.renorm`). Fully ASCII
+typos (SAATCIOGLU) can't be repaired.
+
 **Other Kortex screens.** Seviyemdekiler (`#/seviye/{id}`, `peers` route, top 8 → 50),
 Rakip kartı (from lists `KXS.rakipOpen`: bottom sheet below 600px, side panel above; direct link `#/rakip/{me}/{opp}` is a full page), Yardım (`#/yardim?k=`, glossary), Ayarlar
 (`#/ayarlar`: my player, light/dark/system theme, list code, clear list, privacy),

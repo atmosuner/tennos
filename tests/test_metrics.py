@@ -61,6 +61,15 @@ class Definitions(unittest.TestCase):
     def test_klasman_rank(self):
         self.assertEqual(km("M.klasmanRank(31,[40,31,31,20,50])"), {"rank": 3, "total": 5})
 
+    def test_name_i_repair(self):
+        # NEHIR is mostly written NEHİR in the data -> "Nehir"; YILMAZ/IRMAK keep ı; ties keep ı
+        expr = ("(()=>{const W=new Map(Object.entries({NEHIR:42,'NEHİR':300,YILMAZ:518,'YİLMAZ':4,"
+                "IRMAK:163,'YIĞIT':63,'YİĞİT':355,ARIN:5,'ARİN':5}));M.setNameFix(M.nameFixMap(W));"
+                "const r=['NEHIR YILMAZ','IRMAK ARIN','YIĞIT ÇINAR','Nehır Aydoğan','TED TENİS ESKRİM DAĞCILIK'].map(M.titleTR);"
+                "M.setNameFix(new Map());return r;})()")
+        self.assertEqual(km(expr), ["Nehir Yılmaz", "Irmak Arın", "Yiğit Çınar", "Nehir Aydoğan",
+                                    "TED Tenis Eskrim Dağcılık"])
+
     def test_klasman_simulator(self):
         # best-6 rule: full slots replace the lowest (2); a result not above it changes nothing
         self.assertEqual(km("M.simNew(31,[7,7,6,6,3,2],2+9)"), 40)
