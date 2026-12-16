@@ -162,6 +162,35 @@
     <colgroup><col style="width:31%"><col style="width:15%"><col style="width:36%"><col style="width:18%"></colgroup>
     <thead><tr><th>${head}</th><th style="text-align:right;white-space:nowrap">G–M</th><th>Kazanma</th><th style="text-align:right">Elo</th></tr></thead><tbody>${rows}</tbody></table>`;
 
+  const skel = () => `<div class="row" style="margin-bottom:14px;gap:14px" aria-busy="true" aria-label="Yükleniyor">${[3, 2].map(f => `<div class="card" style="flex:${f} 1 ${f === 3 ? 420 : 300}px;min-width:0;padding:20px 22px;display:flex;flex-direction:column;gap:12px">
+    <span class="oy-skel" style="width:45%;height:20px"></span><span class="oy-skel" style="width:70%;height:34px"></span>${'<span class="oy-skel" style="height:14px"></span>'.repeat(6)}</div>`).join('')}</div>`;
+
+  // ---------- Sözlük: what the numbers mean (#/sozluk, #/sozluk?k=elo) ----------
+  const GLOSS = [
+    ['elo', 'Elo', `Kimi yendiğine göre güç puanı. Her maçtan sonra sonuca ve rakibin gücüne göre değişir: güçlü rakibi yenmek çok, zayıf rakibe kaybetmek çok puan oynatır. Turnuvanın kademesi ağırlığı artırır (Haftasonu ×1,30 · Kategori 2 ×1,35 · Kategori 1 ×1,38 · MTB/Süper ×1,40). W.O. sayılmaz; yarıda bırakılan maç bırakan için yarım ağırlıklı mağlubiyettir. Ayrıntılar oyuncunun <b>Elo raporu</b> sekmesinde.`],
+    ['yas', 'Yaş gelişimi', `Çocuklar maç yapmasalar da büyüdükçe güçlenir; bu yüzden Elo her gün biraz artar: 12,5 yaşa kadar yılda 120, sonra 96 puan. Son 12 ayda 8+ maç yapan için ×1,5'e kadar artar, hiç maç yapmayan için ×0,85; üst yaş kategorisinde oynayan için ×1,3'e kadar. Profildeki Elo bu gelişimi bugüne kadar içerir; maç tablolarındaki “Elo” sütunu ise yalnızca maç sonuçlarıdır.`],
+    ['seviye', 'Yaşına göre seviye', `Aynı cinsiyetten, ±6 ay içinde doğmuş ve son 1 yılda maç yapmış oyuncular arasındaki yer. %93: yaşıtlarının %93'ünden iyi. Elo mutlak gücü ölçer; yaşıtlarla kıyas bu sayıdır.`],
+    ['klasman', 'Klasman puanı', `İ-KORT'un resmi puanı. Turnuvalara katılım ve ulaşılan tura göre birikir; kimi yendiğini göstermez. 12 ve 14 yaş listeleri vardır; listede olmayan oyuncular için genel liste ya da İ-KORT profili kullanılır.`],
+    ['olasilik', 'Kazanma olasılığı', `Maç başındaki Elo farkından hesaplanır. %25: dört benzer maçtan yaklaşık birini kazanmak. Tek maç için kesinlik değildir.`],
+    ['beklenen', 'Beklenen ve gerçek', `Maçların kazanma olasılıkları toplanır (beklenen galibiyet) ve gerçek galibiyetle karşılaştırılır. +3,5: beklenenden 3,5 maç fazla kazanmış; seviyesi Elo'sunun önünde gidiyor olabilir.`],
+    ['surpriz', 'Sürpriz galibiyet', `Maç başında en az 50 Elo daha güçlü rakibe karşı kazanılan maç.`],
+    ['saha', 'Sahadaki sıra', `Turnuvada aynı kategorideki oyuncular, ilk maçlarına girdikleri Elo'ya göre sıralanır. “88 oyuncuda 76.” turnuvaya altlardan başladığını, sonuçların buna göre okunması gerektiğini söyler. Eleme olasılığı: eleme maçlarının hepsini kazanma olasılığı.`],
+    ['rakip', 'Rakip seviyesi', `Maç başındaki Elo farkına göre: rakip en az 80 puan güçlüyse “Kendinden güçlü”, en az 80 puan zayıfsa “Zayıf”, arası “Denk”.`],
+    ['kademe', 'Turnuva kademesi', `Haftasonu turnuvaları, Kategori 2, Kategori 1 ve MTB/Süper/TŞ (Milli Takım Belirleme, Türkiye Şampiyonası, Süper kategori). Kademe yükseldikçe saha güçlenir ve Elo ağırlığı artar.`],
+    ['tiebreak', 'Tie-break', `Set: 7-6 biten set (4 oyunluk kısa sette 5-4). Maç: üçüncü set yerine oynanan 10 sayılık tie-break (kısa set formatında 7 sayılık). Skorda tie-break sayıları yok; yalnızca kimin aldığı bilinir. Örneklem küçüktür; tek başına karakter yorumu yapılmamalı.`],
+    ['guven', 'Güven etiketleri', `Seçilen dönemdeki maç sayısına göre: <b>Yüksek</b> 30+ maç · <b>Orta</b> 10–29 · <b>Düşük</b> 5–9 maç ya da reyting belirsizliği yüksek · <b>Yetersiz</b> 5'ten az.`],
+  ];
+  const help = k => `<a href="#/sozluk?k=${k}" class="oy-help" title="Bu ne demek?" aria-label="Sözlük: bu ne demek?">?</a>`;
+  function sozluk(q) {
+    ++seq;
+    set(`<div style="font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:4px">SÖZLÜK</div>
+      <h1>Bu sayılar ne demek?</h1>
+      <p class="sub">Kortex yalnızca İ-KORT'taki resmi maç sonuçlarını kullanır. Vuruş, teknik ya da oyun stili hakkında yorum yapmaz.</p>
+      <div class="an-groups" style="margin:14px 0 18px;flex-wrap:wrap">${GLOSS.map(([k, t]) => `<a href="#/sozluk?k=${k}" class="${q && q.k === k ? 'on' : ''}">${t}</a>`).join('')}</div>
+      <div style="display:flex;flex-direction:column;gap:12px;max-width:820px">${GLOSS.map(([k, t, b]) => `<section class="card" id="sz-${k}" style="padding:18px 22px;${q && q.k === k ? 'border-color:var(--accent)' : ''}"><h2 style="margin:0 0 8px">${t}</h2><p style="margin:0;line-height:1.6">${b}</p></section>`).join('')}</div>`);
+    if (q && q.k) setTimeout(() => { const el = document.getElementById('sz-' + q.k); if (el) el.scrollIntoView({ block: 'center' }); }, 30);
+  }
+
   // ---------- player screen tabs: Profil · Elo raporu ----------
   function tabs(id, on) {
     id = +id;
@@ -182,9 +211,11 @@
   }
   async function profileExtra(id) {
     const s = ++seq; id = +id; curId = id;
+    const qp = +new URLSearchParams(location.hash.split('?')[1] || '').get('p'); if ([3, 6, 12].includes(qp)) per = qp;
     const el = document.getElementById('oyExtra'); if (!el) return;
+    if (!el.firstElementChild) el.innerHTML = skel();
     let d;
-    try { d = await player(id); } catch (e) { return; }
+    try { d = await player(id); } catch (e) { el.innerHTML = ''; return; }
     if (!live(s) || !document.getElementById('oyExtra')) return;
     if (!d.G.length) { el.innerHTML = ''; return; }
     const rd = d.r.rating_rd;
@@ -222,7 +253,7 @@
     const sinceTitle = `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">${esc(last.tname || '')} · ${M.dshort(shown[0].date)}${shown[0].date !== last.date ? '–' + M.dshort(last.date) : ''}</span>`;
     el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
       <div class="card" style="flex:3 1 420px;min-width:0;padding:20px 22px">
-        <h2 style="margin:0 0 12px">${sinceTitle}</h2>
+        <h2 style="margin:0 0 12px">${sinceTitle} ${help('saha')}</h2>
         <div class="flex" style="gap:26px">
           <div><div class="rating">${dg.n}</div><div class="tag">maç · ${dg.w}G ${dg.l}M</div></div>
           <div><div class="rating ${dg.elo >= 0 ? 'w' : 'l'}">${M.sgn(dg.elo)}</div><div class="tag">Elo</div></div>
@@ -240,7 +271,7 @@
         ${recent.length > 8 ? `<p class="tag" style="margin:6px 0 0">+${recent.length - 8} maç daha · aşağıdaki Maçlar bölümünde</p>` : ''}
       </div>
       <div class="card" style="flex:2 1 300px;min-width:0;padding:20px 22px">
-        <div class="flex" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Gelişim</h2>
+        <div class="flex" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Gelişim ${help('rakip')}</h2>
           <div class="an-groups" style="margin:0">${[3, 6, 12].map(m => `<a class="${m === per ? 'on' : ''}" href="javascript:Oy.setPer(${m})">${m} ay</a>`).join('')}</div></div>
         <div class="flex" style="align-items:baseline;gap:10px"><span class="rating ${W.delta == null ? '' : W.delta >= 0 ? 'w' : 'l'}" style="font-size:28px">${M.sgn(W.delta)}</span><span class="tag">Elo · ${W.n} maç · ${W.w}G ${W.l}M</span> ${confChip(M.conf(W.n, rd))}</div>
         <div class="matchline"><span>Beklenen vs gerçek</span><b style="margin-left:auto">${W.n >= 5 ? M.sgn(W.xa, 1) + ' galibiyet' : 'Yetersiz veri'}</b></div>
@@ -275,7 +306,14 @@
     parts.push(`${LOC[lastG.stage] || 'turnuvada'} ${esc(lastG.oname)}${lastG.orb != null ? ` (${Math.round(lastG.orb)})` : ''} ile oynadığı son maçı ${lastG.won ? 'kazandı' : 'kaybetti'}`);
     el.innerHTML = parts.join('; ') + '.';
   }
-  function setPer(m) { per = +m; if (curId) profileExtra(curId); }
+  function setPer(m) {
+    per = +m; if (!curId) return;
+    // keep the choice in the address (reload, back, shared link) without re-running the route
+    const h = location.hash.split('?')[0], q = new URLSearchParams(location.hash.split('?')[1] || '');
+    if (per === 3) q.delete('p'); else q.set('p', per);
+    history.replaceState(null, '', h + (q.toString() ? '?' + q : ''));
+    profileExtra(curId);
+  }
 
   // first visit: nothing followed yet → find your player
   function ilk() {
@@ -318,7 +356,7 @@
   // profile page button (classic player())
   function followBtn(id, name) {
     const on = store.isFollowed(id);
-    return `<button class="cmp-btn ${on ? 'in-slot' : ''}" id="oyFollowBtn" data-pid="${id}" data-name="${esc(name)}" onclick="Oy.toggleFollow(this.dataset.pid,this.dataset.name)" title="${on ? 'Takipten çıkar' : 'Takip et'}" style="margin-bottom:10px;font-size:13px;font-weight:700">${on ? '★ Takipte' : '☆ Takip et'}</button>`;
+    return `<button class="cmp-btn ${on ? 'in-slot' : ''}" id="oyFollowBtn" data-pid="${id}" data-name="${esc(name)}" onclick="Oy.toggleFollow(this.dataset.pid,this.dataset.name)" title="${on ? 'Takipten çıkar' : 'Takip et'}" aria-pressed="${on}" style="margin-bottom:10px;font-size:13px;font-weight:700">${on ? '★ Takipte' : '☆ Takip et'}</button>`;
   }
   function toggleFollow(id, name) {
     id = +id;
@@ -328,7 +366,7 @@
   function syncFollowBtn() {
     const b = document.getElementById('oyFollowBtn'); if (!b) return;
     const on = store.isFollowed(+b.dataset.pid);
-    b.classList.toggle('in-slot', on); b.textContent = on ? '★ Takipte' : '☆ Takip et'; b.title = on ? 'Takipten çıkar' : 'Takip et';
+    b.classList.toggle('in-slot', on); b.textContent = on ? '★ Takipte' : '☆ Takip et'; b.title = on ? 'Takipten çıkar' : 'Takip et'; b.setAttribute('aria-pressed', on);
   }
 
   // ---------- Takip ----------
@@ -350,7 +388,8 @@
   const head = sub => `<div style="font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:4px">TAKİP LİSTESİ</div>
     <div class="flex" style="justify-content:space-between;align-items:flex-end"><div><h1>Takip</h1><p class="sub" style="margin:0">${sub}</p></div>
     <button class="btn an-go" onclick="Oy.addModal()">+ Oyuncu ekle</button></div>`;
-  async function takip() {
+  async function takip(q) {
+    if (q && q.k) setTimeout(() => linkAsk(q.k), 0);
     const s = ++seq;
     if (!store.follows.length) {
       set(head('Liste yalnızca bu cihazda saklanır.') + `<div class="card" style="margin-top:22px;text-align:center;padding:36px"><b>Henüz kimseyi takip etmiyorsunuz</b>
@@ -374,7 +413,7 @@
     const row = x => {
       if (x.err) return `<tr><td colspan="9">${esc(x.f.name)} · <span class="l">veri alınamadı</span></td></tr>`;
       const { f, d, w3, kl, last } = x, on = tk.sel.includes(+f.id);
-      return `<tr>
+      return `<tr${f.role === 'mine' ? ' style="background:var(--accent-soft)"' : ''}>
         <td style="width:34px"><input type="checkbox" aria-label="${esc(d.name)} karşılaştırmaya ekle" ${on ? 'checked' : ''} ${!on && selN >= 2 ? 'disabled' : ''} onchange="Oy.sel(${f.id})" style="width:17px;height:17px;accent-color:var(--accent)"></td>
         <td><a href="#/player/${f.id}"><b>${esc(d.name)}</b></a><div class="tag">${esc(d.club)}${d.by ? ' · ' + d.by : ''}</div></td>
         <td>${rolePill(f.role)}</td>
@@ -389,11 +428,11 @@
     const mcard = x => {
       if (x.err) return `<div class="card">${esc(x.f.name)} · <span class="l">veri alınamadı</span></div>`;
       const { f, d, w3, kl, last } = x, on = tk.sel.includes(+f.id);
-      return `<div class="card" style="padding:14px 16px;${on ? 'border-color:var(--accent)' : ''}">
+      return `<div class="card" style="padding:14px 16px;${f.role === 'mine' ? 'background:var(--accent-soft);' : ''}${on ? 'border-color:var(--accent)' : ''}">
         <div class="flex" style="flex-wrap:nowrap;align-items:flex-start"><a href="#/player/${f.id}" style="flex:1;min-width:0"><b>${esc(d.name)}</b><div class="tag">${esc(d.club)}${d.by ? ' · ' + d.by : ''}</div></a>
           <div style="text-align:right"><div class="rating">${M.intTR(d.adj)}</div><div class="tag">${delta(w3.delta)} · 3 ay</div></div></div>
         <div class="flex" style="margin-top:10px;flex-wrap:nowrap">${rolePill(f.role)}<span class="tag" style="flex:1">%${d.r.adj_pct != null ? Math.round(d.r.adj_pct) : '—'} yaşına göre · klasman ${kl ? M.intTR(kl.puan) : `<span data-oyik="${f.id}">…</span>`} · ${last ? M.dshort(last.date) : '—'}</span>
-          <button class="cmp-btn ${on ? 'in-slot' : ''}" ${!on && selN >= 2 ? 'disabled' : ''} onclick="Oy.sel(${f.id})" title="Karşılaştırmaya seç">⇄</button><button class="cmp-btn" aria-label="Seçenekler" onclick="Oy.menu(${f.id})">⋯</button></div></div>`;
+          <button class="cmp-btn ${on ? 'in-slot' : ''}" ${!on && selN >= 2 ? 'disabled' : ''} onclick="Oy.sel(${f.id})" title="Karşılaştırmaya seç" aria-label="Karşılaştırmaya seç">⇄</button><button class="cmp-btn" aria-label="Seçenekler" onclick="Oy.menu(${f.id})">⋯</button></div></div>`;
     };
     const Sx = tk.sel.map(id => L.find(x => +x.f.id === +id)).filter(x => x && !x.err);
     let cmp = `<p class="muted" style="margin:0">İki oyuncu seçin; aralarındaki maçlar ve ortak rakipler burada görünür.</p>`;
@@ -410,8 +449,8 @@
       <p class="tag" style="margin-top:8px">${bys.length === 1 && ok.length > 1 ? `Hepsi ${bys[0]} doğumlu: yaşına göre seviye doğrudan karşılaştırılabilir.` : ok.length > 1 ? 'Doğum yılları farklı: yaşına göre seviye her oyuncunun kendi yaş havuzunda hesaplanır.' : ''} Elo'ya göre sıralı; değişim son 3 ay.</p>
       <div class="row" style="margin-top:8px">
         <div class="col"><h2>Karşılaştır · ${Sx.length} / 2</h2><div class="card">${cmp}</div></div>
-        <div class="col"><h2>Başka cihaza taşı</h2><div class="card"><p class="muted" style="margin:0 0 12px">Hesap gerekmez, sunucuya gönderilmez. Listeyi bir kodla başka cihaza aktarın.</p>
-          <div class="flex"><button class="btn" onclick="Oy.copyCode()">Kodu kopyala</button><button class="btn" onclick="Oy.codeModal()">Kod gir</button></div></div></div>
+        <div class="col"><h2>Başka cihaza taşı</h2><div class="card"><p class="muted" style="margin:0 0 12px">Hesap gerekmez, sunucuya gönderilmez. Listeyi bir link ya da kısa bir kodla başka cihaza aktarın.</p>
+          <div class="flex"><button class="btn an-go" onclick="Oy.shareLink()">Link paylaş</button><button class="btn" onclick="Oy.copyCode()">Kodu kopyala</button><button class="btn" onclick="Oy.codeModal()">Kod gir</button></div></div></div>
       </div>`);
     fillIkort();
   }
@@ -431,29 +470,61 @@
     modal('Oyuncu ekle', `<div class="picker"><input placeholder="Oyuncu ara (en az 2 harf)…" autocomplete="off" oninput="Oy.search(this.value,'oyAddR')" aria-label="Oyuncu ara"></div>
       <div id="oyAddR" style="margin-top:12px;max-height:55vh;overflow:auto"></div>`);
   }
-  // move the list to another device: base64 of the follow list (no server involved)
-  function code() { return 'KX1.' + btoa(unescape(encodeURIComponent(JSON.stringify(store.follows.map(f => [f.id, f.name, f.by || 0, f.role === 'mine' ? 1 : f.role === 'team' ? 2 : 0]))))); }
+  // move the list to another device: a short code or a link (KxM.packFollows; no server involved)
+  const code = () => M.packFollows(store.follows);
+  const shareUrl = () => location.origin + location.pathname + '#/takip?k=' + code();
   async function copyCode() {
     const c = code();
     try { await navigator.clipboard.writeText(c); toast('Kod kopyalandı. Diğer cihazda Takip › Kod gir.'); }
     catch (e) { modal('Takip kodu', `<p class="muted">Kopyalayıp diğer cihazda “Kod gir”e yapıştırın.</p><textarea class="oy-code" readonly onclick="this.select()">${esc(c)}</textarea>`); }
   }
+  async function shareLink() {
+    const u = shareUrl();
+    if (navigator.share) { try { await navigator.share({ title: 'Kortex takip listesi', url: u }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(u); toast('Link kopyalandı. Diğer cihazda açınca liste eklenir.'); }
+    catch (e) { modal('Takip linki', `<p class="muted">Linki diğer cihazda açın.</p><textarea class="oy-code" readonly onclick="this.select()">${esc(u)}</textarea>`); }
+  }
   function codeModal() {
-    modal('Kod gir', `<p class="muted">Diğer cihazdaki “Kodu kopyala” ile aldığınız kodu yapıştırın. Mevcut listeye eklenir.</p>
-      <textarea id="oyCode" class="oy-code" placeholder="KX1.…"></textarea><div id="oyCodeErr"></div>
+    modal('Kod gir', `<p class="muted">Diğer cihazdaki “Kodu kopyala” ile aldığınız kodu (ya da linki) yapıştırın. Mevcut listeye eklenir.</p>
+      <textarea id="oyCode" class="oy-code" placeholder="K2-…"></textarea><div id="oyCodeErr"></div>
       <button class="btn an-go" style="margin-top:10px" onclick="Oy.applyCode()">Ekle</button>`);
   }
-  function applyCode() {
-    const v = ((document.getElementById('oyCode') || {}).value || '').trim();
-    try {
-      if (!/^KX1\./.test(v)) throw 0;
-      const F = JSON.parse(decodeURIComponent(escape(atob(v.slice(4)))));
-      let n = 0;
-      for (const [id, name, by, r] of F) if (!store.isFollowed(id)) { store.follow({ id, name, by: by || null, role: r === 1 && !store.mine ? 'mine' : r ? 'team' : 'other' }, true); n++; }
-      closeModal(); toast(`${n} oyuncu eklendi`); rerender();
-    } catch (e) { document.getElementById('oyCodeErr').innerHTML = '<p class="l">Kod okunamadı. Tamamını kopyaladığınızdan emin olun.</p>'; }
+  // fetch names for code entries, add the new ones; returns how many were added
+  async function importFollows(E) {
+    const add = E.filter(e => !store.isFollowed(e.id));
+    const R = await Promise.all(add.map(e => player(e.id).then(d => ({ e, d })).catch(() => ({ e, d: null }))));
+    let n = 0;
+    for (const { e, d } of R) {
+      if (!d && !e.name) continue;
+      store.follow({ id: e.id, name: d ? d.name : e.name, by: d ? d.by : e.by, club: d ? d.club : '', role: e.r === 'mine' && !store.mine ? 'mine' : e.r === 'other' ? 'other' : 'team' }, true);
+      n++;
+    }
+    return n;
+  }
+  const codeErr = m => { const el = document.getElementById('oyCodeErr'); if (el) el.innerHTML = `<p class="l">${m}</p>`; };
+  async function applyCode() {
+    let E = null;
+    try { E = M.unpackFollows((document.getElementById('oyCode') || {}).value); } catch (e) { E = null; }
+    if (!E) { codeErr('Kod okunamadı. Tamamını kopyaladığınızdan emin olun.'); return; }
+    codeErr('<span class="muted">Ekleniyor…</span>');
+    const n = await importFollows(E);
+    closeModal(); toast(n ? `${n} oyuncu eklendi` : 'Bu oyuncular zaten listede'); rerender();
+  }
+  // opened from a share link: #/takip?k=K2-… → ask, then add
+  async function linkAsk(k) {
+    history.replaceState(null, '', '#/takip');
+    let E = null;
+    try { E = M.unpackFollows(k); } catch (e) { E = null; }
+    if (!E) { toast('Linkteki liste okunamadı.'); return; }
+    const add = E.filter(e => !store.isFollowed(e.id));
+    if (!add.length) { toast('Linkteki oyuncular zaten listede'); return; }
+    modal('Takip listesi eklensin mi?', `<p class="muted">Linkte ${add.length} yeni oyuncu var. Mevcut listeye eklenir.</p><div id="oyLinkN" class="tag" style="margin-bottom:12px">…</div>
+      <div class="flex" style="justify-content:flex-end"><button class="btn" onclick="Oy.closeModal()">Vazgeç</button><button class="btn an-go" id="oyLinkGo">Ekle</button></div>`);
+    document.getElementById('oyLinkGo').onclick = async () => { const n = await importFollows(E); closeModal(); toast(`${n} oyuncu eklendi`); rerender(); };
+    const names = await Promise.all(add.map(e => player(e.id).then(d => d.name).catch(() => null)));
+    const el = document.getElementById('oyLinkN'); if (el) el.textContent = names.filter(Boolean).join(', ');
   }
 
-  window.Oy = { store, tabs, oyuncum, profileExtra, takip, setPer, search, addAs, followFromPage, followBtn, toggleFollow, sel, filter, menu, addModal,
-    copyCode, codeModal, applyCode, closeModal, klasmanOf };
+  window.Oy = { store, tabs, oyuncum, sozluk, profileExtra, takip, setPer, search, addAs, followFromPage, followBtn, toggleFollow, sel, filter, menu, addModal,
+    copyCode, shareLink, codeModal, applyCode, closeModal, klasmanOf };
 })();

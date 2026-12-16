@@ -266,10 +266,37 @@
     });
   }
 
+  // Takip move code. K2: ids in base 36, role suffix B (benim) / T (takım), joined by "-":
+  // "K2-3u0pB-3jhkT-3k92". Names come from the player data on import. KX1 (older, base64 JSON
+  // with names) is still read. Also accepts a pasted share link (…#/takip?k=K2-…).
+  function packFollows(F) {
+    return 'K2-' + F.map(f => (+f.id).toString(36) + (f.role === 'mine' ? 'B' : f.role === 'team' ? 'T' : '')).join('-');
+  }
+  function unpackFollows(v) {
+    v = String(v || '').trim();
+    const m = v.match(/[?&]k=([^&\s]+)/); if (m) v = decodeURIComponent(m[1]);
+    if (/^KX1\./.test(v)) {
+      const F = JSON.parse(decodeURIComponent(escape(atob(v.slice(4)))));
+      return F.map(([id, name, by, r]) => ({ id: +id, name, by: by || null, r: r === 1 ? 'mine' : r ? 'team' : 'other' }));
+    }
+    const k = v.replace(/\s+/g, '').match(/^K2-(.+)$/i);
+    if (!k) return null;
+    const out = [], seen = new Set();
+    for (const t of k[1].split('-')) {
+      const x = t.match(/^([0-9a-z]+?)([BT]?)$/);
+      if (!x) return null;
+      const id = parseInt(x[1], 36);
+      if (!(id > 0) || seen.has(id)) continue;
+      seen.add(id); out.push({ id, r: x[2] === 'B' ? 'mine' : x[2] === 'T' ? 'team' : 'other' });
+    }
+    return out.length ? out : null;
+  }
+
   root.KxM = {
     intTR, decTR, sgn, pctTR, pctAbl, MON, MON_LONG, dayOf, dayToDate, dshort, dlong, versionDay, titleTR, initials,
     conf, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
     tiebreaks, tbStats,
     monthlySeries, sinceVisit, klasmanRank, simNew, simDetail, nameFixMap, setNameFix, niceTicks, polyline,
+    packFollows, unpackFollows,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<script>(function(){try{var t=localStorage.getItem('tennos-theme')||'light';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}try{var p=localStorage.getItem('tennos-palette')||'clay';document.documentElement.setAttribute('data-palette',p);}catch(e){document.documentElement.setAttribute('data-palette','clay');}})();</script>
+<script>(function(){try{var t=localStorage.getItem('tennos-theme')||'light';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}try{var p=localStorage.getItem('tennos-palette')||'clay';document.documentElement.setAttribute('data-palette',p);}catch(e){document.documentElement.setAttribute('data-palette','clay');}})();</script>
 <style>
   :root{
     --font-disp:"Archivo","Hanken Grotesk",system-ui,sans-serif;
@@ -565,6 +565,24 @@
   .oy-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;display:flex;gap:14px;align-items:center;background:var(--txt);color:var(--bg);padding:11px 16px;border-radius:12px;box-shadow:var(--shadow-pop);font-size:14px;max-width:calc(100vw - 24px)}
   .oy-toast button{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
   .oy-m{display:none}
+  .oy-help{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);
+    font-size:11px;font-weight:700;color:var(--dim);text-decoration:none;vertical-align:middle;margin-left:4px}
+  .oy-help:hover{color:var(--accent-ink);border-color:var(--accent)}
+  .oy-skel{display:block;border-radius:6px;background:linear-gradient(90deg,var(--line) 0%,var(--bg2,var(--line)) 50%,var(--line) 100%);background-size:200% 100%;animation:oysk 1.2s ease-in-out infinite}
+  @keyframes oysk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  /* keyboard focus is always visible */
+  a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+  /* print / save as PDF: content only, cards kept whole */
+  @media print{
+    .sidebar,.topbar,#cmpBar,.oy-toast,.oy-ov,.pf-tabs,.cmp-btn,.btn,.an-groups,.oy-help,.oy-m{display:none!important}
+    body{background:#fff!important}
+    .card,table{break-inside:avoid}
+    a{color:inherit!important;text-decoration:none!important}
+    .oy-dk{display:block!important}
+    .main-col{margin-left:0!important}
+    main{max-width:none;padding:0}
+  }
   @media (max-width:980px){ .oy-dk{display:none} }
   @media (max-width:600px){ .sz-hm{display:none} }
   .pf-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px;overflow-x:auto}
@@ -589,6 +607,7 @@
       <a href="#/clubs">Kulüpler</a>
       <a href="#/compare">Karşılaştır</a>
       <a href="#/analysis">Analiz</a>
+      <a href="#/sozluk">Sözlük</a>
     </nav>
     <div class="side-foot">
       <div class="pal-row" id="palRow">
@@ -650,8 +669,8 @@ syncPalBtns();
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-dayorder"></script>
-<script src="metrics.js?v=2026-12-16c"></script>
-<script src="oyuncum.js?v=2026-12-16o"></script>
+<script src="metrics.js?v=2026-12-16s"></script>
+<script src="oyuncum.js?v=2026-12-16s"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -1165,7 +1184,7 @@ function rankTable(rows, rankField){
       const abv=p.club_abbrev||(p.club_name==='FERDI'?'FERDI':'');
       const pct=p.matches!=null&&(p.wins+p.losses)>0?Math.round(p.wins/(p.wins+p.losses)*100):null;
       return `<tr>
-        <td class="rk-cmp" style="padding:0 4px"><button class="cmp-btn ${inSlot?'in-slot':''}" data-pid="${p.player_id}" data-name="${esc(p.name)}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle">${inSlot?'✓':'⇄'}</button></td>
+        <td class="rk-cmp" style="padding:0 4px"><button class="cmp-btn ${inSlot?'in-slot':''}" data-pid="${p.player_id}" data-name="${esc(p.name)}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" aria-label="Karşılaştırmaya ekle">${inSlot?'✓':'⇄'}</button></td>
         <td class="rank ${rk!=null&&rk<=3?'top':''}">${rk!=null?rk:p.rating!=null?`<span class="muted" style="font-size:10.5px;font-weight:500" title="Son 12 ayda maç yok (son maç ${p.last_match_date||'?'}) — sıralamaya girmiyor">pasif</span>`:'<span class="muted">—</span>'}</td>
         <td><a href="#/player/${p.player_id}" class="rk-name"><span class="rk-name2">${esc(nf)}</span>${nl?` <span class="rk-name2">${esc(nl)}</span>`:''}<span class="rk-club-inline muted">${esc(abv)}</span></a>${undef}</td>
         <td class="rk-dob muted" style="font-size:11px">${p.birth_year||'—'}</td>
@@ -1666,7 +1685,7 @@ async function player(id){
         <div style="min-width:0">
         <div class="flex" style="align-items:center;gap:10px">
           <h1 style="margin:0 0 12px;line-height:1.04">${name}</h1>
-          <button class="cmp-btn ${cmpSlots.some(s=>s&&s.id===String(id))?'in-slot':''}" data-pid="${id}" data-name="${name}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" style="margin-bottom:10px">${cmpSlots.some(s=>s&&s.id===String(id))?'✓':'⇄'}</button>${Oy.followBtn(id,(r&&r.name)||(b&&b.name)||"")}
+          <button class="cmp-btn ${cmpSlots.some(s=>s&&s.id===String(id))?'in-slot':''}" data-pid="${id}" data-name="${name}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" aria-label="Karşılaştırmaya ekle" style="margin-bottom:10px">${cmpSlots.some(s=>s&&s.id===String(id))?'✓':'⇄'}</button>${Oy.followBtn(id,(r&&r.name)||(b&&b.name)||"")}
         </div>
         <div class="flex">${ageP(r&&r.age_group)}
           ${b&&b.birth_year?`<span class="pill">${b.birth_year} doğ.</span>`:''}
@@ -2206,7 +2225,7 @@ async function players_dir(params){
   $('#pl').outerHTML=`<div id="pl"><p class="muted" style="margin:0 0 10px">${d.total.toLocaleString('tr')} oyuncu</p>
     <table><thead><tr><th></th><th onclick="sortTable(this)" style="cursor:pointer">Oyuncu</th><th onclick="sortTable(this)" style="cursor:pointer">Doğum</th><th onclick="sortTable(this)" style="cursor:pointer">Kategori</th><th onclick="sortTable(this)" style="cursor:pointer">Cinsiyet</th><th onclick="sortTable(this)" style="cursor:pointer">Kulüp</th><th onclick="sortTable(this)" style="cursor:pointer">Şehir</th><th onclick="sortTable(this)" style="cursor:pointer">Reyting</th><th onclick="sortTable(this)" style="cursor:pointer" title="İ-KORT klasman puanı (son yayınlanan hafta)">Klasman</th></tr></thead><tbody>
     ${d.players.map(p=>{const inSlot=cmpSlots.some(s=>s&&s.id===String(p.player_id));return`<tr>
-      <td style="padding:0 4px"><button class="cmp-btn ${inSlot?'in-slot':''}" data-pid="${p.player_id}" data-name="${esc(p.name)}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle">${inSlot?'✓':'⇄'}</button></td>
+      <td style="padding:0 4px"><button class="cmp-btn ${inSlot?'in-slot':''}" data-pid="${p.player_id}" data-name="${esc(p.name)}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" aria-label="Karşılaştırmaya ekle">${inSlot?'✓':'⇄'}</button></td>
       <td><a href="#/player/${p.player_id}">${esc(p.name)}</a></td>
       <td class="muted">${p.birth_year||'—'}</td>
       <td>${ageP(p.age_group)}</td>
@@ -3628,6 +3647,7 @@ async function route(){
     if(parts[0]==='player'&&parts[2]==='ozet'){location.replace('#/player/'+parts[1]);return;}
     if(parts[0]==='player'&&parts[2]==='elo') return eloReportInline(parts[1]);
     if(parts[0]==='takip') return Oy.takip(parseQ(query));
+    if(parts[0]==='sozluk') return Oy.sozluk(parseQ(query));
     if(parts[0]==='rankings'){return rankings(parseQ(query));}
     if(parts[0]==='player'){ if(parseQ(query).elo){location.replace('#/player/'+parts[1]+'/elo');return;} await player(parts[1]); return Oy.profileExtra(parts[1]); }
     if(parts[0]==='h2h') return h2h(parts[1],parts[2]);

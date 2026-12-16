@@ -25,8 +25,11 @@ last visit).
 
 - **Follow list** (`localStorage['kx-store-v1']`, this device only): `{follows:[{id,name,by,club,
   role:'mine'|'team'|'other'}], mine}`. Added from Takip › "+ Oyuncu ekle", from the
-  "☆ Takip et" button on a player profile, or from the first-visit search on Oyuncum. A `KX1.`
-  base64 code moves the list to another device (no server).
+  "☆ Takip et" button on a player profile, or from the first-visit search on Oyuncum. A short code
+  moves the list to another device (no server): `KxM.packFollows` gives `K2-` + player ids in
+  base 36 with a role suffix (`B` benim, `T` takım), e.g. `K2-3u0pB-3jiwT-3kuy`; names are fetched on
+  import. "Link paylaş" shares `#/takip?k=<code>` (Web Share, else clipboard); opening it asks
+  before adding. "Kod gir" also accepts the link and the older `KX1.` base64 codes.
 - **Player screen = two tabs** (`Oy.tabs`): **Profil** `#/player/{id}` (the classic profile) and
   **Elo raporu** `#/player/{id}/elo` (the report drawn in the page; `?elo=1` and the old
   `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and
@@ -71,6 +74,21 @@ last visit).
 - **Klasman:** 12/14 yaş list first, else `KLASMAN_GENEL` (8–10 yaş). The rank, and the points of
   players on no list in our data, come from the player's İ-KORT profile (`/ikort/{id}/klasman`,
   cached a day).
+
+## Sözlük and page basics
+
+- **Sözlük** (`#/sozluk`, `?k=` scrolls to a term; menu item): one card per number (Elo, yaş gelişimi,
+  yaşına göre seviye, klasman, kazanma olasılığı, beklenen vs gerçek, sürpriz, sahadaki sıra,
+  rakip seviyesi, kademe, tie-break, güven). Small "?" links next to profile headings open it.
+  The texts follow `ELO_MODEL.md` and `metrics.js`; update them when a definition changes.
+- **Benim oyuncum** is set from a Takip row's ⋯ menu; its row/card has the `--accent-soft`
+  background. There is no settings card: the theme stays the sidebar light/dark toggle.
+- **Gelişim period in the address:** `#/player/{id}?p=6|12` (3 is the default), set with
+  `history.replaceState` so the route doesn't re-run.
+- **Skeleton** placeholders in `#oyExtra` while it loads.
+- **Print / save as PDF:** sidebar, top bar, tabs and buttons hidden; cards don't split.
+- **Accessibility:** visible keyboard focus everywhere, `prefers-reduced-motion` honoured, icon
+  buttons labelled (⇄ compare, ☆ follow with `aria-pressed`, ⋯ menu).
 
 ## Lists
 
