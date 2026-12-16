@@ -138,8 +138,8 @@ cumulated by date. It is not the real value of past weeks.
 Under "Reyting yolculuğu", **En iyilerin yolu** (`eloBench`, players aged 8–14 with a birth
 year and gender): today's 20 best 14-year-olds of the player's gender (birth year = this year
 − 14, ranked, by `adj_rating`) and their Elo after the last match of each calendar year, per
-calendar age (year − birth year), as an SVG line chart over age: shaded band = their middle
-half, dashed line = their median, the player's own line and dots with values (this year: so
+calendar age (year − birth year), as an SVG line chart over age: shaded band = their lowest to
+highest, dashed line = their median, the player's own line and dots with values (this year: so
 far). Drawn at the box's width so labels stay readable on phones. Ages up to max(own age, 12), and only ages
 with 5+ of the 20. Data: dbcore `age_bench?g=&y=` (y from the client, so D1 runs no MAX()
 scan), mirrored by serve.py `/api/age_bench`. Ratings are model Elo at the time, not aged.
