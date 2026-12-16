@@ -41,13 +41,12 @@ last visit).
     and the last match. No per-visit tracking.
     On desktop (>980px) an "Önceki turnuvalar" list (date, G–M, Elo from matches) fills the card
     next to the taller Gelişim card: 3–9 tournaments, more when the last one had few matches.
-  - **Gelişim 3/6/12 ay** (three tables with the same columns: Rakip / Kademe / Maç tipi · G–M ·
-    Kazanma bar coloured red→green by win %, plain % for every row · Elo from matches; one
-    footnote explains the bands and shapes): Elo change vs the age expectation, expected vs actual wins, opponent
-    bands (±80), **by tournament level** (Haftasonu / Kat. 2 / Kat. 1 / MTB-Süper-TŞ: G–M and Elo
-    from matches) and **by match shape** (Çekişmeli: 3 sets, a match tie-break or a set decided by
-    one game; Kolay: straight sets, each by ≥3 games, ≥2 in a short set to 4; Dengeli: the rest, so the
-    three rows add up to the period's matches), all from `KxM.windowStats`.
+  - **Gelişim 3/6/12 ay** (two tables with the same columns: Rakip / Kademe · G–M · Kazanma bar
+    coloured red→green by win %, plain % for every row · Elo from matches; one footnote): Elo change
+    vs the age expectation, expected vs actual wins, opponent bands (±80) and tournament level
+    (Haftasonu / Kat. 2 / Kat. 1 / MTB-Süper-TŞ), all from `KxM.windowStats`. A match-shape table
+    (close / mid / one-sided by score) was tried and removed: it mostly repeated the opponent bands
+    on tiny samples and invited a "mental strength" reading. `KxM.closeness` stays, unused.
 - **Profile sections closed by default:** Sezonlar, Klasman Puan Dökümü and Maçlar are
   `<details>`. The profile has no Elo chart (the Elo raporu tab has "Reyting
   yolculuğu"); the old Elo + klasman Chart.js card was removed, so the klasman trend line is gone.
