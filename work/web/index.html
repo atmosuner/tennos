@@ -2326,8 +2326,9 @@ function tourTabs(on){
     .map(([k,l,h])=>`<a href="${h}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${l}</a>`).join('')}</nav>`;
 }
 const CAL_KIND={kupa:'Kupa',hs:'Hafta sonu',ts:'Türkiye Şampiyonası',lig:'Gelişim Ligi',gel:'Gelişim turnuvası',te:'Tennis Europe',dev:'Development',kamp:'Kamp'};
-// İ-KORT tournaments that give klasman puanı; the rest (Tennis Europe, camps, team league…) are not on İ-KORT
-const CAL_KLS=new Set(['kupa','hs','ts']);
+// the TTF national tournaments (red in the federation's draft PDF: open to clubs, on İ-KORT, klasman);
+// the rest (Tennis Europe, Development, Gelişim Ligi, camps) are not
+const CAL_KLS=new Set(['kupa','hs','ts','gel']);
 const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 let _cal27=null;
 async function calendar27(params){
