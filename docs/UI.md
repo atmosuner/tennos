@@ -116,8 +116,8 @@ loaded with `referrerpolicy=no-referrer` because ikort returns 403 for foreign r
 Clicking opens a full-size overlay.
 
 **Profile look (unslop pass, 2026-12-16).** Labels are sentence case (no uppercase tracked
-labels; scoped with `.pf-cards`, `.oy-field`, `#oyExtra th`, `#matches-card th`). The meta line
-under the name is plain text joined by `·` (`.pf-meta`), not pills. Accent colour is kept for
+labels; scoped with `.pf-cards`, `.oy-field`, `#oyExtra th`, `#matches-card th`). The meta under
+the name stays as pills (owner choice). Accent colour is kept for
 the Elo figure; the stat-card and "Son turnuva" counts use the text colour, signed changes stay
 win/loss. Form band is 28 px with softened win/loss tones. Gelişim win-rate bars are green at
 ≥ %50, muted below. Elo values on the profile have no thousands separator (2065, not 2.065).
