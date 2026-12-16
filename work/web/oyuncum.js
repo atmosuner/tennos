@@ -205,12 +205,9 @@
     }
     const prevT = [...byT.values()];
     const b = W.bands, dr = M.drift(per);
-    // by tournament level and by score shape (metrics.js windowStats)
+    // by tournament level (metrics.js windowStats)
     const TIER = [['Haftasonu', 'Haftasonu'], ['Kat.2', 'Kategori 2'], ['Kat.1', 'Kategori 1'], ['Süper/MTB/TŞ', 'MTB/Süper/TŞ'], ['Diğer', 'Diğer']];
     const tierRows = TIER.filter(([k]) => W.tiers[k]).map(([k, l]) => gRow(l, ...W.tiers[k])).join('');
-    const shape = k => { const L = W.games.filter(g => g.close === k), w = L.filter(g => g.won).length; return [w, L.length - w, L.reduce((a, g) => a + g.delta, 0)]; };
-    const SH = [['close', 'Çekişmeli'], ['', 'Dengeli'], ['dom', 'Kolay']].map(([k, l]) => [l, ...shape(k)]);
-    const shapeRows = SH.some(r => r[1] + r[2]) ? SH.map(r => gRow(...r)).join('') : '';
     const note = W.delta == null ? 'Bu dönemde maç yok.' : `Yaş artışı ${per} ayda ~${dr} Elo getirir; ${M.sgn(W.delta)} ${W.delta > dr * 1.5 ? 'bunun belirgin şekilde üstünde.' : W.delta >= dr * .5 ? 'yaş artışına yakın.' : 'yaş artışının altında; rakip seviyesi ve maç sayısıyla birlikte okuyun.'}`;
     const sinceTitle = `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">${esc(last.tname || '')} · ${M.dshort(shown[0].date)}${shown[0].date !== last.date ? '–' + M.dshort(last.date) : ''}</span>`;
     el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
@@ -239,8 +236,7 @@
         <div class="matchline"><span>Beklenen vs gerçek</span><b style="margin-left:auto">${W.n >= 5 ? M.sgn(W.xa, 1) + ' galibiyet' : 'Yetersiz veri'}</b></div>
         ${gTable('Rakip', gRow('Kendinden güçlü', b.g[0], b.g[1], W.bdelta.g) + gRow('Denk', b.d[0], b.d[1], W.bdelta.d) + gRow('Zayıf', b.z[0], b.z[1], W.bdelta.z))}
         ${tierRows ? gTable('Kademe', tierRows) : ''}
-        ${shapeRows ? gTable('Maç tipi', shapeRows) : ''}
-        <p class="tag" style="margin:8px 0 0">Elo: maç sonuçlarından (yaş gelişimi hariç). Rakip: maç başındaki Elo farkına göre (denk ±80).${shapeRows ? ' Çekişmeli: 3. set, maç tie-break\'i ya da tek oyun farkla biten set. Kolay: iki sette de en az 3 oyun fark (4 oyunluk kısa sette 2). Dengeli: ikisi arası.' : ''}</p>
+        <p class="tag" style="margin:8px 0 0">Elo: maç sonuçlarından (yaş gelişimi hariç). Rakip: maç başındaki Elo farkına göre (denk ±80).</p>
         <div class="ca-note" style="margin-top:12px"><p>${note}</p></div>
       </div></div>`;
     fieldInfo(s, id, last.tid, shown);
