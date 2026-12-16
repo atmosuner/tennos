@@ -507,14 +507,14 @@
   .eb-t{font-family:var(--font-mono);font-size:11px;fill:var(--dim)}
   .eb-now{fill:var(--txt);font-weight:700}
   .eb-band{fill:var(--accent-soft);stroke:none;opacity:.9}
-  .eb-medl{fill:none;stroke:var(--dim);stroke-width:1.5;stroke-dasharray:4 3}
-  .eb-medd{fill:var(--dim)}
+  .eb-medl{fill:none;stroke:var(--dim);stroke-width:1.2;stroke-dasharray:4 3;opacity:.45}
+  .eb-medd{fill:var(--dim);opacity:.45}
   .eb-mel{fill:none;stroke:var(--accent);stroke-width:2.5}
   .eb-med2{fill:var(--accent);stroke:var(--panel);stroke-width:2}
   .eb-lbl{font-family:var(--font-mono);font-size:11.5px;font-weight:700;fill:var(--txt)}
   .eb-k{display:inline-block;width:18px;vertical-align:middle}
   .eb-kb{height:9px;background:var(--accent-soft);border-radius:2px}
-  .eb-kl{border-top:2px dashed var(--dim)}
+  .eb-kl{border-top:2px dashed var(--dim);opacity:.45}
   .elo-kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
   .elo-kpi .v{font-family:var(--font-mono);font-size:21px;font-weight:700}
   .elo-kpi .l{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-top:2px}
@@ -1781,11 +1781,11 @@ async function player(id){
         <div class="cs">${wins+losses} oynanan${nOther?` · ${nOther} W.O./yarıda`:''}<br>son 12 ayda <b>${m12}</b> maç</div></div>
       ${allMatches.length?`<div class="card" id="pfForm"><div class="v"><span class="oy-skel" style="display:inline-block;width:90px;height:28px"></span></div><div class="l">Form · son 10 maç</div></div>`:''}
     </div>
-    <div id="oyExtra"></div>
     <div class="card" style="padding:20px 22px;margin-bottom:14px">
       <h2 style="margin:0 0 14px">Son Form Bandı <span class="muted" style="font-size:13px;font-weight:400">(son 30 maç)</span></h2>
       ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:3px;height:44px;overflow:hidden">${formBand}</div>`:'<p class="muted">veri yok</p>'}
     </div>
+    <div id="oyExtra"></div>
     <div class="card" style="padding:0;margin-bottom:14px">
       <details>
         <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;padding:16px 22px">
