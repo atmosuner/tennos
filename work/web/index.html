@@ -507,10 +507,10 @@
   .c27-d{font-family:var(--font-mono);font-size:12.5px;color:var(--txt2);padding-top:2px}
   .c27-n{font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:1px 0}
   .c27-k{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;color:#fff}
-  .c27-k-kupa,.c27-c-kupa{background:var(--accent)} .c27-k-hs,.c27-c-hs{background:var(--accent2)}
-  .c27-k-ts,.c27-c-ts{background:var(--loss)} .c27-k-te,.c27-c-te{background:#6b5ca5}
-  .c27-k-kamp,.c27-c-kamp{background:var(--win)} .c27-k-lig,.c27-c-lig{background:var(--gold)} .c27-k-gel,.c27-c-gel{background:#b24a8a}
-  .c27-k-dev,.c27-c-dev{background:#7a7a7a}
+  .c27-k-kupa,.c27-c-kupa{background:color-mix(in srgb,var(--accent) 78%,#fff)} .c27-k-hs,.c27-c-hs{background:color-mix(in srgb,var(--accent2) 78%,#fff)}
+  .c27-k-ts,.c27-c-ts{background:color-mix(in srgb,var(--loss) 78%,#fff)} .c27-k-te,.c27-c-te{background:color-mix(in srgb,#6b5ca5 78%,#fff)}
+  .c27-k-kamp,.c27-c-kamp{background:color-mix(in srgb,var(--win) 78%,#fff)} .c27-k-lig,.c27-c-lig{background:color-mix(in srgb,var(--gold) 78%,#fff)} .c27-k-gel,.c27-c-gel{background:color-mix(in srgb,#b24a8a 78%,#fff)}
+  .c27-k-dev,.c27-c-dev{background:color-mix(in srgb,#7a7a7a 78%,#fff)}
   .btn.c27-on{background:var(--accent);border-color:var(--accent);color:#fff}
   .c27-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--txt2);margin:0 0 12px}
   .c27-leg span{display:inline-flex;align-items:center;gap:5px}
@@ -2346,7 +2346,7 @@ async function calendar27(params){
   const weeks=Object.keys(W).sort();
   let list='';
   if(view==='liste'){ let lastM=-1;
-    for(const w of weeks){const m=dm(w)[1]; if(m!==lastM){list+=`<h3 class="c27-m">${AYLAR[m]}</h3>`;lastM=m;}
+    for(const w of weeks){const m=dm(w<'2027-01-01'?'2027-01-01':w)[1]; /* 1 Ocak's week starts in 2026 */ if(m!==lastM){list+=`<h3 class="c27-m">${AYLAR[m]}</h3>`;lastM=m;}
       list+=`<div class="c27-wk"><div class="c27-d">${span(w,plus(w,6))}</div><div>${W[w].map(e=>
         `<div class="c27-n">${esc(e.name)} ${tag(e)}${/^\d+-\d+/.test(e.date)?` <span class="muted" style="font-weight:400;font-size:12.5px">${esc(e.date)}</span>`:''}</div>`).join('')}${(HW[w]||[]).map(h=>
         `<div class="c27-hol"><span class="c27-hk">Resmi tatil</span> ${holTxt(h)} · ${hspan(h)}</div>`).join('')}</div></div>`;}
