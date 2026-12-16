@@ -1494,8 +1494,14 @@ async function player(id){
   const pct=wins+losses?Math.round(wins/(wins+losses)*100):0;
   const tabanRating=d.ratingHistory&&d.ratingHistory.length?Math.round(Math.min(...d.ratingHistory.map(h=>h.rating_after))):null;
   const stages=Object.entries(d.stageRecord).map(([s,v])=>`<tr><td>${esc(s)}</td><td>${fmtWL(v.w,v.l)}</td></tr>`).join('');
-  const opps=d.topOpponents.map(o=>`<div class="matchline"><a href="#/compare?a=${id}&b=${o.playerId}">${esc(o.name)}</a><span style="margin-left:auto">${fmtWL(o.w,o.l)}</span></div>`).join('')||'<p class="muted">—</p>';
   const allMatches=d.recentMatches;
+  // Rakipler: every opponent met twice or more (else the most frequent), newest meeting first on ties
+  const oppRows=(()=>{const o={};
+    allMatches.forEach(m=>{if(m.opponentId==null)return;const x=o[m.opponentId]=o[m.opponentId]||{id:m.opponentId,name:m.opponentName,n:0,w:0,l:0,last:null,lastK:0};
+      x.n++; if(m.resultType==='completed') x[m.won?'w':'l']++;
+      const k=(s=>{const v=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s||'');return v?+v[3]*1e4+ +v[2]*100+ +v[1]:0;})(m.date); if(k>x.lastK){x.lastK=k;x.last=m.date;}});
+    const all=Object.values(o).sort((a,b)=>b.n-a.n||b.lastK-a.lastK), rep=all.filter(x=>x.n>=2);
+    return (rep.length?rep:all).slice(0,20);})();
   // last 12 months (cards): played = completed; W.O./retirements don't count toward W-L
   const pfDay=s=>{const x=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s||'');return x?Date.UTC(+x[3],x[2]-1,+x[1])/864e5:null;};
   const pfToday=Math.floor(Date.now()/864e5);
@@ -1545,6 +1551,9 @@ async function player(id){
   const eloYear={}; let eloFirst=null;
   for(const h of (d.ratingHistory||[])){const y=(h.match_date||'').split('.')[2]; if(!y) continue; if(eloFirst==null)eloFirst={y,v:h.rating_before}; eloYear[y]=h.rating_after;}
   const yearEntries=Object.entries(byYear).sort(([a],[b])=>a-b);
+  // current year: today's rating (age growth since the last match included), same as the profile
+  const curY=String(new Date().getUTCFullYear()), todayElo=r&&r.adj_rating!=null?r.adj_rating:null;
+  if(todayElo!=null&&byYear[curY]) eloYear[curY]=todayElo;
   let prevElo=null;
   const yearRows=yearEntries.map(([y,v])=>{const tot=v.w+v.l, wpct=v.w/tot*100, end=eloYear[y];
     const start=prevElo!=null?prevElo:(eloFirst&&eloFirst.y===y?eloFirst.v:null), dl=end!=null&&start!=null?end-start:null;
@@ -1555,11 +1564,13 @@ async function player(id){
       <td class="num"><b class="rating" style="font-size:15px">${end!=null?Math.round(end).toLocaleString('tr-TR'):'—'}</b></td>
       <td class="num ${dl==null?'':dl>=0?'w':'l'}">${dl==null?'—':(dl>=0?'+':'−')+Math.abs(Math.round(dl))}</td></tr>`;}).reverse().join('');
   const yearBars=yearRows?`<div style="overflow-x:auto"><table class="an-mini" style="font-size:13.5px"><thead><tr><th>Yıl</th><th class="num sz-hm">Turnuva</th><th class="num">G–M</th><th>Galibiyet</th><th class="sz-hm">Kategori</th><th class="num">Elo</th><th class="num">Fark</th></tr></thead><tbody>${yearRows}</tbody></table></div>
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Elo: yılın son maçından sonraki reyting. Fark: bir önceki yılın sonuna göre (ilk yılda ilk maçtan önceki Elo'ya göre), yaş gelişimi dahil. W.O. ve yarıda kalan maçlar sayılmaz.</p>`:'';
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Elo: yılın son maçından sonraki reyting; ${curY} için bugünkü reyting (son maçtan bu yana yaş gelişimi dahil, profildeki sayı). Fark: bir önceki yılın sonuna göre (ilk yılda ilk maçtan önceki Elo'ya göre), yaş gelişimi dahil. W.O. ve yarıda kalan maçlar sayılmaz.</p>`:'';
 
+  let oppF=null; // Rakipler → Maçlar filter: {id,name}
   function renderMatches(filter,year,ag,type){
     const isHw=m=>(m.event||'').includes('Haftasonu')||(m.tournamentName||'').includes('Haftasonu');
     const ms=allMatches.filter(m=>
+      (!oppF||String(m.opponentId)===String(oppF.id))&&
       (!filter||(filter==='W'?m.won:!m.won))&&
       (!year||(m.date||'').endsWith(year))&&
       (!ag||m.ageGroup==ag)&&
@@ -1720,6 +1731,10 @@ async function player(id){
           <span class="toggle-arrow">▾</span>
         </summary>
         <div style="padding:0 22px 20px">
+          <div class="an-groups" id="mView" style="margin:0 0 12px"><a class="on" data-v="m" href="javascript:void 0">Maçlar</a><a data-v="o" href="javascript:void 0">Rakipler <span class="muted">${oppRows.length}</span></a></div>
+          <div id="mOpps" style="display:none">${oppRows.length?`<div style="overflow-x:auto"><table class="an-mini" style="font-size:13.5px"><thead><tr><th>Rakip</th><th class="num">Maç</th><th class="num">G–M</th><th class="num">Son maç</th><th></th></tr></thead><tbody>${oppRows.map(o=>`<tr style="cursor:pointer" data-oid="${o.id}" data-oname="${esc(o.name||'')}" title="Bu rakiple maçları göster"><td><b>${esc(o.name||'—')}</b></td><td class="num">${o.n}</td><td class="num">${fmtWL(o.w,o.l)}</td><td class="num muted">${esc(o.last||'')}</td><td class="num"><a href="#/compare?a=${id}&b=${o.id}" onclick="event.stopPropagation()" title="Karşılaştır">⇄</a></td></tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px;margin:8px 0 0">${oppRows.some(o=>o.n<2)?'En sık karşılaşılan rakipler.':'En az iki kez karşılaşılan rakipler.'} Satıra dokunun: o rakiple oynanan maçlar. ⇄ karşılaştırma.</p>`:'<p class="muted">—</p>'}</div>
+          <div id="mMain">
+          <div id="mOppChip" style="display:none;margin:0 0 10px"></div>
           <div class="filters" style="margin-bottom:12px">
             <select id="mYear"><option value="">Tüm Yıllar</option>${years.map(y=>`<option value="${y}">${y}</option>`).join('')}</select>
             <select id="mRes"><option value="">Tümü</option><option value="W">Galibiyet</option><option value="L">Mağlubiyet</option></select>
@@ -1727,22 +1742,24 @@ async function player(id){
             ${ageGroups.length>1?`<select id="mAg"><option value="">Tüm Kategoriler</option>${ageGroups.map(a=>`<option value="${a}">${a} Yaş</option>`).join('')}</select>`:''}
           </div>
           <div id="mlist"></div>
+          </div>
         </div>
       </details>
     </div>
-    <div class="card" style="padding:0;margin-top:14px">
-      <details>
-        <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;padding:16px 22px">
-          <h2 style="margin:0">En Çok Karşılaşılan</h2>
-          <span class="toggle-arrow">▾</span>
-        </summary>
-        <div style="padding:0 22px 20px">${opps}</div>
-      </details>
     </div>`;
   const upd=()=>window._renderMatches($('#mRes').value,$('#mYear').value,$('#mAg')?$('#mAg').value:'',$('#mType').value);
   $('#mYear').onchange=upd; $('#mRes').onchange=upd; $('#mType').onchange=upd;
   if($('#mAg')) $('#mAg').onchange=upd;
   renderMatches('','','','');
+  const mView=$('#mView'), showView=v=>{mView.querySelectorAll('a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+    $('#mOpps').style.display=v==='o'?'':'none'; $('#mMain').style.display=v==='o'?'none':'';};
+  mView.onclick=e=>{const a=e.target.closest('a[data-v]'); if(a) showView(a.dataset.v);};
+  const setOpp=o=>{oppF=o; const c=$('#mOppChip');
+    c.style.display=o?'':'none';
+    c.innerHTML=o?`<span class="an-chip pos">Rakip: ${esc(o.name)}</span> <a href="#/compare?a=${id}&b=${o.id}" style="font-size:13px;font-weight:600;margin-left:6px">Karşılaştır →</a> <button class="btn" style="padding:4px 10px;margin-left:6px" id="mOppX">✕ Filtreyi kaldır</button>`:'';
+    if(o) $('#mOppX').onclick=()=>setOpp(null);
+    upd(); showView('m');};
+  $('#mOpps').onclick=e=>{const tr=e.target.closest('tr[data-oid]'); if(tr) setOpp({id:tr.dataset.oid,name:tr.dataset.oname});};
   if(lastT){const es=eloSeries(), inT=es.pts.filter(p=>p.x>=lastT.first&&p.x<=lastT.last);
     if(inT.length&&inT[0].before!=null){const dv=inT[inT.length-1].y-inT[0].before, el=document.getElementById('lastTElo');
       if(el) el.innerHTML=` · ${es.adj?'Elo':'güç'} <b class="${dv>=0?'up':'dn'}">${dv>=0?'+':''}${Math.round(dv)}</b>`;}}
