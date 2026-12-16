@@ -186,6 +186,23 @@ live from ikort through the worker (ikort sends no CORS headers):
   - One line gives the draw-time forecast.
   - Weekend tournaments (round-robin groups) get no tablo yolu.
 
+## 2027 takvimi (`#/tournaments/2027`)
+
+A second tab on Turnuvalar (`tourTabs`). It reads `work/web/calendar_2027.json`, the TTF draft
+2027 calendar for 12, 14 and 16 yaş (week or date range, name, kind: kupa / hs / ts / lig /
+gel / te / dev / kamp), transcribed from the federation's spreadsheets. The spreadsheets
+themselves are not in the repo. The page:
+
+- picks the age from `?age=`, else Benim oyuncum's 2027 age (≤12 → 12, ≤14 → 14, else 16);
+- groups entries by month and tags entries that share a week ("aynı hafta");
+- under each entry shows its 2026 counterpart from `/tournaments?year=2026` (`cal26`): same cup
+  series and number, the Türkiye Şampiyonası, or for Hafta Sonu the 2026 weekend nearest in
+  calendar week (±2 weeks). Tennis Europe, Development and camps are not on İ-KORT and are
+  faded; Gelişim Ligi is a team event with no İ-KORT matches; 16 yaş has no İ-KORT data;
+- shows Benim oyuncum's rated matches and W/L in those 2026 tournaments (`/elo_report`).
+
+`/tournaments` returns `category`, `week` and `age_group` for this (browser and serve.py).
+
 ## Tournament detail
 
 Per event: `championId/Name` and `finalistId/Name` (`DATA_MODEL.md`). Each match carries

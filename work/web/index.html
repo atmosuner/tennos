@@ -502,6 +502,17 @@
   .elo-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
   .eb-how{margin:4px 0 12px;padding-left:18px;color:var(--dim);font-size:12.5px;line-height:1.5}
   .eb-how b{color:var(--txt)}
+  .c27-m{margin:16px 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink)}
+  .c27-row{display:grid;grid-template-columns:128px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .c27-d{font-family:var(--font-mono);font-size:12.5px;color:var(--txt2);padding-top:2px}
+  .c27-n{font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .c27-r{font-size:13px;color:var(--txt2);margin-top:3px}
+  .c27-me{font-size:13px;margin-top:3px}
+  .c27-k{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--panel2,rgba(0,0,0,.05));color:var(--txt2)}
+  .c27-k-kupa,.c27-k-ts{background:var(--accent-soft);color:var(--accent-ink)}
+  .c27-x{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;border:1px dashed var(--accent);color:var(--accent-ink)}
+  .c27-off .c27-n,.c27-off .c27-d{opacity:.55}
+  @media (max-width:560px){.c27-row{grid-template-columns:1fr;gap:2px}}
   .eb-svg{width:100%;height:auto;display:block;max-width:720px}
   .eb-grid{stroke:var(--line);stroke-width:1}
   .eb-t{font-family:var(--font-mono);font-size:11px;fill:var(--dim)}
@@ -841,7 +852,7 @@ syncPalBtns();
       const dord=`SUBSTR(REPLACE(t.start_date,' ',''),7,4)||SUBSTR(REPLACE(t.start_date,' ',''),4,2)||SUBSTR(REPLACE(t.start_date,' ',''),1,2)`;
       const order=q.sort==='size'?`t.match_count DESC, ${dord} DESC, t.tournament_id DESC`:`${dord} DESC, t.tournament_id DESC`;
       const rows=Q(`SELECT t.tournament_id,t.name,t.title,t.city,t.start_date,t.year,t.type_text,t.surface,t.court_type,t.source_tab,c.name club_name,
-        t.match_count, t.player_count
+        t.match_count, t.player_count, t.category, t.week, t.age_group
         FROM tournaments t LEFT JOIN clubs c ON c.club_id=t.club_id WHERE ${wc} AND (t.match_count>0 OR t.source_tab='guncel')
         ORDER BY ${order} LIMIT ?`,[...p,lim]);
       const years=Q('SELECT DISTINCT year FROM tournaments WHERE year IS NOT NULL ORDER BY year DESC').map(r=>r.year);
@@ -2286,6 +2297,79 @@ async function players_dir(params){
     </tbody></table>${pager}</div>`;
 }
 
+// ---------- 2027 takvimi (TTF draft, work/web/calendar_2027.json) ----------
+function tourTabs(on){
+  return `<nav class="pf-tabs" aria-label="Turnuvalar">${[['list','Turnuvalar','#/tournaments'],['c27','2027 takvimi','#/tournaments/2027']]
+    .map(([k,l,h])=>`<a href="${h}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${l}</a>`).join('')}</nav>`;
+}
+const CAL_KIND={kupa:'Kupa',hs:'Hafta sonu',ts:'Türkiye Şampiyonası',lig:'Gelişim Ligi',gel:'Gelişim turnuvası',te:'Tennis Europe',dev:'Development',kamp:'Kamp'};
+const CAL_OFF=new Set(['te','dev','kamp']);  // not on İ-KORT: no 2026 data to compare
+function isoWeek(iso){const d=new Date(iso+'T00:00:00Z'),day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day+3);
+  const y=new Date(Date.UTC(d.getUTCFullYear(),0,4));return 1+Math.round(((d-y)/864e5-3+((y.getUTCDay()+6)%7))/7);}
+// 2026 tournaments that play the same role as a 2027 entry, for one age
+function cal26(e,age,T){
+  const up=x=>String(x||'').toLocaleUpperCase('tr'), A=`${age} YAŞ`;
+  const ofAge=T.filter(t=>!/İPTAL/.test(up(t.name))&&(String(t.age_group)===String(age)||up(t.name).includes(A)));
+  if(e.k==='kupa') return ofAge.filter(t=>up(t.name).includes(up(`${e.series} Kupası Türkiye Serisi-${e.n}`)));
+  if(e.k==='ts') return e.court==='acik'?ofAge.filter(t=>t.category==='Türkiye Şampiyonası'):ofAge.filter(t=>up(t.name).includes('KAPALI'));
+  if(e.k==='hs'){  // weekend tournaments: the 2026 weekend nearest in calendar week, within ±2 weeks
+    const w=isoWeek(e.start), hs=ofAge.filter(t=>/^Haftasonu/.test(t.category||''));
+    let best=null; for(const t of hs){const d=Math.abs(+t.week-w); if(d<=2&&(best==null||d<best)) best=d;}
+    return best==null?[]:hs.filter(t=>Math.abs(+t.week-w)===best);
+  }
+  return [];
+}
+let _cal27=null;
+async function calendar27(params){
+  app().innerHTML=`<div style="font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:4px">TURNUVALAR</div>
+    <h1 style="margin:0 0 10px">Turnuvalar</h1>${tourTabs('c27')}<div id="c27" class="loading">yükleniyor…</div>`;
+  if(!_cal27) _cal27=await (await fetch('calendar_2027.json?v=1')).json();
+  const mineId=Oy.store.mine; let me=null, myRows=[];
+  if(mineId){ try{ me=await pinfo(mineId); }catch(e){} }
+  const by=me&&(me.rating&&me.rating.birth_year||me.player&&me.player.birth_year);
+  const ages=Object.keys(_cal27.ages), defAge=by?(2027-by<=12?'12':2027-by<=14?'14':'16'):'12';
+  const age=ages.includes(params.age)?params.age:defAge;
+  const [T,er]=await Promise.all([api('/tournaments'+qs({year:2026,include_ongoing:1,limit:700})),
+    mineId?api('/elo_report/'+mineId).catch(()=>null):null]);
+  if(!document.getElementById('c27')) return;
+  if(er&&er.rows) myRows=er.rows.filter(r=>r.date&&r.date.slice(6,10)==='2026'&&r.tournamentId);
+  const myT={}; for(const r of myRows){const o=myT[r.tournamentId]=myT[r.tournamentId]||{n:0,w:0}; o.n++; if(r.won) o.w++;}
+  const meName=me&&me.player?esc(me.player.name):'';
+  const L=_cal27.ages[age];
+  const mon=e=>{const d=new Date(e.start+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);};
+  const wk={}; for(const e of L)(wk[mon(e)]=wk[mon(e)]||[]).push(e);
+  const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const row=e=>{
+    const off=CAL_OFF.has(e.k), M=off?[]:cal26(e,age,T.tournaments), same=wk[mon(e)].filter(x=>x!==e);
+    const cats={}; for(const t of M)(cats[t.category||'']=cats[t.category||'']||[]).push(t);
+    const plc=M.reduce((a,t)=>a+(+t.player_count||0),0);
+    let ref='';
+    if(off) ref=`<span class="muted">İ-KORT'ta yok; karşılaştırma yapılamıyor.</span>`;
+    else if(age==='16') ref=`<span class="muted">İ-KORT verisinde 16 yaş yok.</span>`;
+    else if(e.k==='lig') ref=`<span class="muted">Takım yarışması; maçları İ-KORT'ta yok.</span>`;
+    else if(!M.length) ref=`<span class="muted">2026'da karşılığı yok.</span>`;
+    else ref=`2026: `+Object.entries(cats).map(([c,ts])=>`${c&&!/^Haftasonu/.test(c)?esc(c)+' · ':''}${ts.map(t=>`<a href="#/tournament/${t.tournament_id}">${esc(t.city||'?')}</a>`).join(', ')}`).join(' · ')
+      +(plc?` <span class="muted">· ${plc.toLocaleString('tr')} katılım</span>`:'')
+      +(e.k==='hs'?` <span class="muted">(hafta ${M[0].week})</span>`:'');
+    const mine=M.filter(t=>myT[t.tournament_id]).map(t=>{const o=myT[t.tournament_id];
+      return `${t.category&&!/^Haftasonu/.test(t.category)?esc(t.category)+' · ':''}${esc(t.city||'')} · ${o.n} maç, ${o.w}G ${o.n-o.w}M`;});
+    return `<div class="c27-row${off?' c27-off':''}">
+      <div class="c27-d">${esc(e.date)}</div>
+      <div class="c27-b"><div class="c27-n">${esc(e.name)} <span class="c27-k c27-k-${e.k}">${CAL_KIND[e.k]}</span>
+        ${same.length?`<span class="c27-x" title="Aynı hafta: ${esc(same.map(x=>x.name).join(', '))}">aynı hafta: ${esc(same.map(x=>x.name).join(', '))}</span>`:''}</div>
+        <div class="c27-r">${ref}</div>
+        ${mine.length?`<div class="c27-me"><b style="color:var(--accent)">●</b> ${meName} 2026'da: ${mine.join(' · ')}</div>`:''}</div></div>`;
+  };
+  let lastM=-1, body='';
+  for(const e of L){const m=+e.start.slice(5,7)-1; if(m!==lastM){body+=`<h3 class="c27-m">${AYLAR[m]}</h3>`;lastM=m;} body+=row(e);}
+  const cnt=k=>L.filter(e=>e.k===k).length;
+  $('#c27').outerHTML=`<div id="c27">
+    <p class="muted" style="margin:0 0 12px">TTF taslak takvimi; tarihler ve yerler değişebilir. Satırın altında 2026'daki karşılığı var${meName?`; <b style="color:var(--accent)">●</b> ${meName}'in o turnuvadaki maçları`:''}.</p>
+    <div class="filters"><div class="seg" role="group" aria-label="Yaş">${ages.map(a=>`<a class="btn${a===age?' an-go':''}" href="#/tournaments/2027${qs({age:a})}">${a} yaş</a>`).join(' ')}</div></div>
+    <p class="muted" style="margin:0 0 4px;font-size:13px">${L.length} etkinlik: ${cnt('kupa')} kupa, ${cnt('hs')} hafta sonu, ${cnt('ts')} Türkiye şampiyonası, ${cnt('te')} Tennis Europe, ${cnt('kamp')} kamp.</p>
+    <div class="card" style="padding:4px 18px 10px">${body}</div></div>`;
+}
+
 // ---------- Tournaments ----------
 function isWeekendTour(t){ return /haftasonu|lig/i.test((t.name||'')+' '+(t.title||'')+' '+(t.type_text||'')); }
 const TOUR_PAGE_SIZE=48;
@@ -2294,7 +2378,8 @@ async function tournaments(params){
   let page=Math.max(1,+params.page||1);
   const nav=(resetPage)=>location.hash='#/tournaments'+qs({year:$('#tYear').value,q:$('#tQ').value,age_group:$('#tAg').value,city:$('#tCity').value,sort:$('#tSort').value,include_ongoing:$('#tOngoing').checked?'1':'',page:resetPage?'':page});
   app().innerHTML=`<div style="font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:4px">TURNUVALAR</div>
-    <h1 style="margin:0 0 16px">Turnuvalar</h1>
+    <h1 style="margin:0 0 10px">Turnuvalar</h1>
+    ${tourTabs('list')}
     <div class="filters">
       <select id="tYear"><option value="">Tüm Yıllar</option></select>
       <select id="tAg"><option value="">Tüm Yaş Grupları</option></select>
@@ -3704,7 +3789,7 @@ async function route(){
     if(parts[0]==='compare-clubs') return compareClubs(parseQ(query));
     if(parts[0]==='analysis') return analysis(parseQ(query));
     if(parts[0]==='players') return players_dir(parseQ(query));
-    if(parts[0]==='tournaments') return tournaments(parseQ(query));
+    if(parts[0]==='tournaments') return parts[1]==='2027'?calendar27(parseQ(query)):tournaments(parseQ(query));
     if(parts[0]==='tournament') return tournament(parts[1]);
     if(parts[0]==='clubs') return clubs(parseQ(query));
     if(parts[0]==='club') return clubDetail(parts[1]);
