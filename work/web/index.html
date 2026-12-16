@@ -670,7 +670,7 @@ syncPalBtns();
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-dayorder"></script>
 <script src="metrics.js?v=2026-12-16s"></script>
-<script src="oyuncum.js?v=2026-12-16s"></script>
+<script src="oyuncum.js?v=2026-12-16x"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -1529,27 +1529,6 @@ async function player(id){
   const m12=last12.length, w12=last12.filter(m=>m.resultType==='completed'&&m.won).length,
     l12=last12.filter(m=>m.resultType==='completed'&&!m.won).length, n12=w12+l12,
     pct12=n12?Math.round(w12/n12*100):0, nOther=Math.max(0,d.totalMatches-(wins+losses));
-  // last tournament (card): matches of the most recent tournament, its outcome and Elo change
-  const lastT=(()=>{
-    const m0=allMatches[0]; if(!m0) return null;
-    const key=m0.tournamentId||m0.tournamentName, tm=allMatches.filter(m=>(m.tournamentId||m.tournamentName)===key);
-    const days=tm.map(m=>pfDay(m.date)).filter(v=>v!=null), first=Math.min(...days), last=Math.max(...days);
-    const w=tm.filter(m=>m.won).length, l=tm.length-w, top=tm[0], st=top.stage||'';
-    // Weekend (performance-group) tournaments: "Final" is the final day's group round (every
-    // group G1..Gn has its own), not a championship match — show the group instead.
-    const weekend=tm.some(m=>m.stage==='Haftasonu Grup')||/Haftasonu/.test(m0.tournamentName||'');
-    const grp=(/G(\d+)/.exec(top.matchCode||'')||[])[1];
-    let res;
-    if(weekend) res=(st==='Final'?'Final günü':'Grup maçları')+(grp?' · grup '+grp:'');
-    else if((d.lastFinals||[]).some(f=>f.winnerId===+id)) res='🏆 Şampiyon';
-    else if((d.lastFinals||[]).some(f=>f.loserId===+id)) res='Finalist';
-    else if(st==='Ana Tablo'||st==='Eleme'||st==='Teselli'){
-      const rd=[...new Set(tm.filter(m=>m.stage===st).map(m=>pfDay(m.date)))].sort((a,b)=>a-b).indexOf(pfDay(top.date))+1;
-      res=`${st} ${rd}. tur${top.won?'':' · elendi'}`;}
-    else if(st==='Haftasonu Grup') res='Grup maçları';
-    else res='';
-    return {id:m0.tournamentId,name:m0.tournamentName||'—',first,last,w,l,res,date:first===last?top.date:`${tm[tm.length-1].date} – ${top.date}`};
-  })();
   const years=[...new Set(allMatches.map(m=>(m.date||'').split('.')[2]).filter(Boolean))].sort((a,b)=>b-a);
   const ageGroups=[...new Set(allMatches.map(m=>m.ageGroup).filter(Boolean))].sort((a,b)=>a-b);
 
@@ -1724,10 +1703,7 @@ async function player(id){
         <div class="v">${d.totalMatches}</div>
         <div class="l">Toplam Maç</div>
         <div class="cs">${wins+losses} oynanan${nOther?` · ${nOther} W.O./yarıda`:''}<br>son 12 ayda <b>${m12}</b> maç</div></div>
-      ${lastT?`<div class="card" onclick="location.hash='#/tournament/${lastT.id}'" title="Turnuvaya git">
-        <div class="v" style="color:${lastT.w>lastT.l?'var(--win)':lastT.w<lastT.l?'var(--loss)':'var(--dim)'}">${lastT.w}G ${lastT.l}M</div>
-        <div class="l">Son turnuva${lastT.res?' · '+esc(lastT.res):''}</div>
-        <div class="cs"><b>${esc(lastT.name)}</b><br>${esc(lastT.date)}<span id="lastTElo"></span></div></div>`:''}
+      ${allMatches.length?`<div class="card" id="pfForm"><div class="v"><span class="oy-skel" style="display:inline-block;width:90px;height:28px"></span></div><div class="l">Form · son 10 maç</div></div>`:''}
     </div>
     <div id="oyExtra"></div>
     <div class="card" style="padding:20px 22px;margin-bottom:14px">
@@ -1779,9 +1755,6 @@ async function player(id){
     if(o) $('#mOppX').onclick=()=>setOpp(null);
     upd(); showView('m');};
   $('#mOpps').onclick=e=>{const tr=e.target.closest('tr[data-oid]'); if(tr) setOpp({id:tr.dataset.oid,name:tr.dataset.oname});};
-  if(lastT){const es=eloSeries(), inT=es.pts.filter(p=>p.x>=lastT.first&&p.x<=lastT.last);
-    if(inT.length&&inT[0].before!=null){const dv=inT[inT.length-1].y-inT[0].before, el=document.getElementById('lastTElo');
-      if(el) el.innerHTML=` · ${es.adj?'Elo':'güç'} <b class="${dv>=0?'up':'dn'}">${dv>=0?'+':''}${Math.round(dv)}</b>`;}}
   // rank card gauge: where the player's Elo sits in their category (min · median · top 10 · max)
   if(r&&r.age_group_rank!=null&&r.age_group&&r.gender) api('/cat_stats'+qs({ag:r.age_group,g:r.gender})).then(c=>{
     const el=document.getElementById('rkGauge'), me=eloOf(r); if(!el||!c||!c.n||me==null||c.max<=c.min) return;

@@ -209,14 +209,25 @@
     if (store.mine) { location.replace('#/player/' + store.mine); return; }
     ilk();
   }
+  // profile card "Form · son 10 maç": wins vs the Elo expectation (KxM.form, as in Gelişim)
+  function formCard(d) {
+    const c = document.getElementById('pfForm'); if (!c) return;
+    const F = M.form(d.G, 10);
+    if (!F.n) { c.remove(); return; }
+    const xa = F.xa >= 0.5 ? `<b class="up">${M.sgn(F.xa, 1)}</b> üstünde` : F.xa <= -0.5 ? `<b class="dn">${M.sgn(F.xa, 1)}</b> altında` : 'beklenen düzeyde';
+    c.innerHTML = `<div class="v" style="color:${F.w > F.l ? 'var(--win)' : F.w < F.l ? 'var(--loss)' : 'var(--dim)'}">${F.w}G ${F.l}M</div>
+      <div class="l">Form · son ${F.n} maç</div>
+      <div class="cs">Elo'ya göre beklenen ${M.decTR(F.exp)} galibiyet; ${xa}.</div>`;
+  }
   async function profileExtra(id) {
     const s = ++seq; id = +id; curId = id;
     const qp = +new URLSearchParams(location.hash.split('?')[1] || '').get('p'); if ([3, 6, 12].includes(qp)) per = qp;
     const el = document.getElementById('oyExtra'); if (!el) return;
     if (!el.firstElementChild) el.innerHTML = skel();
     let d;
-    try { d = await player(id); } catch (e) { el.innerHTML = ''; return; }
+    try { d = await player(id); } catch (e) { el.innerHTML = ''; const c = document.getElementById('pfForm'); if (c) c.remove(); return; }
     if (!live(s) || !document.getElementById('oyExtra')) return;
+    formCard(d);
     if (!d.G.length) { el.innerHTML = ''; return; }
     const rd = d.r.rating_rd;
     const W = M.windowStats(d.G, per, d.today, d.adj);

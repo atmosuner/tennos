@@ -117,6 +117,9 @@ Clicking opens a full-size overlay.
 - Win % career vs the last 12 months (played matches only).
 - Total matches, split into played vs W.O./retired. W.O. and retirements never count toward
   W-L.
+- Form · son 10 maç (`#pfForm`, filled by `Oy.formCard` once `/elo_report` loads): G–M of the
+  last 10 rated matches and wins vs the Elo expectation (`KxM.form`). It replaced the "Son
+  turnuva" card, which repeated the Son turnuva section.
 
 **Matches and form band.** Matches are listed newest first, with same-day matches in playing
 order (`ELO_MODEL.md`). The "Son Form Bandı" shows the latest 30 matches in chronological
