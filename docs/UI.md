@@ -27,15 +27,15 @@ last visit).
   role:'mine'|'team'|'other'}], mine, visits}`. Added from Takip › "+ Oyuncu ekle", from the
   "☆ Takip et" button on a player profile, or from the first-visit search on Oyuncum. A `KX1.`
   base64 code moves the list to another device (no server).
-- **Player screen = three tabs** (`Oy.tabs`): **Son durum** `#/player/{id}/ozet`, **Profil**
-  `#/player/{id}` (the classic profile), **Elo raporu** `#/player/{id}/elo` (the report drawn in
-  the page; `?elo=1` redirects there; the overlay `openEloReport` is no longer linked). The menu's
-  "Oyuncum" (`#/oyuncum`) opens my player's Son durum and stays highlighted on any of my player's
-  tabs; with nothing chosen it shows the first-visit search. Özet (`#/`) is first in the menu and
-  stays the home page.
-- **Son durum**: yaşına göre seviye, Elo with 3-month change, klasman, form of the last 10;
-  "Son ziyaretinden beri" (matches since the data day of the previous visit, else the last
-  tournament); Gelişim 3/6/12 ay with expected vs actual and opponent-level bands.
+- **Player screen = two tabs** (`Oy.tabs`): **Profil** `#/player/{id}` (the classic profile) and
+  **Elo raporu** `#/player/{id}/elo` (the report drawn in the page; `?elo=1` and the old
+  `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and
+  stays highlighted on my player's tabs; with nothing chosen it shows the first-visit search.
+  Özet (`#/`) is first in the menu and stays the home page.
+- **Profile extras** (`Oy.profileExtra`, into `#oyExtra` above Son Form Bandı): "Son ziyaretinden
+  beri" (matches, Elo change and upsets since the data day of the previous visit, else the last
+  tournament) and "Gelişim" 3/6/12 ay (Elo change vs the age expectation, expected vs actual
+  wins, results by opponent level).
 - **Takip** (`#/takip`): table (cards below 980px) sorted by Elo, roles, 3-month change,
   klasman, last match; pick two to compare (head-to-head and common opponents); ⋯ menu to change
   the role or unfollow (with undo).

@@ -68,7 +68,7 @@
     const f = o.querySelector('input,textarea'); if (f) setTimeout(() => f.focus(), 30);
   }
   function closeModal() { const o = document.getElementById('oyOv'); if (o) o.remove(); }
-  const rerender = () => { if (/^#\/(oyuncum|takip|player\/\d+\/ozet)/.test(location.hash)) window.route(); };
+  const rerender = () => { if (/^#\/(oyuncum|takip)/.test(location.hash)) window.route(); };
   const loading = () => '<div class="loading">yükleniyor…</div>';
   const errMsg = m => `<div class="an-warn">${esc(m)} <a href="javascript:route()">Tekrar dene</a></div>`;
   const delta = (v, suf = '') => v == null ? '<span class="muted">—</span>' : `<span class="${v >= 0 ? 'w' : 'l'}">${v >= 0 ? '▲' : '▼'} ${M.intTR(Math.abs(v))}${suf}</span>`;
@@ -168,92 +168,68 @@
       <td style="width:40%"><div class="an-pbar"><span class="bar"><i style="width:${n ? p : 0}%;background:var(--accent)"></i></span><b>${n >= 5 ? '%' + p : '—'}</b></div></td></tr>`;
   };
 
-  // ---------- one player screen, three tabs: Son durum · Profil · Elo raporu ----------
+  // ---------- player screen tabs: Profil · Elo raporu ----------
   function tabs(id, on) {
     id = +id;
     const f = store.get(id), who = +store.mine === id ? 'Benim oyuncum' : f ? roleTxt[f.role] : '';
-    return `<nav class="pf-tabs" aria-label="Oyuncu sayfası">${[['ozet', 'Son durum', `#/player/${id}/ozet`], ['profil', 'Profil', `#/player/${id}`], ['elo', 'Elo raporu', `#/player/${id}/elo`]]
+    return `<nav class="pf-tabs" aria-label="Oyuncu sayfası">${[['profil', 'Profil', `#/player/${id}`], ['elo', 'Elo raporu', `#/player/${id}/elo`]]
       .map(([k, l, h]) => `<a href="${h}" class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''}>${l}</a>`).join('')}${who ? `<span class="pf-who">${esc(who)}</span>` : ''}</nav>`;
   }
 
-  // ---------- Son durum (Oyuncum) ----------
+  // ---------- Profil extras: what the classic profile lacked ----------
+  // "Son ziyaretinden beri" (matches since the data day of the previous visit) and
+  // "Gelişim" (3/6/12 months vs the age expectation, expected vs actual, opponent levels).
   let per = 3, curId = null;
-  async function oyuncum(q) {
-    const s = ++seq;
-    const id = +((q && q.id) || store.mine);
-    if (!id) return ilk();
-    curId = id;
-    set(tabs(id, 'ozet') + loading());
+  // menu "Oyuncum": my player's profile, or the first-visit search
+  function oyuncum() {
+    ++seq;
+    if (store.mine) { location.replace('#/player/' + store.mine); return; }
+    ilk();
+  }
+  async function profileExtra(id) {
+    const s = ++seq; id = +id; curId = id;
+    const el = document.getElementById('oyExtra'); if (!el) return;
     let d;
-    try { d = await player(id); } catch (e) { if (live(s)) set(errMsg('Oyuncu verisi alınamadı.')); return; }
-    if (!live(s)) return;
-    const f = store.get(id), mine = +id === +store.mine;
-    const W = M.windowStats(d.G, per, d.today, d.adj), W3 = per === 3 ? W : M.windowStats(d.G, 3, d.today, d.adj);
-    const fm = M.form(d.G, 10), rd = d.r.rating_rd;
-    const active = d.G.length > 0 && d.today - d.G[d.G.length - 1].d <= 180;
-    const pc = M.conf(d.r.matches, rd, active), pct = d.r.adj_pct;
-    const peak = Math.max(d.r.peak_rating || 0, d.adj || 0);
-    const kl = klasmanOf(d), vw = visitWindow(id, d);
-    const lastT = d.G.length ? d.G[d.G.length - 1].tid : null;
+    try { d = await player(id); } catch (e) { return; }
+    if (!live(s) || !document.getElementById('oyExtra')) return;
+    if (!d.G.length) { el.innerHTML = ''; return; }
+    const rd = d.r.rating_rd, pct = d.r.adj_pct;
+    const W = M.windowStats(d.G, per, d.today, d.adj);
+    const vw = visitWindow(id, d);
+    const lastT = d.G[d.G.length - 1].tid;
     const since = vw.prev != null ? M.sinceVisit(d.G, vw.prev, d.adj) : null;
     const shown = since && since.n ? since.games : d.G.filter(g => g.tid === lastT);
     const sw = shown.filter(g => g.won).length;
     const dg = since && since.n ? since : { n: shown.length, w: sw, l: shown.length - sw, elo: shown.length ? d.adj - shown[0].rb : 0, upsets: shown.filter(g => g.upset).length };
     const recent = shown.slice().reverse();
-    const others = store.follows.filter(x => +x.id !== id);
-    const b = W.bands;
-    const dr = M.drift(per);
+    const b = W.bands, dr = M.drift(per);
     const note = W.delta == null ? 'Bu dönemde maç yok.' : `Yaş artışı ${per} ayda ~${dr} Elo getirir; ${M.sgn(W.delta)} ${W.delta > dr * 1.5 ? 'bunun belirgin şekilde üstünde.' : W.delta >= dr * .5 ? 'yaş artışına yakın.' : 'yaş artışının altında; rakip seviyesi ve maç sayısıyla birlikte okuyun.'}`;
-    set(`${tabs(id, 'ozet')}
-      <div class="flex" style="justify-content:space-between;align-items:flex-end;gap:12px">
-        <div style="min-width:0"><h1>${esc(d.name)}</h1>
-          <p class="sub" style="margin:0">${esc(d.club)}${d.by ? ' · ' + d.by : ''}${d.ag ? ' · ' + d.ag + ' yaş' : ''} · kariyer ${d.r.matches || 0} maç</p></div>
-        <div class="flex">
-          ${others.length ? `<select aria-label="Oyuncu değiştir" onchange="location.hash='#/player/'+this.value+'/ozet'">${[store.get(id) || { id, name: d.name }].concat(others).map(x => `<option value="${x.id}" ${+x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
-          <a class="btn" href="#/compare?a=${id}">Karşılaştır</a>
+    const sinceTitle = since && since.n ? `Son ziyaretinden beri <span class="muted" style="font-size:13px;font-weight:400">${M.dlong(vw.prev)} sonrası</span>`
+      : since ? `Son ziyaretinden beri yeni maç yok <span class="muted" style="font-size:13px;font-weight:400">son turnuva gösteriliyor</span>`
+      : `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">ziyaretten sonraki maçlar bir dahaki açılışta burada</span>`;
+    el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
+      <div class="card" style="flex:3 1 420px;min-width:0;padding:20px 22px">
+        <h2 style="margin:0 0 12px">${sinceTitle}</h2>
+        <div class="flex" style="gap:26px">
+          <div><div class="rating">${dg.n}</div><div class="tag">maç · ${dg.w}G ${dg.l}M</div></div>
+          <div><div class="rating ${dg.elo >= 0 ? 'w' : 'l'}">${M.sgn(dg.elo)}</div><div class="tag">Elo</div></div>
+          <div><div class="rating">${dg.upsets}</div><div class="tag">sürpriz galibiyet</div></div>
+          ${vw.snap && vw.snap.pct != null && pct != null ? `<div class="tag" style="flex:1 1 180px">Yaşına göre seviye ${M.pctTR(vw.snap.pct)} → ${M.pctTR(pct)}</div>` : ''}
         </div>
+        <div style="margin-top:10px">${recent.slice(0, 8).map(matchLine).join('')}</div>
+        ${recent.length > 8 ? `<p class="tag" style="margin:6px 0 0">+${recent.length - 8} maç daha · aşağıdaki Maçlar bölümünde</p>` : ''}
       </div>
-      ${!f ? `<div class="an-warn" style="margin-top:14px">Bu oyuncu takip listenizde değil. <a href="javascript:Oy.followFromPage(${id})">Takip et</a></div>` : ''}
-      <div class="cards">
-        <div class="card"><div class="v">${M.pctTR(pct)}</div><div class="l">Yaşına göre seviye</div>
-          <div class="cs">${pct != null ? `±6 ay içinde doğmuş ${M.intTR(d.r.adj_n)} oyuncunun ${M.pctAbl(pct)} iyi.` : 'Yaşıt karşılaştırması için yeterli veri yok.'}<br>${confChip(pc)}</div></div>
-        <div class="card"><div class="v">${M.intTR(d.adj)}</div><div class="l">Elo</div>
-          <div class="cs">${delta(W3.delta)} son 3 ayda (${W3.n} maç)<br>Kariyer zirvesi ${M.intTR(peak)}</div></div>
-        <div class="card"><div class="v">${kl ? M.intTR(kl.puan) : `<span data-oyik="${id}">…</span>`}</div><div class="l">Klasman puanı${kl && kl.ag ? ' · ' + kl.ag + ' yaş' : ''}</div>
-          <div class="cs"><span data-oysira="${id}">İ-KORT sırası…</span></div></div>
-        <div class="card"><div class="v">${fm.w}G ${fm.l}M</div><div class="l">Form · son 10 maç</div>
-          <div class="cs">Beklenenin ${M.decTR(Math.abs(fm.xa))} galibiyet ${fm.xa >= 0 ? '<span class="up">üstünde</span>' : '<span class="dn">altında</span>'}.</div></div>
-      </div>
-      <div class="row">
-        <div class="col" style="flex:3 1 420px">
-          <h2>${since ? 'Son ziyaretinden beri' : 'Son turnuva'} <span class="tag" style="font-weight:500">${since ? M.dlong(vw.prev) + ' sonrası' : 'ilk ziyaret'}</span></h2>
-          <div class="card" style="padding:16px 18px">
-            <div class="flex" style="gap:26px">
-              <div><div class="rating">${dg.n}</div><div class="tag">maç · ${dg.w}G ${dg.l}M</div></div>
-              <div><div class="rating ${dg.elo >= 0 ? 'w' : 'l'}">${M.sgn(dg.elo)}</div><div class="tag">Elo</div></div>
-              <div><div class="rating">${dg.upsets}</div><div class="tag">sürpriz galibiyet</div></div>
-              <div class="tag" style="flex:1 1 200px">${vw.snap && vw.snap.pct != null && pct != null ? `Yaşına göre seviye ${M.pctTR(vw.snap.pct)} → ${M.pctTR(pct)}.` : 'Yaşına göre seviye değişimi bir sonraki ziyarette görünür.'}</div>
-            </div>
-            <div style="margin-top:10px">${recent.slice(0, 10).map(matchLine).join('') || '<p class="muted">Bu dönemde maç yok.</p>'}</div>
-            ${recent.length > 10 ? `<a href="#/player/${id}" style="font-size:13px;font-weight:600">Tüm maçlar Profil sekmesinde →</a>` : ''}
-          </div>
-        </div>
-        <div class="col" style="flex:2 1 300px">
-          <h2>Gelişim</h2>
-          <div class="card" style="padding:16px 18px">
-            <div class="an-groups" style="margin:0 0 12px">${[3, 6, 12].map(m => `<a class="${m === per ? 'on' : ''}" href="javascript:Oy.setPer(${m})">${m} ay</a>`).join('')}</div>
-            <div class="flex" style="align-items:baseline;gap:10px"><span class="rating ${W.delta == null ? '' : W.delta >= 0 ? 'w' : 'l'}" style="font-size:30px">${M.sgn(W.delta)}</span><span class="tag">Elo · ${W.n} maç · ${W.w}G ${W.l}M</span> ${confChip(M.conf(W.n, rd))}</div>
-            <div class="matchline"><span>Beklenen vs gerçek</span><b style="margin-left:auto">${W.n >= 5 ? M.sgn(W.xa, 1) + ' galibiyet' : 'Yetersiz veri'}</b></div>
-            <div class="matchline"><span>Ortalama rakip Elo</span><b style="margin-left:auto">${M.intTR(W.oppavg)}</b></div>
-            <div class="tag" style="margin:12px 0 6px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">Rakip seviyesine göre (maç başındaki Elo, ±80)</div>
-            <table style="font-size:13px"><tbody>${bandRow('Kendinden güçlü', b.g[0], b.g[1])}${bandRow('Denk', b.d[0], b.d[1])}${bandRow('Zayıf', b.z[0], b.z[1])}</tbody></table>
-            <div class="ca-note" style="margin-top:12px"><p>${note}</p></div>
-          </div>
-        </div>
-      </div>`);
-    fillIkort();
+      <div class="card" style="flex:2 1 300px;min-width:0;padding:20px 22px">
+        <div class="flex" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Gelişim</h2>
+          <div class="an-groups" style="margin:0">${[3, 6, 12].map(m => `<a class="${m === per ? 'on' : ''}" href="javascript:Oy.setPer(${m})">${m} ay</a>`).join('')}</div></div>
+        <div class="flex" style="align-items:baseline;gap:10px"><span class="rating ${W.delta == null ? '' : W.delta >= 0 ? 'w' : 'l'}" style="font-size:28px">${M.sgn(W.delta)}</span><span class="tag">Elo · ${W.n} maç · ${W.w}G ${W.l}M</span> ${confChip(M.conf(W.n, rd))}</div>
+        <div class="matchline"><span>Beklenen vs gerçek</span><b style="margin-left:auto">${W.n >= 5 ? M.sgn(W.xa, 1) + ' galibiyet' : 'Yetersiz veri'}</b></div>
+        <div class="tag" style="margin:10px 0 6px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">Rakip seviyesine göre (maç başı Elo, ±80)</div>
+        <table style="font-size:13px"><tbody>${bandRow('Kendinden güçlü', b.g[0], b.g[1])}${bandRow('Denk', b.d[0], b.d[1])}${bandRow('Zayıf', b.z[0], b.z[1])}</tbody></table>
+        <div class="ca-note" style="margin-top:12px"><p>${note}</p></div>
+      </div></div>`;
   }
-  function setPer(m) { per = +m; oyuncum({ id: curId }); }
+  function setPer(m) { per = +m; if (curId) profileExtra(curId); }
 
   // first visit: nothing followed yet → find your player
   function ilk() {
@@ -263,7 +239,7 @@
       <p class="sub">Her turnuvadan sonra çocuğunuzun nerede olduğunu ve neyin değiştiğini tek ekranda görün. Hesap gerekmez; liste yalnızca bu cihazda saklanır.</p>
       <div class="picker" style="max-width:560px"><input id="oyIlkQ" placeholder="Oyuncu ara (en az 2 harf)…" autocomplete="off" oninput="Oy.search(this.value,'oyIlkR')"></div>
       <div id="oyIlkR" style="max-width:560px;margin-top:12px"></div>
-      <p class="muted" style="margin-top:24px">Seçtiğiniz oyuncunun sayfası üç sekmeden oluşur: Son durum, Profil ve Elo raporu. Genel istatistikler için <a href="#/">Özet</a>.</p>`);
+      <p class="muted" style="margin-top:24px">Seçtiğiniz oyuncu menüdeki Oyuncum'dan tek dokunuşla açılır. Genel istatistikler için <a href="#/">Özet</a>.</p>`);
     setTimeout(() => { const i = document.getElementById('oyIlkQ'); if (i) i.focus(); }, 30);
   }
 
@@ -353,7 +329,7 @@
       const { f, d, w3, kl, last } = x, on = tk.sel.includes(+f.id);
       return `<tr>
         <td style="width:34px"><input type="checkbox" aria-label="${esc(d.name)} karşılaştırmaya ekle" ${on ? 'checked' : ''} ${!on && selN >= 2 ? 'disabled' : ''} onchange="Oy.sel(${f.id})" style="width:17px;height:17px;accent-color:var(--accent)"></td>
-        <td><a href="#/player/${f.id}/ozet"><b>${esc(d.name)}</b></a><div class="tag">${esc(d.club)}${d.by ? ' · ' + d.by : ''}</div></td>
+        <td><a href="#/player/${f.id}"><b>${esc(d.name)}</b></a><div class="tag">${esc(d.club)}${d.by ? ' · ' + d.by : ''}</div></td>
         <td>${rolePill(f.role)}</td>
         <td class="rating">${M.intTR(d.adj)}</td>
         <td>${delta(w3.delta)} <span class="tag">· ${w3.n} maç</span></td>
@@ -367,7 +343,7 @@
       if (x.err) return `<div class="card">${esc(x.f.name)} · <span class="l">veri alınamadı</span></div>`;
       const { f, d, w3, kl, last } = x, on = tk.sel.includes(+f.id);
       return `<div class="card" style="padding:14px 16px;${on ? 'border-color:var(--accent)' : ''}">
-        <div class="flex" style="flex-wrap:nowrap;align-items:flex-start"><a href="#/player/${f.id}/ozet" style="flex:1;min-width:0"><b>${esc(d.name)}</b><div class="tag">${esc(d.club)}${d.by ? ' · ' + d.by : ''}</div></a>
+        <div class="flex" style="flex-wrap:nowrap;align-items:flex-start"><a href="#/player/${f.id}" style="flex:1;min-width:0"><b>${esc(d.name)}</b><div class="tag">${esc(d.club)}${d.by ? ' · ' + d.by : ''}</div></a>
           <div style="text-align:right"><div class="rating">${M.intTR(d.adj)}</div><div class="tag">${delta(w3.delta)} · 3 ay</div></div></div>
         <div class="flex" style="margin-top:10px;flex-wrap:nowrap">${rolePill(f.role)}<span class="tag" style="flex:1">%${d.r.adj_pct != null ? Math.round(d.r.adj_pct) : '—'} yaşına göre · klasman ${kl ? M.intTR(kl.puan) : `<span data-oyik="${f.id}">…</span>`} · ${last ? M.dshort(last.date) : '—'}</span>
           <button class="cmp-btn ${on ? 'in-slot' : ''}" ${!on && selN >= 2 ? 'disabled' : ''} onclick="Oy.sel(${f.id})" title="Karşılaştırmaya seç">⇄</button><button class="cmp-btn" aria-label="Seçenekler" onclick="Oy.menu(${f.id})">⋯</button></div></div>`;
@@ -398,7 +374,7 @@
     const f = store.get(id); if (!f) return;
     const opt = (l, fn, danger) => `<button class="btn" style="width:100%;text-align:left;${danger ? 'color:var(--loss)' : ''}" onclick="${fn};Oy.closeModal()">${l}</button>`;
     modal(f.name, `<p class="tag" style="margin:-8px 0 12px">${roleTxt[f.role] || ''}</p><div style="display:flex;flex-direction:column;gap:8px">
-      ${opt('Son durumunu aç', `location.hash='#/player/${id}/ozet'`)}
+      ${opt('Profilini aç', `location.hash='#/player/${id}'`)}
       ${f.role !== 'mine' ? opt('Benim oyuncum yap', `Oy.store.setMine(${id})`) : ''}
       ${f.role === 'other' ? opt('Takım arkadaşı olarak işaretle', `Oy.store.setRole(${id},'team')`) : ''}
       ${f.role === 'team' ? opt('Yalnızca takipte', `Oy.store.setRole(${id},'other')`) : ''}
@@ -431,6 +407,6 @@
     } catch (e) { document.getElementById('oyCodeErr').innerHTML = '<p class="l">Kod okunamadı. Tamamını kopyaladığınızdan emin olun.</p>'; }
   }
 
-  window.Oy = { store, tabs, oyuncum, takip, setPer, search, addAs, followFromPage, followBtn, toggleFollow, sel, filter, menu, addModal,
+  window.Oy = { store, tabs, oyuncum, profileExtra, takip, setPer, search, addAs, followFromPage, followBtn, toggleFollow, sel, filter, menu, addModal,
     copyCode, codeModal, applyCode, closeModal, klasmanOf };
 })();

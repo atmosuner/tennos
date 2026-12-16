@@ -649,7 +649,7 @@ syncPalBtns();
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-dayorder"></script>
 <script src="metrics.js?v=2026-12-16"></script>
-<script src="oyuncum.js?v=2026-12-16b"></script>
+<script src="oyuncum.js?v=2026-12-16c"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -1774,6 +1774,7 @@ async function player(id){
         <div class="l">Son turnuva${lastT.res?' · '+esc(lastT.res):''}</div>
         <div class="cs"><b>${esc(lastT.name)}</b><br>${esc(lastT.date)}<span id="lastTElo"></span></div></div>`:''}
     </div>
+    <div id="oyExtra"></div>
     <div class="card" style="padding:20px 22px;margin-bottom:14px">
       <h2 style="margin:0 0 14px">Son Form Bandı <span class="muted" style="font-size:13px;font-weight:400">(son 30 maç)</span></h2>
       ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:3px;height:44px;overflow:hidden">${formBand}</div>`:'<p class="muted">veri yok</p>'}
@@ -3688,12 +3689,12 @@ async function route(){
   const parts=path.split('/').filter(Boolean);
   try{
     if(path==='/'||path==='') return home();
-    if(parts[0]==='oyuncum'){ if(Oy.store.mine){location.replace('#/player/'+Oy.store.mine+'/ozet');return;} return Oy.oyuncum({}); }
-    if(parts[0]==='player'&&parts[2]==='ozet') return Oy.oyuncum({id:parts[1]});
+    if(parts[0]==='oyuncum') return Oy.oyuncum();
+    if(parts[0]==='player'&&parts[2]==='ozet'){location.replace('#/player/'+parts[1]);return;}
     if(parts[0]==='player'&&parts[2]==='elo') return eloReportInline(parts[1]);
     if(parts[0]==='takip') return Oy.takip(parseQ(query));
     if(parts[0]==='rankings'){return rankings(parseQ(query));}
-    if(parts[0]==='player'){ if(parseQ(query).elo){location.replace('#/player/'+parts[1]+'/elo');return;} return player(parts[1]); }
+    if(parts[0]==='player'){ if(parseQ(query).elo){location.replace('#/player/'+parts[1]+'/elo');return;} await player(parts[1]); return Oy.profileExtra(parts[1]); }
     if(parts[0]==='h2h') return h2h(parts[1],parts[2]);
     if(parts[0]==='compare') return compare(parseQ(query));
     if(parts[0]==='compare-clubs') return compareClubs(parseQ(query));
