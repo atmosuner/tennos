@@ -557,6 +557,15 @@
     .elo-ov{padding:10px 8px}
     .elo-wf{grid-template-columns:110px 1fr 60px}
   }
+  /* ---------- Oyuncum / Takip (oyuncum.js) ---------- */
+  .oy-ov{position:fixed;inset:0;z-index:90;background:rgba(15,16,20,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:10vh 14px 14px}
+  .oy-pop{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-pop);width:min(620px,100%);max-height:80vh;overflow:auto;padding:22px 22px 24px}
+  .oy-pop h2{margin:0 0 14px;padding-right:40px}
+  .oy-code{width:100%;height:110px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:13px var(--font-mono);padding:10px}
+  .oy-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;display:flex;gap:14px;align-items:center;background:var(--txt);color:var(--bg);padding:11px 16px;border-radius:12px;box-shadow:var(--shadow-pop);font-size:14px;max-width:calc(100vw - 24px)}
+  .oy-toast button{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
+  .oy-m{display:none}
+  @media (max-width:980px){ .oy-toast{bottom:84px} .oy-ov{padding-top:6vh} .oy-m{display:flex} table.oy-d{display:none} }
 </style>
 </head>
 <body>
@@ -564,6 +573,8 @@
   <aside class="sidebar">
     <a class="brand" href="#/"><svg class="logo-mark" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L23 7.5V18.5L13 24L3 18.5V7.5Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/><line x1="3" y1="13" x2="23" y2="13" stroke="var(--accent)" stroke-width="1.1" opacity=".6"/><path d="M9 8.5v9M9 13l5-4.5M9 13l5 4.5" stroke="var(--accent-ink)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Kort<span class="ex">ex</span></span></a>
     <nav id="nav">
+      <a href="#/oyuncum">Oyuncum</a>
+      <a href="#/takip">Takip</a>
       <a href="#/">Özet</a>
       <a href="#/rankings">Oyuncular</a>
       <a href="#/tournaments">Turnuvalar</a>
@@ -631,6 +642,8 @@ syncPalBtns();
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-dayorder"></script>
+<script src="metrics.js?v=2026-12-16"></script>
+<script src="oyuncum.js?v=2026-12-16"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -860,6 +873,7 @@ syncPalBtns();
       return await res.json();
     } finally { clearTimeout(tm); }
   }
+  window.kxMeta=()=>(one('SELECT json FROM web_precomputed WHERE key=?',['meta'])||{json:'{}'}).json;
   window.dbApi=async function(pathQuery){
     const [path,query]=pathQuery.split('?');
     const parts=path.split('/').filter(Boolean);
@@ -1697,7 +1711,7 @@ async function player(id){
         <div style="min-width:0">
         <div class="flex" style="align-items:center;gap:10px">
           <h1 style="margin:0 0 12px;line-height:1.04">${name}</h1>
-          <button class="cmp-btn ${cmpSlots.some(s=>s&&s.id===String(id))?'in-slot':''}" data-pid="${id}" data-name="${name}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" style="margin-bottom:10px">${cmpSlots.some(s=>s&&s.id===String(id))?'✓':'⇄'}</button>
+          <button class="cmp-btn ${cmpSlots.some(s=>s&&s.id===String(id))?'in-slot':''}" data-pid="${id}" data-name="${name}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" style="margin-bottom:10px">${cmpSlots.some(s=>s&&s.id===String(id))?'✓':'⇄'}</button>${Oy.followBtn(id,(r&&r.name)||(b&&b.name)||"")}
         </div>
         <div class="flex">${ageP(r&&r.age_group)}
           ${b&&b.birth_year?`<span class="pill">${b.birth_year} doğ.</span>`:''}
@@ -3656,6 +3670,8 @@ async function route(){
   const parts=path.split('/').filter(Boolean);
   try{
     if(path==='/'||path==='') return home();
+    if(parts[0]==='oyuncum') return Oy.oyuncum(parseQ(query));
+    if(parts[0]==='takip') return Oy.takip(parseQ(query));
     if(parts[0]==='rankings'){return rankings(parseQ(query));}
     if(parts[0]==='player'){await player(parts[1]);if(parseQ(query).elo)openEloReport(parts[1]);return;}
     if(parts[0]==='h2h') return h2h(parts[1],parts[2]);
@@ -3671,6 +3687,9 @@ async function route(){
   }catch(e){app().innerHTML='<p class="muted">Hata: '+esc(e.message)+'</p>';}
 }
 window.addEventListener('hashchange',route);
+window.route=route;
+// with a player of my own, the app opens on Oyuncum (Özet stays one tap away)
+if(!location.hash.replace(/^#\/?/,'')&&Oy.store.mine) location.replace('#/oyuncum');
 window.bootDB().then(route).catch(e=>{app().innerHTML='<p class="muted" style="padding:40px">Veri yüklenemedi: '+esc(e.message)+'</p>';});
 (function(){
   var TR_M=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];

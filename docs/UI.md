@@ -16,6 +16,29 @@ field_strength, cat_stats, elo_report, ikort. It opens the DB read-only on port 
 `send_file` sets MIME types from a small map (`.html/.js/.css/.svg/.png/.json`); anything
 else is served as octet-stream.
 
+## Oyuncum and Takip (`oyuncum.js`)
+
+Two screens in the classic look (same cards, tables, palettes and nav), logic ported from the
+Kortex redesign branch. Numbers come from `metrics.js` (`KxM`: confidence levels, 3/6/12-month
+windows, opponent bands ±80 on match-day Elo, upsets ≥50, age drift 120 Elo/year, form, since
+last visit).
+
+- **Follow list** (`localStorage['kx-store-v1']`, this device only): `{follows:[{id,name,by,club,
+  role:'mine'|'team'|'other'}], mine, visits}`. Added from Takip › "+ Oyuncu ekle", from the
+  "☆ Takip et" button on a player profile, or from the first-visit search on Oyuncum. A `KX1.`
+  base64 code moves the list to another device (no server).
+- **Oyuncum** (`#/oyuncum`, `?id=` for another followed player): yaşına göre seviye, Elo with
+  3-month change, klasman, form of the last 10; "Son ziyaretinden beri" (matches since the data
+  day of the previous visit, else the last tournament); Gelişim 3/6/12 ay with expected vs actual
+  and opponent-level bands. With a player of my own, an empty hash opens Oyuncum; Özet stays at
+  `#/`.
+- **Takip** (`#/takip`): table (cards below 980px) sorted by Elo, roles, 3-month change,
+  klasman, last match; pick two to compare (head-to-head and common opponents); ⋯ menu to change
+  the role or unfollow (with undo).
+- **Klasman:** 12/14 yaş list first, else `KLASMAN_GENEL` (8–10 yaş). The rank, and the points of
+  players on no list in our data, come from the player's İ-KORT profile (`/ikort/{id}/klasman`,
+  cached a day).
+
 ## Lists
 
 **Rankings (`/rankings`).** Driven from `players` LEFT JOIN `player_ratings`, so unrated
