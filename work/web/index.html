@@ -1779,17 +1779,27 @@ async function player(id){
       <h2 style="margin:0 0 14px">Son Form Bandı <span class="muted" style="font-size:13px;font-weight:400">(son 30 maç)</span></h2>
       ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:3px;height:44px;overflow:hidden">${formBand}</div>`:'<p class="muted">veri yok</p>'}
     </div>
-    <div class="card" style="padding:20px 22px;margin-bottom:14px">
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
-        <h2 style="margin:0">Elo ve Klasman Puanı</h2>
-        ${d.klasmanHistory&&d.klasmanHistory.length?`<div class="elo-tg" id="pcTg" style="margin-left:auto">${[['both','İkisi'],['elo','Elo'],['kp','Klasman']].map(([k,t])=>`<button data-m="${k}" class="${k==='both'?'on':''}">${t}</button>`).join('')}</div>`:''}
-      </div>
+    <div class="card" style="padding:0;margin-bottom:14px">
+      <details id="pcDet">
+        <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;padding:16px 22px">
+          <h2 style="margin:0">Elo ve Klasman Puanı</h2>
+          <span class="toggle-arrow">▾</span>
+        </summary>
+      <div style="padding:0 22px 20px">
+      ${d.klasmanHistory&&d.klasmanHistory.length?`<div style="display:flex;margin-bottom:14px"><div class="elo-tg" id="pcTg" style="margin-left:auto">${[['both','İkisi'],['elo','Elo'],['kp','Klasman']].map(([k,t])=>`<button data-m="${k}" class="${k==='both'?'on':''}">${t}</button>`).join('')}</div></div>`:''}
       <div id="pcWrap" style="position:relative;width:100%;height:280px"><canvas id="profileChart"></canvas></div>
       <p class="muted" style="font-size:12px;margin:8px 0 0">Elo soldaki eksende (profildeki sayı), İ-KORT klasman puanı sağdaki eksende.<span id="kpCumNote" style="display:none"> Klasman birikimi (noktalı yeşil basamak): İ-KORT bu oyuncuyu yaş grubu listesinde yayınlamadığı için haftalık geçmiş yok; çizgi, bugünkü puana sayılan döküm satırlarının tarih sırasıyla toplamıdır. Bugünkü değerde biter, geçmiş haftaların gerçek puanını göstermez.</span></p>
+      </div>
+      </details>
     </div>
-    <div class="card" style="padding:20px 22px;margin-bottom:28px">
-      <h2 style="margin:0 0 14px">Yıllık G/M</h2>
-      <div style="display:flex;flex-direction:column;gap:6px">${yearBars||'<p class="muted">veri yok</p>'}</div>
+    <div class="card" style="padding:0;margin-bottom:14px">
+      <details>
+        <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;padding:16px 22px">
+          <h2 style="margin:0">Yıllık G/M</h2>
+          <span class="toggle-arrow">▾</span>
+        </summary>
+        <div style="padding:0 22px 20px;display:flex;flex-direction:column;gap:6px">${yearBars||'<p class="muted">veri yok</p>'}</div>
+      </details>
     </div>
     <div id="matches-card" class="card" style="padding:0;margin-top:0">
       <details>
@@ -1835,7 +1845,8 @@ async function player(id){
       <div class="rk-ends"><span>${c.min}</span><span>${c.max}</span></div>
       <div class="rk-leg"><span><i class="rk-k"></i>ortanca ${c.median}</span><span><i class="rk-k rk-top"></i>ilk 10 ${c.top10}</span><span><b class="rk-k rk-mek"></b>${Math.round(me)}</span></div>`;
   }).catch(()=>{});
-  drawProfileChart();
+  const pcDet=document.getElementById('pcDet');
+  if(pcDet) pcDet.addEventListener('toggle',()=>{if(pcDet.open&&!pcDet.dataset.drawn){pcDet.dataset.drawn='1';drawProfileChart();}});
   const pcTg=document.getElementById('pcTg');
   if(pcTg) pcTg.onclick=e=>{const m=e.target.dataset&&e.target.dataset.m;if(!m)return;
     pcTg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));setProfileChartMode(m);};
