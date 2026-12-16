@@ -100,12 +100,13 @@
     return String(score || '').split(/\s+/).map(p => /^(\d+)-(\d+)/.exec(p)).filter(Boolean).map(m => [+m[1], +m[2]]);
   }
   // close: 3 sets, a match tie-break (always the 3rd set) or a set decided by ≤1 game;
-  // dominant: straight sets, each by ≥3 games
+  // dominant: straight sets, each by ≥3 games in a set to 6 (≥2 in a short set to 4, whose
+  // winner has ≤5 games); mid: everything else ('')
   function closeness(score) {
     const S = setsOfScore(score);
     if (!S.length) return null;
     if (S.length >= 3 || S.some(([a, b]) => Math.abs(a - b) <= 1)) return 'close';
-    if (S.length === 2 && S.every(([a, b]) => Math.abs(a - b) >= 3)) return 'dom';
+    if (S.length === 2 && S.every(([a, b]) => Math.abs(a - b) >= (Math.max(a, b) <= 5 ? 2 : 3))) return 'dom';
     return '';
   }
   const scoreTxt = s => String(s || '').replace(/(\d)-(\d)/g, '$1–$2');
@@ -164,6 +165,7 @@
       bands, bexp, bdelta,
       close: [clw, cl.length - clw],
       domw: inw.filter(g => g.close === 'dom' && g.won).length, doml: inw.filter(g => g.close === 'dom' && !g.won).length,
+      midw: inw.filter(g => g.close === '' && g.won).length, midl: inw.filter(g => g.close === '' && !g.won).length,
       tiers, oppavg: withOrb.length ? Math.round(withOrb.reduce((s, g) => s + g.orb, 0) / withOrb.length) : null,
       upsets: inw.filter(g => g.upset).length, games: inw,
     };

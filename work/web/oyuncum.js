@@ -153,7 +153,7 @@
   }
   const bandRow = (label, w, l) => {
     const n = w + l, p = n ? Math.round(100 * w / n) : 0;
-    return `<tr><td>${label}</td><td class="score" style="text-align:right">${w}–${l} <span class="muted">(${n})</span></td>
+    return `<tr><td>${label}</td><td class="score" style="text-align:right">${w}–${l}</td>
       <td style="width:40%"><div class="an-pbar"><span class="bar"><i style="width:${n ? p : 0}%;background:var(--accent)"></i></span><b>${n >= 5 ? '%' + p : '—'}</b></div></td></tr>`;
   };
 
@@ -203,9 +203,9 @@
     // by tournament level and by score shape (metrics.js windowStats)
     const TIER = [['Haftasonu', 'Haftasonu'], ['Kat.2', 'Kategori 2'], ['Kat.1', 'Kategori 1'], ['Süper/MTB/TŞ', 'MTB / Süper / TŞ'], ['Diğer', 'Diğer']];
     const tierRows = TIER.filter(([k]) => W.tiers[k]).map(([k, l]) => { const [w, lo, de] = W.tiers[k];
-      return `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo} <span class="muted">(${w + lo})</span></td><td class="score ${de >= 0 ? 'w' : 'l'}" style="text-align:right">${M.sgn(de)}</td></tr>`; }).join('');
-    const cn = W.close[0] + W.close[1], dn = W.domw + W.doml;
-    const shapeRow = (l, w, lo, n) => `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo} <span class="muted">(${n})</span></td><td class="score" style="text-align:right">${n >= 5 ? '%' + Math.round(100 * w / n) : '—'}</td></tr>`;
+      return `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo}</td><td class="score ${de >= 0 ? 'w' : 'l'}" style="text-align:right">${M.sgn(de)}</td></tr>`; }).join('');
+    const cn = W.close[0] + W.close[1], dn = W.domw + W.doml, mn = W.midw + W.midl;
+    const shapeRow = (l, w, lo, n) => `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo}</td><td class="score" style="text-align:right">${n >= 5 ? '%' + Math.round(100 * w / n) : '—'}</td></tr>`;
     const note = W.delta == null ? 'Bu dönemde maç yok.' : `Yaş artışı ${per} ayda ~${dr} Elo getirir; ${M.sgn(W.delta)} ${W.delta > dr * 1.5 ? 'bunun belirgin şekilde üstünde.' : W.delta >= dr * .5 ? 'yaş artışına yakın.' : 'yaş artışının altında; rakip seviyesi ve maç sayısıyla birlikte okuyun.'}`;
     const sinceTitle = `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">${esc(last.tname || '')} · ${M.dshort(shown[0].date)}${shown[0].date !== last.date ? '–' + M.dshort(last.date) : ''}</span>`;
     el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
@@ -234,8 +234,8 @@
         <div class="matchline"><span>Beklenen vs gerçek</span><b style="margin-left:auto">${W.n >= 5 ? M.sgn(W.xa, 1) + ' galibiyet' : 'Yetersiz veri'}</b></div>
         <table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Rakip</th><th style="text-align:right">G–M</th><th>Kazanma</th></tr></thead><tbody>${bandRow('Kendinden güçlü', b.g[0], b.g[1])}${bandRow('Denk', b.d[0], b.d[1])}${bandRow('Zayıf', b.z[0], b.z[1])}</tbody></table>
         ${tierRows ? `<table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Kademe</th><th style="text-align:right">G–M</th><th style="text-align:right">Elo</th></tr></thead><tbody>${tierRows}</tbody></table>` : ''}
-        ${cn + dn ? `<table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Maç tipi</th><th style="text-align:right">G–M</th><th style="text-align:right">Kazanma</th></tr></thead><tbody>${shapeRow('Uzayan', W.close[0], W.close[1], cn)}${shapeRow('Net', W.domw, W.doml, dn)}</tbody></table>` : ''}
-        <p class="tag" style="margin:8px 0 0">Rakip: maç başındaki Elo farkına göre (denk ±80). Elo: maç sonuçlarından.${cn + dn ? ' Uzayan: 3. set, maç tie-break\'i ya da tek oyun farkla biten set. Net: iki sette de en az 3 oyun fark.' : ''}</p>
+        ${cn + dn + mn ? `<table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Maç tipi</th><th style="text-align:right">G–M</th><th style="text-align:right">Kazanma</th></tr></thead><tbody>${shapeRow('Uzayan', W.close[0], W.close[1], cn)}${shapeRow('Orta', W.midw, W.midl, mn)}${shapeRow('Net', W.domw, W.doml, dn)}</tbody></table>` : ''}
+        <p class="tag" style="margin:8px 0 0">Rakip: maç başındaki Elo farkına göre (denk ±80). Elo: maç sonuçlarından.${cn + dn + mn ? ' Uzayan: 3. set, maç tie-break\'i ya da tek oyun farkla biten set. Net: iki sette de en az 3 oyun fark (4 oyunluk kısa sette 2). Orta: ikisi arası.' : ''}</p>
         <div class="ca-note" style="margin-top:12px"><p>${note}</p></div>
       </div></div>`;
     fieldInfo(s, id, last.tid, shown);

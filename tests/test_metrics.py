@@ -53,6 +53,9 @@ class Definitions(unittest.TestCase):
     def test_closeness(self):
         got = km("['6-4 3-6 10-8','7-6 6-2','6-3 6-1','6-4 6-2','',null].map(M.closeness)")
         self.assertEqual(got, ["close", "close", "dom", "", None, None])
+        # short sets to 4: a 2-game margin is already dominant; 4-3 is close; 5-3 counts as short
+        got = km("['4-2 4-1','2-4 1-4','4-1 5-3','4-2 4-3','4-2 3-4 10-6','6-4 4-2'].map(M.closeness)")
+        self.assertEqual(got, ["dom", "dom", "dom", "close", "close", ""])
 
     def test_klasman_rank(self):
         self.assertEqual(km("M.klasmanRank(31,[40,31,31,20,50])"), {"rank": 3, "total": 5})
