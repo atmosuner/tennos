@@ -517,6 +517,22 @@
   .c27-nk{font-weight:500}
   .btn.c27-on{background:var(--accent);border-color:var(--accent);color:#fff}
   .c27-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--txt2);margin:0 0 8px}
+  a.c27-k{text-decoration:none;cursor:pointer}
+  .c27-lk{display:inline-flex;align-items:center;color:inherit;text-decoration:none;padding:2px 7px;border-radius:999px}
+  .c27-lk:hover{background:var(--line)} .c27-lk.on{background:var(--accent-soft);color:var(--txt);font-weight:600}
+  .c27-legbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px;display:grid;gap:10px}
+  .c27-lg{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;align-items:start}
+  .c27-lgt{font-size:12.5px;font-weight:700;color:var(--txt);padding-top:5px}
+  .c27-lgt span{display:block;font-weight:400;color:var(--dim);font-size:11.5px}
+  .c27-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .c27-chip{display:inline-flex;align-items:center;gap:2px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--txt);text-decoration:none;background:var(--bg,transparent)}
+  .c27-chip:hover{border-color:var(--accent)}
+  .c27-chip.on{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .c27-chip u{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+  .c27-cnt{color:var(--dim);font-weight:400;margin-left:3px}
+  .c27-lgn{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:8px}
+  .c27-lgn u{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  @media (max-width:560px){.c27-lg{grid-template-columns:1fr}.c27-lgt{padding-top:0}.c27-lgt span{display:inline;margin-left:4px}}
   .c27-leg b{color:var(--txt);font-weight:600}
   .c27-day.on2{color:var(--txt)}
   .c27-leg span{display:inline-flex;align-items:center;gap:5px}
@@ -534,7 +550,12 @@
   .c27-day.on.hol{background:repeating-linear-gradient(135deg,var(--line) 0 3px,var(--accent-soft) 3px 7px);color:var(--txt2)}
   .c27-hol{color:var(--dim);font-size:12.5px;font-style:italic;padding:1px 0}
   .c27-hk{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px dashed var(--dim);margin-right:4px}
-  .c27-ml{margin-top:10px;font-size:12.5px;display:grid;gap:3px}
+  .c27-ml{margin-top:10px;font-size:13px;display:grid;border-top:1px solid var(--line)}
+  .c27-mr{display:grid;grid-template-columns:60px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);align-items:baseline}
+  .c27-mr:last-child{border-bottom:0}
+  .c27-md{font-family:var(--font-mono);font-size:12px;color:var(--txt2);line-height:1.5;white-space:nowrap}
+  .c27-mn{font-weight:600;line-height:1.5} .c27-mn .c27-k{margin-left:4px;vertical-align:1px;white-space:nowrap}
+  .c27-mr.c27-hol .c27-mn{font-weight:400}
   @media (max-width:560px){.c27-wk{grid-template-columns:1fr;gap:2px}}
   .eb-svg{width:100%;height:auto;display:block;max-width:720px}
   .eb-grid{stroke:var(--line);stroke-width:1}
@@ -2341,19 +2362,22 @@ async function calendar27(params){
   const ages=Object.keys(_cal27.ages), defAge=by?(2027-by<=12?'12':2027-by<=14?'14':'16'):'12';
   const age=ages.includes(params.age)?params.age:defAge, view=params.view==='takvim'?'takvim':'liste';
   const f=['klasman','diger'].includes(params.f)?params.f:'', LA=_cal27.ages[age], isK=e=>CAL_KLS.has(e.k);
-  const L=LA.filter(e=>!f||(f==='klasman')===isK(e));
+  const kf=CAL_KIND[params.k]?params.k:'', vq=view==='takvim'?'takvim':'';
+  const L=LA.filter(e=>kf?e.k===kf:!f||(f==='klasman')===isK(e));
+  // click a kind (tag or legend) to show only it; click again for all
+  const kHref=x=>'#/tournaments/2027'+qs({age,view:vq,f:kf===x?'':f,k:kf===x?'':x});
   const D=iso=>new Date(iso+'T00:00:00Z'), isoOf=d=>d.toISOString().slice(0,10);
   const monOf=iso=>{const d=D(iso);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return isoOf(d);};
   const plus=(iso,n)=>{const d=D(iso);d.setUTCDate(d.getUTCDate()+n);return isoOf(d);};
   const dm=iso=>{const d=D(iso);return [d.getUTCDate(),d.getUTCMonth()];};
   const span=(a,b)=>{const [d1,m1]=dm(a),[d2,m2]=dm(b);return m1===m2?`${d1}–${d2} ${AYLAR[m1]}`:`${d1} ${AYLAR[m1]} – ${d2} ${AYLAR[m2]}`;};
-  const tag=e=>`<span class="c27-k c27-k-${e.k}${isK(e)?'':' c27-ko'}">${CAL_KIND[e.k]}</span>`, sq=e=>`<u class="c27-c-${e.k}${isK(e)?'':' c27-uo'}"></u>`;
+  const tag=e=>`<a class="c27-k c27-k-${e.k}${isK(e)?'':' c27-ko'}" href="${kHref(e.k)}" title="${kf?'Tümünü göster':'Yalnız bunu göster'}">${CAL_KIND[e.k]}</a>`, sq=e=>`<u class="c27-c-${e.k}${isK(e)?'':' c27-uo'}"></u>`;
   // weeks (Monday) → entries; months by the week's Monday
   const W={}; for(const e of L)(W[monOf(e.start)]=W[monOf(e.start)]||[]).push(e);
   const HOL=_cal27.holidays||[], holTxt=h=>esc(h.name)+(h.half?' (yarım gün)':'');
   const HW={}; for(const h of HOL){(HW[monOf(h.start)]=HW[monOf(h.start)]||[]).push(h); if(!W[monOf(h.start)]) W[monOf(h.start)]=[];}
   const hspan=h=>{const [d1,m1]=dm(h.start); return h.start===h.end?`${d1} ${AYLAR[m1]}`:span(h.start,h.end);};
-  const weeks=Object.keys(W).sort();
+  const weeks=Object.keys(W).filter(w=>!(kf||f)||W[w].length).sort();  // filtered: skip holiday-only weeks
   let list='';
   if(view==='liste'){ let lastM=-1;
     for(const w of weeks){const m=dm(w<'2027-01-01'?'2027-01-01':w)[1]; /* 1 Ocak's week starts in 2026 */ if(m!==lastM){list+=`<h3 class="c27-m">${AYLAR[m]}</h3>`;lastM=m;}
@@ -2364,6 +2388,12 @@ async function calendar27(params){
   } else {
     const byDay={}; for(const e of L){for(let d=e.start;d<=e.end;d=plus(d,1))(byDay[d]=byDay[d]||[]).push(e);}
     const hDay={}; for(const h of HOL){for(let d=h.start;d<=h.end;d=plus(d,1))(hDay[d]=hDay[d]||[]).push(h);}
+    // the month's events under its grid: one row each, date | name + kind tag, holidays in date order
+    const AY3=AYLAR.map(x=>x.slice(0,3));
+    const dd=(a,b)=>{const [d1,m1]=dm(a),[d2,m2]=dm(b);return a===b?`${d1}`:m1===m2?`${d1}–${d2}`:`${d1} ${AY3[m1]} –<br>${d2} ${AY3[m2]}`;};
+    const mrows=(ms,mh)=>{const R=ms.flatMap(w=>W[w]).map(e=>({s:e.start,h:`<div class="c27-mr"><span class="c27-md">${dd(e.start,e.end)}</span><span class="c27-mn">${esc(e.name)} ${tag(e)}</span></div>`}))
+        .concat(mh.map(h=>({s:h.start,h:`<div class="c27-mr c27-hol"><span class="c27-md">${dd(h.start,h.end)}</span><span class="c27-mn"><span class="c27-hk">Resmi tatil</span> ${holTxt(h)}</span></div>`})));
+      return R.sort((x,y)=>x.s<y.s?-1:x.s>y.s?1:0).map(r=>r.h).join('')||'<div class="muted">Etkinlik yok</div>';};
     const month=m=>{const first=`2027-${String(m+1).padStart(2,'0')}-01`, lead=(D(first).getUTCDay()+6)%7, n=new Date(Date.UTC(2027,m+1,0)).getUTCDate();
       let cells='<i></i>'.repeat(lead);
       for(let d=1;d<=n;d++){const iso=`2027-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, ev=byDay[iso]||[];
@@ -2373,20 +2403,21 @@ async function calendar27(params){
       const mh=HOL.filter(h=>+h.start.slice(5,7)===m+1);
       return `<div class="card c27-mo"><h3 class="c27-m" style="margin-top:0">${AYLAR[m]}</h3>
         <div class="c27-grid">${['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map(x=>`<em>${x}</em>`).join('')}${cells}</div>
-        <div class="c27-ml">${ms.map(w=>W[w].map(e=>`<div>${sq(e)}<span class="muted">${span(e.start,e.end)}</span> ${esc(e.name)}</div>`).join('')).join('')||(mh.length?'':'<div class="muted">Etkinlik yok</div>')}${mh.map(h=>`<div class="c27-hol"><u class="c27-c-hol"></u>${hspan(h)} ${holTxt(h)}</div>`).join('')}</div></div>`;};
+        <div class="c27-ml">${mrows(ms,mh)}</div></div>`;};
     list=`<div class="c27-year">${AYLAR.map((_,m)=>month(m)).join('')}</div>`;
   }
-  const vq=view==='takvim'?'takvim':'';
   const legend=k=>{const ks=Object.keys(CAL_KIND).filter(x=>CAL_KLS.has(x)===k&&LA.some(e=>e.k===x)); if(!ks.length) return '';
-    return `<div class="c27-leg"><b>${k?'İ-KORT · klasman puanı':'Klasman dışı (İ-KORT\'ta yok)'}:</b>${ks.map(x=>`<span>${sq({k:x})}${CAL_KIND[x]} ${LA.filter(e=>e.k===x).length}</span>`).join('')}${k?'':'<span><u class="c27-c-hol"></u>Resmi tatil</span>'}</div>`;};
+    return `<div class="c27-lg"><div class="c27-lgt">${k?'Klasman puanı veren':'Klasman dışı'} <span>${k?'TTF ulusal turnuvaları':'uluslararası, takım, kamp'}</span></div>
+      <div class="c27-chips">${ks.map(x=>`<a class="c27-chip${x===kf?' on':''}" href="${kHref(x)}" ${x===kf?'aria-current="true"':''} title="${x===kf?'Tümünü göster':'Yalnız bunu göster'}">${sq({k:x})}${CAL_KIND[x]} <span class="c27-cnt">(${LA.filter(e=>e.k===x).length})</span>${x===kf?' <span aria-hidden="true">✕</span>':''}</a>`).join('')}</div></div>`;};
   const btn=(on,h,l)=>`<a class="btn${on?' c27-on':''}" ${on?'aria-current="true"':''} href="#/tournaments/2027${qs(h)}">${l}</a>`;
   $('#c27').outerHTML=`<div id="c27">
     <p class="muted" style="margin:0 0 12px">TTF taslak takvimi; tarihler ve yerler değişebilir.</p>
     <div class="filters" style="justify-content:space-between">
-      <div class="seg">${ages.map(a=>btn(a===age,{age:a,view:vq,f},a+' yaş')).join(' ')}</div>
-      <div class="seg">${btn(!f,{age,view:vq},'Tümü')} ${btn(f==='klasman',{age,view:vq,f:'klasman'},'Klasman')} ${btn(f==='diger',{age,view:vq,f:'diger'},'Klasman dışı')}</div>
-      <div class="seg">${btn(view==='liste',{age,f},'Liste')} ${btn(view==='takvim',{age,view:'takvim',f},'Takvim')}</div></div>
-    ${legend(true)}${legend(false)}
+      <div class="seg">${ages.map(a=>btn(a===age,{age:a,view:vq,f,k:kf},a+' yaş')).join(' ')}</div>
+      <div class="seg">${btn(!f&&!kf,{age,view:vq},'Tümü')} ${btn(f==='klasman'&&!kf,{age,view:vq,f:'klasman'},'Klasman')} ${btn(f==='diger'&&!kf,{age,view:vq,f:'diger'},'Klasman dışı')}</div>
+      <div class="seg">${btn(view==='liste',{age,f,k:kf},'Liste')} ${btn(view==='takvim',{age,view:'takvim',f,k:kf},'Takvim')}</div></div>
+    <div class="c27-legbox">${legend(true)}${legend(false)}
+      <div class="c27-lgn"><span><u class="c27-c-hol"></u>Resmi tatil</span><span>${kf?`Yalnız <b>${CAL_KIND[kf]}</b> gösteriliyor · <a href="${kHref(kf)}">tümünü göster</a>`:'Bir tipe dokunun: yalnız o gösterilir.'}</span></div></div>
     ${list}</div>`;
 }
 // ---------- Tournaments ----------
