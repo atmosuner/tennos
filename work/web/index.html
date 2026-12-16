@@ -649,9 +649,6 @@
   .oy-toast button{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
   .oy-m{display:none}
   /* profile: quiet meta line, sentence-case labels, one accent (Elo) */
-  .pf-meta{gap:0;row-gap:4px;font-size:13px;color:var(--txt2)}
-  .pf-meta .pill,.pf-meta .pill.age{background:none;border:0;padding:0;font-size:13px;font-weight:500;color:var(--txt2);border-radius:0}
-  .pf-meta>*+*::before{content:'·';margin:0 8px;color:var(--dim)}
   .pf-cards .card .v{color:var(--txt)}
   #oyExtra th,#matches-card th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
   .pf-cards .card .l{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
@@ -1817,7 +1814,7 @@ async function player(id){
           <h1 style="margin:0 0 12px;line-height:1.04">${name}</h1>
           <button class="cmp-btn ${cmpSlots.some(s=>s&&s.id===String(id))?'in-slot':''}" data-pid="${id}" data-name="${name}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" aria-label="Karşılaştırmaya ekle" style="margin-bottom:10px">${cmpSlots.some(s=>s&&s.id===String(id))?'✓':'⇄'}</button>${Oy.followBtn(id,(r&&r.name)||(b&&b.name)||"")}
         </div>
-        <div class="flex pf-meta">${ageP(r&&r.age_group)}
+        <div class="flex">${ageP(r&&r.age_group)}
           ${b&&b.birth_year?`<span class="pill">${b.birth_year} doğ.</span>`:''}
           ${b&&b.gender?`<span class="pill">${esc(b.gender)}</span>`:''}
           ${r&&r.club_name?`<span class="pill">${esc(r.club_name)}</span>`:''}
