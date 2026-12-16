@@ -565,6 +565,12 @@
   .oy-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;display:flex;gap:14px;align-items:center;background:var(--txt);color:var(--bg);padding:11px 16px;border-radius:12px;box-shadow:var(--shadow-pop);font-size:14px;max-width:calc(100vw - 24px)}
   .oy-toast button{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
   .oy-m{display:none}
+  .pf-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px;overflow-x:auto}
+  .pf-tabs a{padding:10px 14px;font-weight:700;font-size:14.5px;color:var(--dim);border-bottom:2.5px solid transparent;margin-bottom:-1px;white-space:nowrap}
+  .pf-tabs a:hover{color:var(--txt)}
+  .pf-tabs a.on{color:var(--accent-ink);border-bottom-color:var(--accent)}
+  .pf-tabs .pf-who{margin-left:auto;align-self:center;font-size:12.5px;color:var(--dim);white-space:nowrap;padding-left:12px}
+  .elo-inline{box-shadow:none;border:0;background:transparent;padding:0;max-width:none}
   @media (max-width:980px){ .oy-toast{bottom:84px} .oy-ov{padding-top:6vh} .oy-m{display:flex} table.oy-d{display:none} }
 </style>
 </head>
@@ -573,9 +579,9 @@
   <aside class="sidebar">
     <a class="brand" href="#/"><svg class="logo-mark" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L23 7.5V18.5L13 24L3 18.5V7.5Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/><line x1="3" y1="13" x2="23" y2="13" stroke="var(--accent)" stroke-width="1.1" opacity=".6"/><path d="M9 8.5v9M9 13l5-4.5M9 13l5 4.5" stroke="var(--accent-ink)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Kort<span class="ex">ex</span></span></a>
     <nav id="nav">
+      <a href="#/">Özet</a>
       <a href="#/oyuncum">Oyuncum</a>
       <a href="#/takip">Takip</a>
-      <a href="#/">Özet</a>
       <a href="#/rankings">Oyuncular</a>
       <a href="#/tournaments">Turnuvalar</a>
       <a href="#/clubs">Kulüpler</a>
@@ -643,7 +649,7 @@ syncPalBtns();
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-dayorder"></script>
 <script src="metrics.js?v=2026-12-16"></script>
-<script src="oyuncum.js?v=2026-12-16"></script>
+<script src="oyuncum.js?v=2026-12-16b"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -1002,8 +1008,9 @@ function updateCmpBtns(){
   });
 }
 
-function setNav(){document.querySelectorAll('#nav a').forEach(a=>{
-  const h=location.hash.split('?')[0]; a.classList.toggle('active', a.getAttribute('href')===h || (h===''&&a.getAttribute('href')==='#/'));});}
+function setNav(){const h=location.hash.split('?')[0], mine=window.Oy&&Oy.store.mine, myPage=mine&&h.startsWith('#/player/'+mine);
+  document.querySelectorAll('#nav a').forEach(a=>{const href=a.getAttribute('href');
+  a.classList.toggle('active', myPage ? href==='#/oyuncum' : (href===h || (h===''&&href==='#/')));});}
 
 // ---------- Home ----------
 async function home(){
@@ -1259,9 +1266,20 @@ async function openEloReport(id){
   eloRpt={id,d,period:'12m'};
   drawEloReport();
 }
+// Elo raporu as the third tab of the player screen (#/player/{id}/elo)
+async function eloReportInline(id){
+  app().innerHTML=`${Oy.tabs(id,'elo')}<div id="eloInline" class="elo-pop elo-inline"><div class="loading">rapor hazırlanıyor…</div></div>`;
+  const d=await api('/elo_report/'+id);
+  const box=document.getElementById('eloInline'); if(!box) return;
+  if(d.error||!d.rows||!d.rows.length){box.innerHTML='<p class="muted">Bu oyuncunun reytingli maçı yok.</p>';return;}
+  eloRpt={id,d,period:'12m',inline:true};
+  drawEloReport();
+}
 function setEloPeriod(p){if(eloRpt){eloRpt.period=p;drawEloReport();}}
 function drawEloReport(){
   const {d,period}=eloRpt, pr=d.rating, all=d.rows, ov=document.getElementById('eloOv');
+  const box=eloRpt.inline?document.getElementById('eloInline'):ov.firstChild; if(!box) return;
+  const XB=eloRpt.inline?'':'<button class="elo-x" onclick="closeEloReport()" title="Kapat (Esc)">✕</button>';
   const lastDay=eloDay(all[all.length-1].date), todayDay=Math.floor(Date.now()/864e5);
   const since=period==='12m'?todayDay-365:period==='24m'?todayDay-730:-Infinity;
   const rows=all.filter(r=>eloDay(r.date)>=since);
@@ -1362,7 +1380,7 @@ function drawEloReport(){
     <div class="elo-kick" style="letter-spacing:.12em">Dönem</div>
     <div class="elo-tg">${[['12m','Son 12 ay'],['24m','Son 24 ay'],['all','Tüm kariyer']].map(([k,t])=>`<button class="${period===k?'on':''}" onclick="setEloPeriod('${k}')">${t}</button>`).join('')}</div>
     <span class="muted" style="font-size:12.5px">${rows.length} maç · ${w}G ${l}M · maçlardan ${eloSg(net)} · yaş gelişiminden ${eloSg(drift)}</span></div>`;
-  if(!rows.length){ov.firstChild.innerHTML=`<button class="elo-x" onclick="closeEloReport()">✕</button>${head}${waterfall}${tg}${chart}<div class="elo-sec"><p class="muted">Bu dönemde reytingli maç yok.</p></div>`;wireEloChart();return;}
+  if(!rows.length){box.innerHTML=`${XB}${head}${waterfall}${tg}${chart}<div class="elo-sec"><p class="muted">Bu dönemde reytingli maç yok.</p></div>`;wireEloChart();return;}
   // ---- turnuva bazında
   const tm=new Map();
   for(const r of rows){const k=r.tournamentId||r.date;
@@ -1419,7 +1437,7 @@ function drawEloReport(){
   const foot=`<p class="muted" style="font-size:12px;margin:16px 2px 0">Formül: yeni puan = eski puan + yaş gelişimi + K × kademe × skor × (sonuç − beklenti). Beklenti = 1 / (1 + 10<sup>(rakip − kendisi)/190</sup>).
     K oyuncunun belirsizliğine göre değişir (Glicko benzeri): yeni ya da uzun ara vermiş oyuncuda büyük, oturmuş oyuncuda küçük. Yaş gelişimi 12,5 yaşa kadar yılda 120, sonra 96 puan; son 12 ayda 8+ maç oynayan ×1,5, hiç oynamayan ×0,85; üst yaş kategorisinde oynayan (son 10 maçına göre) ×1,3'e kadar.
     Kademe: Haftasonu ×1,30 · Kat. 2 ×1,35 · Kat. 1 ×1,38 · MTB/Süper ×1,40. W.O. sayılmaz; yarıda bırakılan maç bırakan için yarım ağırlıklı mağlubiyettir.</p>`;
-  ov.firstChild.innerHTML=`<button class="elo-x" onclick="closeEloReport()" title="Kapat (Esc)">✕</button>${head}${waterfall}${tg}${chart}${tourSec}${topSec}${bandSec}${tblSec}${foot}`;
+  box.innerHTML=`${XB}${head}${waterfall}${tg}${chart}${tourSec}${topSec}${bandSec}${tblSec}${foot}`;
   wireEloChart();
 }
 function wireEloChart(){
@@ -1702,7 +1720,7 @@ async function player(id){
     ch.update();
   }
 
-  app().innerHTML=`
+  app().innerHTML=`${Oy.tabs(id,'profil')}
     <div class="profile-head">
       <div class="profile-info">
         <div style="font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:8px">Oyuncu profili</div>
@@ -1721,7 +1739,7 @@ async function player(id){
         </div></div>
       </div>
       <div class="profile-score">
-        <div class="ps-sect${r?' ps-click':''}" ${r?`onclick="openEloReport(${id})" title="Elo raporunu aç"`:''}>
+        <div class="ps-sect${r?' ps-click':''}" ${r?`onclick="location.hash='#/player/${id}/elo'" title="Elo raporunu aç"`:''}>
           ${r&&r.adj_rating!=null?`
           <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089" title="Gerçek seviye: kazanma ihtimalleri bu sayıyla hesaplanır">ELO REYTİNG</div>
           <div class="bigrating">${Math.round(r.adj_rating)}</div>
@@ -3670,10 +3688,12 @@ async function route(){
   const parts=path.split('/').filter(Boolean);
   try{
     if(path==='/'||path==='') return home();
-    if(parts[0]==='oyuncum') return Oy.oyuncum(parseQ(query));
+    if(parts[0]==='oyuncum'){ if(Oy.store.mine){location.replace('#/player/'+Oy.store.mine+'/ozet');return;} return Oy.oyuncum({}); }
+    if(parts[0]==='player'&&parts[2]==='ozet') return Oy.oyuncum({id:parts[1]});
+    if(parts[0]==='player'&&parts[2]==='elo') return eloReportInline(parts[1]);
     if(parts[0]==='takip') return Oy.takip(parseQ(query));
     if(parts[0]==='rankings'){return rankings(parseQ(query));}
-    if(parts[0]==='player'){await player(parts[1]);if(parseQ(query).elo)openEloReport(parts[1]);return;}
+    if(parts[0]==='player'){ if(parseQ(query).elo){location.replace('#/player/'+parts[1]+'/elo');return;} return player(parts[1]); }
     if(parts[0]==='h2h') return h2h(parts[1],parts[2]);
     if(parts[0]==='compare') return compare(parseQ(query));
     if(parts[0]==='compare-clubs') return compareClubs(parseQ(query));
@@ -3688,8 +3708,6 @@ async function route(){
 }
 window.addEventListener('hashchange',route);
 window.route=route;
-// with a player of my own, the app opens on Oyuncum (Özet stays one tap away)
-if(!location.hash.replace(/^#\/?/,'')&&Oy.store.mine) location.replace('#/oyuncum');
 window.bootDB().then(route).catch(e=>{app().innerHTML='<p class="muted" style="padding:40px">Veri yüklenemedi: '+esc(e.message)+'</p>';});
 (function(){
   var TR_M=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
