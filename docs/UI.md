@@ -72,6 +72,21 @@ last visit).
   players on no list in our data, come from the player's İ-KORT profile (`/ikort/{id}/klasman`,
   cached a day).
 
+## Sözlük, settings and page basics
+
+- **Sözlük** (`#/sozluk`, `?k=` scrolls to a term; menu item): one card per number (Elo, yaş gelişimi,
+  yaşına göre seviye, klasman, kazanma olasılığı, beklenen vs gerçek, sürpriz, sahadaki sıra,
+  rakip seviyesi, kademe, tie-break, güven). Small "?" links next to profile headings open it.
+  The texts follow `ELO_MODEL.md` and `metrics.js`; update them when a definition changes.
+- **Ayarlar** (bottom of Takip): theme Açık / Koyu / Sistem (`tennos-theme` = `light|dark|system`,
+  system follows the OS live), Benim oyuncum, clear the list (with confirmation).
+- **Gelişim period in the address:** `#/player/{id}?p=6|12` (3 is the default), set with
+  `history.replaceState` so the route doesn't re-run.
+- **Skeleton** placeholders in `#oyExtra` while it loads.
+- **Print / save as PDF:** sidebar, top bar, tabs and buttons hidden; cards don't split.
+- **Accessibility:** visible keyboard focus everywhere, `prefers-reduced-motion` honoured, icon
+  buttons labelled (⇄ compare, ☆ follow with `aria-pressed`, ⋯ menu).
+
 ## Lists
 
 **Rankings (`/rankings`).** Driven from `players` LEFT JOIN `player_ratings`, so unrated
