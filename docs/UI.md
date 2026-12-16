@@ -42,10 +42,10 @@ last visit).
     player's Elo rank in their event (each entrant's Elo going into their first completed match),
     field median, the chance of winning every eleme match when the player came through eleme,
     and the last match. No per-visit tracking.
-    Layout: tournament name (link) and dates under the heading; four KPIs (G–M with match
-    count, Elo change, upsets, wins vs expected with the expected count), 2×2 below 560px; the
-    field facts as short labelled rows (Saha / Eleme / Sonuç); each match on two lines (opponent
-    and score, then stage · rakip Elo · kazanma olasılığı · Elo change, all labelled).
+    Layout: tournament name (link) and dates under the heading; four KPIs in one row (G–M with
+    match count, Elo, sürpriz, wins vs expected with the expected count); the field facts as a
+    compact labelled grid (Saha / Eleme / Sonuç); each match on two lines (opponent and score,
+    then stage · rakip Elo · şans % (pre-match win probability) · Elo change · sürpriz).
     On desktop (>980px) an "Önceki turnuvalar" list (date, G–M, Elo from matches) fills the card
     next to the taller Gelişim card: 3–9 tournaments, more when the last one had few matches.
   - **Gelişim 3/6/12 ay** (two tables with the same columns: Rakip / Kademe · G–M · Kazanma bar
