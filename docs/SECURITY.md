@@ -39,6 +39,13 @@ values in the public outputs.
 | `work/web/config.js` | local only, git-ignored (holds a Groq key) | commit or share |
 | `work/ikort_cookies.txt` | local only, git-ignored | commit |
 
+## Follow list (Oyuncum / Takip)
+
+The list lives only in the browser (`localStorage['kx-store-v1']`); no request sends it and
+there are no accounts or cookies. The move code and share link (`K2-…`, `#/takip?k=…`) carry
+only public İ-KORT player ids and roles, no names or dates; the link's part after `#` is not
+sent to the server. Importing fetches each player by id through the normal routes.
+
 ## Worker exposure (`work/cloudflare-worker.js`)
 
 **Origin allowlist.** `ALLOWED`: the Pages origin plus localhost:8001. It blocks other

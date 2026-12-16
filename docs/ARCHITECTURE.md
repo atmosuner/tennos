@@ -15,7 +15,7 @@ outputs/ ──build_db.py──▶ outputs/tennos.db ◀── scrape_klasman_*
           │               worker kortex-groq: /db/* (runs dbcore.js on D1, edge cache)
           │                               /ikort/* (CORS proxy) · /ai/compare, /ai/profile (Groq)
           ▼                   ▼
-   GitHub Pages SPA (index.html + dbcore.js + aiprompt.js + sql.js from CDN)
+   GitHub Pages SPA (index.html + dbcore.js + aiprompt.js + metrics.js + oyuncum.js + sql.js from CDN)
 ```
 
 ## Components
@@ -32,6 +32,8 @@ outputs/ ──build_db.py──▶ outputs/tennos.db ◀── scrape_klasman_*
 | `work/check_outputs.py`, `work/release_backup.py` | Data-loss guards (`DEPLOYMENT.md`) |
 | `work/web/dbcore.js` | All match-level routes, shared by the browser fallback and the worker |
 | `work/web/index.html` | SPA: UI, `dbApi` dispatcher, sql.js boot, non-match routes |
+| `work/web/metrics.js` | `KxM`: pure number helpers for Oyuncum/Takip (windows, bands, tie-breaks, confidence, Takip move code) |
+| `work/web/oyuncum.js` | `Oy`: follow list (device-only `localStorage`), Takip, profile extras (Son turnuva, Gelişim), Sözlük |
 | `work/cloudflare-worker.js` | D1 routes, ikort proxy, Groq proxy, rate limits |
 | `work/serve.py` | Local mirror of every endpoint for testing; not used by the site |
 | `tests/` | Mirror and invariant tests (`TESTING.md`) |

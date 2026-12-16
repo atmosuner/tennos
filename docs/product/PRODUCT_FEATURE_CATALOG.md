@@ -2,6 +2,22 @@
 
 Status: PROPOSED, 15 Dec 2026. IDs are stable; other documents reference them.
 
+**Built so far (16 Dec 2026, live; details in `docs/UI.md`).** The owner rejected the full
+redesign look; these were built in the classic look instead:
+- **F-101** as the menu's Oyuncum (opens my player's profile) and the Profil / Elo raporu tabs,
+  not a separate dashboard. The profile Elo chart (F-004) was removed; the Elo raporu has it.
+- **F-102** done: device-only list, roles mine / team / other, move by a short code (`K2-…`) or
+  a share link (`#/takip?k=…`).
+- **F-103** dropped (owner): the profile always shows the last tournament instead.
+- **F-105** done: Sözlük page (`#/sozluk`) with "?" links from the profile.
+- **F-201, F-204, F-205** done as the Gelişim card (3/6/12 ay, Rakip and Kademe tables).
+- **F-202** partly: wins vs expected in Son turnuva and the Gelişim footnote.
+- **F-203** partly: tie-break table (set / maç). A close/one-sided table was tried and removed.
+- **F-006** most-met opponents replaced by the Maçlar | Rakipler view.
+- **F-401** done as Takip (table, roles, pick two to compare).
+- **F-402** partly: print styles for any profile (no separate report).
+- Not built: F-104 status strip, F-106, F-2xx beyond the above, F-3xx, F-5xx.
+
 **ID ranges:**
 - F-0xx: existing.
 - F-1xx: family foundation.
