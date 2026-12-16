@@ -648,12 +648,19 @@
   .oy-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;display:flex;gap:14px;align-items:center;background:var(--txt);color:var(--bg);padding:11px 16px;border-radius:12px;box-shadow:var(--shadow-pop);font-size:14px;max-width:calc(100vw - 24px)}
   .oy-toast button{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
   .oy-m{display:none}
+  /* profile: quiet meta line, sentence-case labels, one accent (Elo) */
+  .pf-meta{gap:0;row-gap:4px;font-size:13px;color:var(--txt2)}
+  .pf-meta .pill,.pf-meta .pill.age{background:none;border:0;padding:0;font-size:13px;font-weight:500;color:var(--txt2);border-radius:0}
+  .pf-meta>*+*::before{content:'·';margin:0 8px;color:var(--dim)}
+  .pf-cards .card .v{color:var(--txt)}
+  #oyExtra th,#matches-card th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+  .pf-cards .card .l{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
   .oy-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
   .oy-kpi .tag{line-height:1.3}
   .oy-field{margin:14px 0 4px;padding:8px 12px;border-radius:10px;background:var(--panel2);font-size:13px;line-height:1.4;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
   .oy-field:empty{display:none}
   .oy-field>div{display:contents}
-  .oy-field>div>span:first-child{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;padding-top:2px}
+  .oy-field>div>span:first-child{color:var(--dim);font-size:12px;font-weight:500}
   .oy-ml{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
   .oy-ml:last-child{border-bottom:0}
   .oy-ml .badge{flex-shrink:0;min-width:22px;text-align:center}
@@ -770,7 +777,7 @@ syncPalBtns();
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-16a"></script>
 <script src="metrics.js?v=2026-12-16s"></script>
-<script src="oyuncum.js?v=2026-12-16za"></script>
+<script src="oyuncum.js?v=2026-12-16zc"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -1681,10 +1688,10 @@ async function player(id){
   const formBand=recentForForm.map(m=>{
     const rt=m.resultType;
     const wo=rt==='walkover', ret=rt==='retirement';
-    const bg=m.won?'var(--win)':'var(--loss)';
+    const bg=m.won?'color-mix(in srgb,var(--win) 82%,var(--panel))':'color-mix(in srgb,var(--loss) 78%,var(--panel))';
     const opacity=wo?'0.3':ret?'0.5':'1';
     const title=`${esc(m.opponentName||'')} · ${esc(m.date||'')}${wo?' (W.O.)':ret?' (Ret.)':''}`;
-    return `<span title="${title}" style="border-radius:5px;background:${bg};opacity:${opacity};display:block;cursor:default"></span>`;
+    return `<span title="${title}" style="border-radius:3px;background:${bg};opacity:${opacity};display:block;cursor:default"></span>`;
   }).join('');
 
   // --- Sezonlar: one row per year (matches, win %, age groups, year-end Elo and change) ---
@@ -1802,7 +1809,7 @@ async function player(id){
   app().innerHTML=`${Oy.tabs(id,'profil')}
     <div class="profile-head">
       <div class="profile-info">
-        <div style="font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:8px">Oyuncu profili</div>
+        <div style="font-size:12px;font-weight:500;color:var(--dim);margin-bottom:8px">Oyuncu profili</div>
         <div style="display:flex;align-items:center;gap:18px">
         <div id="pfAv" class="pf-av" title="Fotoğraf yok">${PF_AVATAR}</div>
         <div style="min-width:0">
@@ -1810,7 +1817,7 @@ async function player(id){
           <h1 style="margin:0 0 12px;line-height:1.04">${name}</h1>
           <button class="cmp-btn ${cmpSlots.some(s=>s&&s.id===String(id))?'in-slot':''}" data-pid="${id}" data-name="${name}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" aria-label="Karşılaştırmaya ekle" style="margin-bottom:10px">${cmpSlots.some(s=>s&&s.id===String(id))?'✓':'⇄'}</button>${Oy.followBtn(id,(r&&r.name)||(b&&b.name)||"")}
         </div>
-        <div class="flex">${ageP(r&&r.age_group)}
+        <div class="flex pf-meta">${ageP(r&&r.age_group)}
           ${b&&b.birth_year?`<span class="pill">${b.birth_year} doğ.</span>`:''}
           ${b&&b.gender?`<span class="pill">${esc(b.gender)}</span>`:''}
           ${r&&r.club_name?`<span class="pill">${esc(r.club_name)}</span>`:''}
@@ -1820,24 +1827,24 @@ async function player(id){
       <div class="profile-score">
         <div class="ps-sect">
           ${r&&r.adj_rating!=null?`
-          <div style="font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089" title="Gerçek seviye: kazanma ihtimalleri bu sayıyla hesaplanır">ELO REYTİNG</div>
+          <div style="font-size:12px;font-weight:500;color:#9aa0aa" title="Gerçek seviye: kazanma ihtimalleri bu sayıyla hesaplanır">Elo reyting</div>
           <div class="bigrating">${Math.round(r.adj_rating)}</div>
           <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${r.adj_pct!=null?`yaşıtlarının (±6 ay) %${r.adj_pct}'inden iyi`:''}${r.rating_rd!=null?`${r.adj_pct!=null?' · ':''}±${Math.round(r.rating_rd)}`:''}</div>
 `:`
-          <div style="font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089">ELO REYTİNG</div>
+          <div style="font-size:12px;font-weight:500;color:#9aa0aa">Elo reyting</div>
           <div class="bigrating">${r?Math.round(r.rating):'—'}${r&&r.rating_rd!=null?`<span style="font-size:.38em;font-weight:600;color:#9aa0aa;margin-left:6px" title="Belirsizlik: az maç veya uzun ara varsa büyür">±${Math.round(r.rating_rd)}</span>`:''}</div>
           <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">zirve ${r?Math.round(r.peak_rating):'—'} · taban ${tabanRating??'—'}</div>`}
         </div>
         <div id="ikort-score" class="ps-sect" style="border-top:1px solid var(--score-line)">
-          <div style="font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089">KLASMAN PUANI</div>
+          <div style="font-size:12px;font-weight:500;color:#9aa0aa">Klasman puanı</div>
           <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:4px">yükleniyor…</div>
         </div>
       </div>
     </div>
-    <div class="cards">
+    <div class="cards pf-cards">
       <div class="card"${r&&r.age_group_rank==null?' title="Son 12 ayda maç yok — sıralamaya girmiyor"':''}>
         <div class="v">${r&&r.age_group_rank!=null?'#'+r.age_group_rank:'—'}</div>
-        <div class="l">${r&&r.age_group_rank==null?'Sıra · pasif':(r&&r.age_group?r.age_group+' Yaş ':'')+(r&&r.gender?esc(r.gender)+' ':'')+'Sıra'}</div>
+        <div class="l">${r&&r.age_group_rank==null?'Sıra · pasif':(r&&r.age_group?r.age_group+' yaş ':'')+(r&&r.gender?esc(r.gender.toLocaleLowerCase('tr'))+' ':'')+'sıra'}</div>
         <div class="cs">${r&&r.age_group_rank==null?(r&&r.last_match_date?'son maç '+r.last_match_date+' · son 12 ayda maç yok':'—'):r&&r.gender_rank!=null?`${esc(r.gender||'')} genel <b>#${r.gender_rank}</b>`:''}</div>${r&&r.age_group_rank!=null?'<div id="rkGauge" class="rk-g"></div>':''}</div>
       <div class="card">
         <div class="v">%${pct}</div>
@@ -1845,13 +1852,13 @@ async function player(id){
         <div class="cs">${n12?`son 12 ay <b>%${pct12}</b> · ${w12}-${l12} ${pct12>pct?`<span class="up" title="kariyer ortalamasının üstünde">▲ ${pct12-pct}</span>`:pct12<pct?`<span class="dn" title="kariyer ortalamasının altında">▼ ${pct-pct12}</span>`:'<span class="muted">=</span>'}`:'son 12 ayda oynanan maç yok'}</div></div>
       <div class="card"${nOther?` title="W.O. (hükmen) ve yarıda kalan maçlar kazanma oranına ve Elo'ya sayılmaz"`:''}>
         <div class="v">${d.totalMatches}</div>
-        <div class="l">Toplam Maç</div>
+        <div class="l">Toplam maç</div>
         <div class="cs">${wins+losses} oynanan${nOther?` · ${nOther} W.O./yarıda`:''}<br>son 12 ayda <b>${m12}</b> maç</div></div>
       ${allMatches.length?`<div class="card" id="pfForm"><div class="v"><span class="oy-skel" style="display:inline-block;width:90px;height:28px"></span></div><div class="l">Form · son 10 maç</div></div>`:''}
     </div>
     <div class="card" style="padding:20px 22px;margin-bottom:14px">
-      <h2 style="margin:0 0 14px">Son Form Bandı <span class="muted" style="font-size:13px;font-weight:400">(son 30 maç)</span></h2>
-      ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:3px;height:44px;overflow:hidden">${formBand}</div>`:'<p class="muted">veri yok</p>'}
+      <h2 style="margin:0 0 12px">Son form bandı <span class="muted" style="font-size:13px;font-weight:400">son 30 maç</span></h2>
+      ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:2px;height:28px;overflow:hidden">${formBand}</div>`:'<p class="muted">veri yok</p>'}
     </div>
     <div id="oyExtra"></div>
     <div class="card" style="padding:0;margin-bottom:14px">
@@ -1919,16 +1926,17 @@ async function player(id){
     const local=location.hostname==='localhost'||location.hostname==='127.0.0.1';
     const url=local?`/api/ikort/${id}`:`${AI_PROXY_URL}/ikort/${id}`;
     const ikortUrl=`https://ikort.com.tr/oyuncu-profil/${id}`;
-    const lbl=`<div style="font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089">KLASMAN PUANI</div>`;
-    const link=`<a href="${ikortUrl}" target="_blank" rel="noopener" style="color:var(--accent-ink);font-family:var(--font-mono);font-size:12px">İkort ↗</a>`;
+    const lbl=`<div style="font-size:12px;font-weight:500;color:#9aa0aa">Klasman puanı</div>`;
+    const link=`<a href="${ikortUrl}" target="_blank" rel="noopener" style="color:var(--accent-ink);font-family:var(--font-mono);font-size:12px">İ-KORT ↗</a>`;
     const peakStr=peakKlasmanPuan!=null?`zirve ${peakKlasmanPuan} · `:'';
     try{
       const ikd=await fetch(url).then(r=>r.json());
       if(ikd.photo) setProfilePhoto(ikd.photo);
       if(ikd.error||ikd.klasmanPuan==null){el.innerHTML=lbl+`<div style="margin-top:6px">${peakStr}${link}</div>`;return;}
+      const pk=peakKlasmanPuan!=null?Math.max(peakKlasmanPuan,ikd.klasmanPuan):null;
       el.innerHTML=lbl+
         `<div class="bigrating" style="margin-top:4px">${ikd.klasmanPuan}</div>`+
-        `<div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${peakStr}${link}</div>`;
+        `<div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${pk!=null?`zirve ${pk} · `:''}${link}</div>`;
     }catch(e){
       el.innerHTML=lbl+`<div style="margin-top:6px">${peakStr}${link}</div>`;
     }
@@ -1974,7 +1982,7 @@ async function player(id){
   klasmanCard.innerHTML=`
     <details>
       <summary style="list-style:none;padding:16px 22px;cursor:pointer;display:flex;align-items:center;gap:10px;user-select:none">
-        <span style="font-size:17px;font-weight:700;font-family:var(--font-disp)">Klasman Puan Dökümü</span>
+        <span style="font-size:17px;font-weight:700;font-family:var(--font-disp)">Klasman puan dökümü</span>
         <span class="toggle-arrow" style="margin-left:auto">▾</span>
       </summary>
       <div id="klasman-body" style="padding:0 22px 20px"></div>

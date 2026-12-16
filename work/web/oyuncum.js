@@ -143,7 +143,7 @@
   // ---------- match line (Son turnuva): two lines, every number labelled ----------
   const wl = v => `style="color:var(${v >= 0 ? '--win' : '--loss'})"`;
   function matchLine(g) {
-    const meta = [esc(M.stageTR(g.stage) || '—'), g.orb != null ? `rakip ${M.intTR(g.orb)}` : '',
+    const meta = [esc(M.stageTR(g.stage) || '—'), g.orb != null ? `rakip ${Math.round(g.orb)}` : '',
       g.exp != null ? `<span title="Maç öncesi kazanma olasılığı (Elo)">şans %${Math.round(g.exp * 100)}</span>` : '',
       g.upset ? '<b style="color:var(--win)">sürpriz</b>' : ''].filter(Boolean).join(' · ');
     return `<div class="oy-ml">
@@ -157,7 +157,7 @@
   const gRow = (label, w, l, de) => {
     const n = w + l, p = n ? Math.round(100 * w / n) : 0;
     return `<tr><td>${label}</td><td class="score" style="text-align:right">${w}–${l}</td>
-      <td><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:20px;height:6px;border-radius:3px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${n ? Math.max(p, 3) : 0}%;background:hsl(${Math.round(p * 1.2)} 58% 46%)"></i></span><span style="width:34px;text-align:right;font-family:var(--font-mono);font-size:12.5px">${n ? '%' + p : '—'}</span></div></td>
+      <td><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:20px;height:6px;border-radius:3px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${n ? Math.max(p, 3) : 0}%;background:${p >= 50 ? 'var(--win)' : 'var(--dim)'}"></i></span><span style="width:34px;text-align:right;font-family:var(--font-mono);font-size:12.5px">${n ? '%' + p : '—'}</span></div></td>
       <td class="score ${!n ? '' : de >= 0 ? 'w' : 'l'}" style="text-align:right">${n ? M.sgn(de) : '—'}</td></tr>`;
   };
   const gTable = (head, rows) => `<table style="font-size:13px;width:100%;display:table;margin-top:12px;table-layout:fixed">
@@ -265,21 +265,21 @@
     const note = W.delta == null ? 'Bu dönemde maç yok.' : `Yaş artışı ${per} ayda ~${dr} Elo getirir; ${M.sgn(W.delta)} ${W.delta > dr * 1.5 ? 'bunun belirgin şekilde üstünde.' : W.delta >= dr * .5 ? 'yaş artışına yakın.' : 'yaş artışının altında; rakip seviyesi ve maç sayısıyla birlikte okuyun.'}`;
     const tDates = M.dshort(shown[0].date) + (shown[0].date !== last.date ? '–' + M.dshort(last.date) : '');
     const xa = dg.w - texp;
-    const kpi = (v, l, sv) => `<div><div class="rating" ${sv == null ? '' : wl(sv)}>${v}</div><div class="tag">${l}</div></div>`;
-    el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
+    const kpi = (v, l, sv, plain) => `<div><div class="rating" ${sv == null ? '' : wl(sv)}${plain ? ' style="color:var(--txt)"' : ''}>${v}</div><div class="tag">${l}</div></div>`;
+    el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px;align-items:flex-start">
       <div class="card" style="flex:3 1 420px;min-width:0;padding:20px 22px">
         <h2 style="margin:0">Son turnuva ${help('saha')}</h2>
         <div class="tag" style="margin:4px 0 14px">${last.tid ? `<a href="#/tournament/${last.tid}">${esc(last.tname || '')}</a>` : esc(last.tname || '')} · ${tDates}</div>
         <div class="oy-kpi">
-          ${kpi(`${dg.w}G ${dg.l}M`, `${dg.n} maç`)}
+          ${kpi(`${dg.w}G ${dg.l}M`, `${dg.n} maç`, null, 1)}
           ${kpi(M.sgn(dg.elo), 'Elo', dg.elo)}
-          ${kpi(dg.upsets, 'sürpriz')}
+          ${kpi(dg.upsets, 'sürpriz', null, 1)}
           ${kpi(M.sgn(xa, 1), `beklenen ${M.decTR(texp)}`, xa)}
         </div>
         <div id="oyField" class="oy-field"></div>
         <div style="margin-top:4px">${recent.slice(0, 8).map(g => matchLine(g)).join('')}</div>
         ${recent.length > 8 ? `<p class="tag" style="margin:6px 0 0">+${recent.length - 8} maç daha · aşağıdaki Maçlar bölümünde</p>` : ''}
-        ${prevT.length ? `<div class="oy-dk"><div class="tag" style="margin:16px 0 4px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">Önceki turnuvalar</div>
+        ${prevT.length ? `<div class="oy-dk"><div class="tag" style="margin:16px 0 4px;font-weight:500">Önceki turnuvalar</div>
           ${prevT.map(t => `<div class="matchline" style="padding:7px 0;gap:10px"><span class="tag" style="width:52px;flex-shrink:0">${M.dshort(t.date)}</span>
             <a href="#/tournament/${t.tid}" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</a>
             <span class="score" style="flex-shrink:0">${t.w}G ${t.l}M</span>
@@ -316,7 +316,7 @@
     const pq = el2.reduce((a, g) => a * (g.exp || 0), 1);
     const lastG = mine[mine.length - 1];
     const row = (k, v) => `<div><span>${k}</span><span>${v}</span></div>`;
-    const rows = [row('Saha', `${n} oyuncu · Elo sırası <b>${rank || '—'}.</b> · ortanca ${M.intTR(med)}`)];
+    const rows = [row('Saha', `${n} oyuncu · Elo sırası <b>${rank || '—'}.</b> · ortanca ${Math.round(med)}`)];
     if (qual) rows.push(row('Eleme', `${el2.length}/${el2.length} kazandı · şansı <b>%${pq < .01 ? M.decTR(pq * 100) : Math.round(pq * 100)}</b> idi`));
     const LOC = { 'Ana Tablo': 'Ana tabloda', 'Eleme': 'Elemede', 'Haftasonu Grup': 'Grupta', 'Final': 'Final grubunda', 'Teselli': 'Teselli tablosunda' };
     rows.push(row('Sonuç', `${LOC[lastG.stage] || 'Turnuvada'} ${lastG.won ? 'kazandı' : 'elendi'}`));
