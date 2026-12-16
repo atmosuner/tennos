@@ -216,7 +216,7 @@
     if (!F.n) { c.remove(); return; }
     const xa = F.xa >= 0.5 ? `<b class="up">${M.sgn(F.xa, 1)}</b> üstünde` : F.xa <= -0.5 ? `<b class="dn">${M.sgn(F.xa, 1)}</b> altında` : 'beklenen düzeyde';
     c.innerHTML = `<div class="v" style="color:${F.w > F.l ? 'var(--win)' : F.w < F.l ? 'var(--loss)' : 'var(--dim)'}">${F.w}G ${F.l}M</div>
-      <div class="l">Form · son ${F.n} maç ${help('beklenen')}</div>
+      <div class="l">Form · son ${F.n} maç</div>
       <div class="cs">Elo'ya göre beklenen ${M.decTR(F.exp)} galibiyet; ${xa}.</div>`;
   }
   async function profileExtra(id) {
