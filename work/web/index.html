@@ -1338,28 +1338,28 @@ async function eloBench(pr,all){
   const mine={}; for(const r of all){const a=+r.date.slice(6,10)-pr.birth_year; mine[a]=r.after;}
   const M_int=v=>Math.round(v).toLocaleString('de-DE');
   const A=B.ages.filter(a=>a.age<=Math.max(myAge,12));
-  const vals=A.flatMap(a=>[a.p25,a.p75,a.median]).concat(A.map(a=>mine[a.age]).filter(v=>v!=null));
+  const vals=A.flatMap(a=>[a.min,a.max,a.median]).concat(A.map(a=>mine[a.age]).filter(v=>v!=null));
   const who=esc(pr.name||'oyuncu'), gtxt=pr.gender==='Erkek'?'erkek':'kız';
   // gap to the median: this year vs last year
   const gap=a=>{const b=B.ages.find(x=>x.age===a);return b&&mine[a]!=null?Math.round(mine[a]-b.median):null;};
   const g1=gap(myAge), g0=gap(myAge-1);
   const gt=g=>g>=0?`${M_int(g)} puan önünde`:`${M_int(-g)} puan gerisinde`;
   const gapTxt=g1==null?'':`${myAge} yaşında ortancanın <b>${gt(g1)}</b>${g0!=null?`; ${myAge-1} yaşında ${gt(g0)}`:''}.`;
-  // line chart: x = age, y = Elo; band = middle half of the best 20, line = their median, dots = the player
+  // line chart: x = age, y = Elo; band = lowest–highest of the best 20, line = their median, dots = the player
   // drawn at the box's own width so the 11px labels stay readable on phones
   const W=Math.max(300,Math.min(720,(el.clientWidth||640)-40)),H=W<500?230:270,L=46,R=24,T=16,Bm=34, a0=A[0].age, a1=A[A.length-1].age;
   const ticks=KxM.niceTicks(Math.min(...vals)-30,Math.max(...vals)+30,5), ylo=ticks[0], yhi=ticks[ticks.length-1];
   const xs=a=>L+(a1===a0?0.5:(a-a0)/(a1-a0))*(W-L-R), ys=v=>T+(yhi-v)/(yhi-ylo||1)*(H-T-Bm);
-  const band=A.map(a=>`${xs(a.age).toFixed(1)},${ys(a.p75).toFixed(1)}`).concat(A.slice().reverse().map(a=>`${xs(a.age).toFixed(1)},${ys(a.p25).toFixed(1)}`)).join(' ');
+  const band=A.map(a=>`${xs(a.age).toFixed(1)},${ys(a.max).toFixed(1)}`).concat(A.slice().reverse().map(a=>`${xs(a.age).toFixed(1)},${ys(a.min).toFixed(1)}`)).join(' ');
   const med=A.map(a=>`${xs(a.age).toFixed(1)},${ys(a.median).toFixed(1)}`).join(' ');
   const P=A.filter(a=>mine[a.age]!=null).map(a=>({age:a.age,v:mine[a.age]}));
   const me=P.map(p=>`${xs(p.age).toFixed(1)},${ys(p.v).toFixed(1)}`).join(' ');
   const svg=`<svg class="eb-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="En iyi ${B.n} ${gtxt}in yaşa göre Elo'su ve ${who}">
     ${ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${ys(t)}" y2="${ys(t)}" class="eb-grid"/><text x="${L-6}" y="${ys(t)+4}" text-anchor="end" class="eb-t">${M_int(t)}</text>`).join('')}
     ${A.map(a=>`<text x="${xs(a.age)}" y="${H-12}" text-anchor="middle" class="eb-t${a.age===myAge?' eb-now':''}">${a.age} yaş</text>`).join('')}
-    <polygon points="${band}" class="eb-band"><title>En iyi ${B.n}: ortadaki yarı</title></polygon>
+    <polygon points="${band}" class="eb-band"><title>En iyi ${B.n}: en düşükten en yükseğe</title></polygon>
     <polyline points="${med}" class="eb-medl"/>
-    ${A.map(a=>`<circle cx="${xs(a.age)}" cy="${ys(a.median)}" r="3" class="eb-medd"><title>${a.age} yaş · en iyi ${B.n} ortanca ${M_int(a.median)} (ortadaki yarı ${M_int(a.p25)}–${M_int(a.p75)})</title></circle>`).join('')}
+    ${A.map(a=>`<circle cx="${xs(a.age)}" cy="${ys(a.median)}" r="3" class="eb-medd"><title>${a.age} yaş · en iyi ${B.n} ortanca ${M_int(a.median)} (en düşük ${M_int(a.min)}, en yüksek ${M_int(a.max)})</title></circle>`).join('')}
     ${P.length>1?`<polyline points="${me}" class="eb-mel"/>`:''}
     ${P.map(p=>`<circle cx="${xs(p.age)}" cy="${ys(p.v)}" r="5" class="eb-med2"><title>${p.age} yaş · ${who} ${M_int(p.v)}</title></circle>
       <text x="${xs(p.age)}" y="${ys(p.v)+18}" text-anchor="middle" class="eb-lbl">${M_int(p.v)}</text>`).join('')}
@@ -1367,7 +1367,7 @@ async function eloBench(pr,all){
   el.innerHTML=`<div class="elo-sec"><h3>En iyilerin yolu</h3>
     <ul class="eb-how">
       <li>Karşılaştırma: bugün 14 yaşındaki (${B.cohort} doğumlu) en iyi ${B.n} ${gtxt}; her yaşta o yılın son maçından sonraki Elo'su (yaş = yıl − doğum yılı).</li>
-      <li><span class="eb-k eb-kb"></span> gölgeli bant: bu oyuncuların ortadaki yarısı · <span class="eb-k eb-kl"></span> çizgi: ortancası.</li>
+      <li><span class="eb-k eb-kb"></span> gölgeli bant: bu oyuncuların en düşüğünden en yükseğine · <span class="eb-k eb-kl"></span> çizgi: ortancası.</li>
       <li><b style="color:var(--accent)">●</b> ${who}; bu yılın değeri şimdiye kadarki.</li>
       ${gapTxt?`<li>${gapTxt}</li>`:''}
     </ul>
