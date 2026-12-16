@@ -2383,7 +2383,7 @@ async function calendar27(params){
     list=`<div class="c27-year">${AYLAR.map((_,m)=>month(m)).join('')}</div>`;
   }
   const legend=k=>{const ks=Object.keys(CAL_KIND).filter(x=>CAL_KLS.has(x)===k&&LA.some(e=>e.k===x)); if(!ks.length) return '';
-    return `<div class="c27-leg"><b>${k?'İ-KORT · klasman puanı':'Klasman dışı (İ-KORT\'ta yok)'}:</b>${ks.map(x=>`<a class="c27-lk${x===kf?' on':''}" href="${kHref(x)}" ${x===kf?'aria-current="true"':''}>${sq({k:x})}${CAL_KIND[x]} ${LA.filter(e=>e.k===x).length}</a>`).join('')}${k?'':'<span><u class="c27-c-hol"></u>Resmi tatil</span>'}</div>`;};
+    return `<div class="c27-leg"><b>${k?'İ-KORT · klasman puanı':'Klasman dışı (İ-KORT\'ta yok)'}:</b>${ks.map(x=>`<a class="c27-lk${x===kf?' on':''}" href="${kHref(x)}" ${x===kf?'aria-current="true"':''}>${sq({k:x})}${CAL_KIND[x]} (${LA.filter(e=>e.k===x).length})</a>`).join('')}${k?'':'<span><u class="c27-c-hol"></u>Resmi tatil</span>'}</div>`;};
   const btn=(on,h,l)=>`<a class="btn${on?' c27-on':''}" ${on?'aria-current="true"':''} href="#/tournaments/2027${qs(h)}">${l}</a>`;
   $('#c27').outerHTML=`<div id="c27">
     <p class="muted" style="margin:0 0 12px">TTF taslak takvimi; tarihler ve yerler değişebilir.</p>
