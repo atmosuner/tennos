@@ -197,7 +197,8 @@ twelve month grids, event days marked with a dot per kind, the month's events li
 Kupa, Hafta sonu, Türkiye Şampiyonası and Gelişim turnuvası (`CAL_KLS`) are the TTF national
 tournaments, red in the federation's draft PDF (club-hosted, on İ-KORT, klasman puanı): filled tags, squares and dots, and a filled day in Takvim. The rest (Gelişim Ligi,
 Tennis Europe, Development, camps) are outlined. Filter `?f=klasman|diger`
-(Tümü / Klasman / Klasman dışı); the legend lists the two groups separately.
+(Tümü / Klasman / Klasman dışı); the legend lists the two groups separately. Clicking a kind (its tag or legend
+entry) shows only that kind (`?k=`); clicking it again shows all.
 Official holidays 2027 (`holidays` in the same JSON; religious ones per the Diyanet calendar)
 show as struck-through, hatched days in Takvim and as a muted "Resmi tatil" line in Liste.
 
