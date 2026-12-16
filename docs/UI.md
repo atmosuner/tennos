@@ -79,7 +79,8 @@ last visit).
   rakip seviyesi, kademe, tie-break, güven). Small "?" links next to profile headings open it.
   The texts follow `ELO_MODEL.md` and `metrics.js`; update them when a definition changes.
 - **Ayarlar** (bottom of Takip): theme Açık / Koyu / Sistem (`tennos-theme` = `light|dark|system`,
-  system follows the OS live), Benim oyuncum, clear the list (with confirmation).
+  system follows the OS live) and clear the list (with confirmation). Benim oyuncum is set from
+  a row's ⋯ menu; its row/card has the `--accent-soft` background.
 - **Gelişim period in the address:** `#/player/{id}?p=6|12` (3 is the default), set with
   `history.replaceState` so the route doesn't re-run.
 - **Skeleton** placeholders in `#oyExtra` while it loads.

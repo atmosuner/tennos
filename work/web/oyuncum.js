@@ -413,7 +413,7 @@
     const row = x => {
       if (x.err) return `<tr><td colspan="9">${esc(x.f.name)} · <span class="l">veri alınamadı</span></td></tr>`;
       const { f, d, w3, kl, last } = x, on = tk.sel.includes(+f.id);
-      return `<tr>
+      return `<tr${f.role === 'mine' ? ' style="background:var(--accent-soft)"' : ''}>
         <td style="width:34px"><input type="checkbox" aria-label="${esc(d.name)} karşılaştırmaya ekle" ${on ? 'checked' : ''} ${!on && selN >= 2 ? 'disabled' : ''} onchange="Oy.sel(${f.id})" style="width:17px;height:17px;accent-color:var(--accent)"></td>
         <td><a href="#/player/${f.id}"><b>${esc(d.name)}</b></a><div class="tag">${esc(d.club)}${d.by ? ' · ' + d.by : ''}</div></td>
         <td>${rolePill(f.role)}</td>
@@ -428,7 +428,7 @@
     const mcard = x => {
       if (x.err) return `<div class="card">${esc(x.f.name)} · <span class="l">veri alınamadı</span></div>`;
       const { f, d, w3, kl, last } = x, on = tk.sel.includes(+f.id);
-      return `<div class="card" style="padding:14px 16px;${on ? 'border-color:var(--accent)' : ''}">
+      return `<div class="card" style="padding:14px 16px;${f.role === 'mine' ? 'background:var(--accent-soft);' : ''}${on ? 'border-color:var(--accent)' : ''}">
         <div class="flex" style="flex-wrap:nowrap;align-items:flex-start"><a href="#/player/${f.id}" style="flex:1;min-width:0"><b>${esc(d.name)}</b><div class="tag">${esc(d.club)}${d.by ? ' · ' + d.by : ''}</div></a>
           <div style="text-align:right"><div class="rating">${M.intTR(d.adj)}</div><div class="tag">${delta(w3.delta)} · 3 ay</div></div></div>
         <div class="flex" style="margin-top:10px;flex-wrap:nowrap">${rolePill(f.role)}<span class="tag" style="flex:1">%${d.r.adj_pct != null ? Math.round(d.r.adj_pct) : '—'} yaşına göre · klasman ${kl ? M.intTR(kl.puan) : `<span data-oyik="${f.id}">…</span>`} · ${last ? M.dshort(last.date) : '—'}</span>
@@ -455,13 +455,12 @@
       ${settingsCard()}`);
     fillIkort();
   }
-  // settings: theme (incl. following the system), my player, clear the list
+  // settings: theme (incl. following the system), clear the list; Benim oyuncum is set from the ⋯ menu
   function settingsCard() {
     const mode = window.themeMode ? window.themeMode() : 'light';
     const F = store.follows;
     return `<h2 style="margin-top:22px">Ayarlar</h2><div class="card" style="display:flex;flex-direction:column;gap:16px">
       <div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><b>Tema</b><div class="an-groups" style="margin:0" role="radiogroup" aria-label="Tema">${[['light', 'Açık'], ['dark', 'Koyu'], ['system', 'Sistem']].map(([k, l]) => `<a href="javascript:Oy.setThemeMode('${k}')" role="radio" aria-checked="${mode === k}" class="${mode === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
-      <div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><b>Benim oyuncum</b><select onchange="Oy.store.setMine(this.value)" aria-label="Benim oyuncum">${F.map(f => `<option value="${f.id}" ${+f.id === +store.mine ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>
       <div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><span><b>Listeyi temizle</b><br><span class="tag">${F.length} oyuncu bu cihazdan silinir. Önce kodu kopyalayabilirsiniz.</span></span><button class="btn" onclick="Oy.clearAsk()">Temizle</button></div>
       <p class="tag" style="margin:0">Hesap yok, çerez yok. Takip listesi yalnızca bu cihazda saklanır; ekranda yalnızca doğum yılı gösterilir.</p></div>`;
   }
