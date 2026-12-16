@@ -45,12 +45,19 @@ class AiEndpoints(unittest.TestCase):
             d = dbcore_call(db, ["player", "1005"])
         out = run_node("require('./work/web/aiprompt.js');"
                        f"const d={json.dumps(d)};"
-                       "const a=buildProfilePrompt(1005,d), b=buildProfilePrompt(1005,d);"
-                       "process.stdout.write(JSON.stringify({a,same:a===b}))")
+                       "const a=buildProfilePrompt(1005,d,20802), b=buildProfilePrompt(1005,d,20802);"
+                       "const names=[d.player.name,...d.recentMatches.map(m=>m.opponentName),d.player.club_name].filter(Boolean);"
+                       "process.stdout.write(JSON.stringify({a,same:a===b,names}))")
         r = json.loads(out)
         self.assertTrue(r["same"])
-        for part in ("PLAYER 1005", "## KİMLİK", "## SON 20 TAMAMLANAN MAÇ", "**Hüküm**"):
+        # F-106: five fixed sections, A-00 labels, numbers only (no player/opponent/club names)
+        for part in ("## SEVİYE", "## RAKİP SEVİYESİNE GÖRE", "güven:", "**Gözlenen**", "**İstatistiksel bulgu**",
+                     "**Yorum**", "**Öneri**", "**Güven**"):
             self.assertIn(part, r["a"])
+        self.assertTrue(r["names"])
+        for n in r["names"]:
+            self.assertNotIn(n, r["a"])
+        self.assertNotIn("**Seviye**", r["a"])
 
 
 class Health(unittest.TestCase):

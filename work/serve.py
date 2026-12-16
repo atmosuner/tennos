@@ -15,6 +15,9 @@ Endpoints:
                                          days before ikort's start date)
     GET /api/cat_stats?ag=12&g=Erkek       Elo spread of a category's ranked players (profile gauge)
     GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
+    POST /api/ai/profile {"id": N}       local twin of the worker's /ai/profile: player route (local DB,
+                                         else the worker's /db/player), prompt from web/aiprompt.js (node),
+                                         Groq with the key in web/config.js (git-ignored), worker's MODEL
 Everything else is served from work/web/ (index.html is the SPA).
 """
 
@@ -402,6 +405,57 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self):
+        if urlparse(self.path).path != "/api/ai/profile":
+            self.send_json({"error": "not found"}, 404)
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            pid = int(json.loads(self.rfile.read(n) or b"{}").get("id") or 0)
+            if pid <= 0:
+                self.send_json({"error": {"message": "id required"}}, 400)
+                return
+            res = self.api_ai_profile(pid)
+            self.send_json(res, 502 if "error" in res else 200)
+        except Exception as e:  # noqa: BLE001 — surface the reason to the local UI
+            self.send_json({"error": {"message": str(e)}}, 502)
+
+    def api_ai_profile(self, pid):
+        import ssl
+        import subprocess
+        import urllib.request
+        ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+        work = Path(__file__).resolve().parent
+        worker_src = (work / "cloudflare-worker.js").read_text(encoding="utf-8")
+        model = re.search(r'const MODEL = "([^"]+)"', worker_src).group(1)
+        proxy = re.search(r"const AI_PROXY_URL='([^']+)'", (WEB_DIR / "index.html").read_text(encoding="utf-8")).group(1)
+        try:
+            conn = db()
+            try:
+                d = self.api_player(conn, pid)
+            finally:
+                conn.close()
+        except Exception:  # local DB older than the schema (e.g. no sets_json): use the live data
+            req = urllib.request.Request(f"{proxy}/db/player/{pid}", headers={"Origin": "http://localhost:8001", "User-Agent": "kortex-local"})
+            with urllib.request.urlopen(req, timeout=20, context=ctx) as r:
+                d = json.loads(r.read())
+        js = ("let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{require(process.argv[1]);"
+              "process.stdout.write(buildProfilePrompt(+process.argv[2],JSON.parse(s)));});")
+        prompt = subprocess.run(["node", "-e", js, str(WEB_DIR / "aiprompt.js"), str(pid)], input=json.dumps(d),
+                                capture_output=True, text=True, check=True, timeout=20).stdout
+        cfg = (WEB_DIR / "config.js").read_text(encoding="utf-8") if (WEB_DIR / "config.js").exists() else ""
+        key = re.search(r'GROQ_API_KEY\s*=\s*"([^"]+)"', cfg)
+        if not key:
+            return {"error": {"message": "work/web/config.js içinde GROQ_API_KEY yok"}}
+        body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
+                           "temperature": 0.3, "max_tokens": 1500, "reasoning_effort": "none"}).encode()
+        req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions", data=body, method="POST",
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + key.group(1),
+                                              "User-Agent": "kortex-local"})
+        with urllib.request.urlopen(req, timeout=60, context=ctx) as r:
+            out = json.loads(r.read())
+        return {"text": out["choices"][0]["message"]["content"], "prompt": prompt, "model": model, "cached": False}
 
     def do_GET(self):
         parsed = urlparse(self.path)

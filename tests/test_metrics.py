@@ -139,6 +139,20 @@ class Definitions(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node not installed")
+class AiPromptConf(unittest.TestCase):
+    """aiprompt.js (runs in the worker without metrics.js) mirrors the A-00 confidence rule."""
+
+    def test_same_as_kxm_conf(self):
+        ai = (WORK / "web" / "aiprompt.js").as_posix()
+        out = run_node(f"require({json.dumps(METRICS)});require({json.dumps(ai)});"
+                       "const K={yetersiz:'yetersiz veri',dusuk:'düşük',orta:'orta',yuksek:'yüksek'},bad=[];"
+                       "for(const n of [0,4,5,9,10,29,30,80])for(const rd of [null,60,86])"
+                       "{if(K[KxM.conf(n,rd).key]!==KxAiPrompt.confLabel(n,rd))bad.push([n,rd]);}"
+                       "process.stdout.write(JSON.stringify(bad))")
+        self.assertEqual(json.loads(out), [])
+
+
+@unittest.skipUnless(NODE, "node not installed")
 class FollowCode(unittest.TestCase):
     """Takip move code: short K2 form round-trips, links and the older KX1 form are read."""
 

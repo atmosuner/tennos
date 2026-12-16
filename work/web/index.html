@@ -669,9 +669,9 @@ syncPalBtns();
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-dayorder"></script>
-<script src="metrics.js?v=2026-12-16s"></script>
-<script src="oyuncum.js?v=2026-12-16s"></script>
-<script src="aiprompt.js?v=2026-12-15"></script>
+<script src="metrics.js?v=2026-12-16t"></script>
+<script src="oyuncum.js?v=2026-12-16v"></script>
+<script src="aiprompt.js?v=2026-12-16"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
 (function(){
@@ -1189,7 +1189,7 @@ function rankTable(rows, rankField){
         <td><a href="#/player/${p.player_id}" class="rk-name"><span class="rk-name2">${esc(nf)}</span>${nl?` <span class="rk-name2">${esc(nl)}</span>`:''}<span class="rk-club-inline muted">${esc(abv)}</span></a>${undef}</td>
         <td class="rk-dob muted" style="font-size:11px">${p.birth_year||'—'}</td>
         <td class="rk-cat" style="text-align:center"><div class="flex" style="justify-content:center">${ageGenderP(p.age_group,p.gender)}</div><div class="rk-cat-inline muted" style="font-size:.78em">${p.birth_year||''}</div></td>
-        <td class="rating" style="text-align:center" title="${p.adj_pct!=null?'yaşıtlarının (±6 ay) %'+p.adj_pct+'\'inden iyi':''}">${p.adj_rating!=null?Math.round(p.adj_rating):p.rating!=null?Math.round(p.rating):'<span class="muted">—</span>'}<div class="rk-pct-inline muted" style="font-size:.78em">${pct!=null?pct+'%':''}</div></td>
+        <td class="rating" style="text-align:center" title="${p.adj_pct!=null?'yaşıtlarının (±6 ay) '+KxM.pctAbl(p.adj_pct)+' iyi':''}">${p.adj_rating!=null?Math.round(p.adj_rating):p.rating!=null?Math.round(p.rating):'<span class="muted">—</span>'}<div class="rk-pct-inline muted" style="font-size:.78em">${pct!=null?pct+'%':''}</div></td>
         <td class="rk-peer" style="text-align:center;font-family:var(--font-mono);font-variant-numeric:tabular-nums">${p.rating!=null?Math.round(p.rating):'<span class="muted">—</span>'}</td>
         
         <td class="rk-pct" style="text-align:center">${pct!=null?pct+'%':'<span class="muted">—</span>'}</td>
@@ -1326,7 +1326,7 @@ function drawEloReport(){
       <div style="margin-left:auto;text-align:right">
         ${pr.adj_rating!=null?`<div class="elo-kick" style="letter-spacing:.12em">Elo</div>
         <div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(pr.adj_rating)}</div>
-        <div class="muted" style="font-size:12px;margin-top:4px">${pr.adj_pct!=null?`yaşıtlarının (±6 ay) %${pr.adj_pct}'inden iyi`:''}</div>
+        <div class="muted" style="font-size:12px;margin-top:4px">${pr.adj_pct!=null?`yaşıtlarının (±6 ay) ${KxM.pctAbl(pr.adj_pct)} iyi`:''}</div>
         <div class="muted" style="font-size:12px;margin-top:2px">${all.length} reytingli maç</div>`
         :`<div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(end)}</div>
         <div class="muted" style="font-size:12px;margin-top:4px">${pr.rating_rd!=null?'±'+Math.round(pr.rating_rd)+' belirsizlik · ':''}zirve ${Math.round(pr.peak_rating)} · ${all.length} reytingli maç</div>`}</div>
@@ -1334,7 +1334,7 @@ function drawEloReport(){
     <div class="elo-kpis">
       ${kpi(c3==null?'—':eloSg(c3),'Son 3 ay',c12==null?'':`12 ayda ${eloSg(c12)}`,c3==null?'':eloCls(c3))}
       ${kpi(pr.age_group_rank?'#'+pr.age_group_rank:'—','Sıra · '+(pr.age_group||'')+' yaş '+esc(pr.gender||''),pr.gender_rank?`${esc(pr.gender)} genel #${pr.gender_rank}`:'')}
-      ${kpi(pr.adj_pct!=null?'%'+pr.adj_pct:'—','Yaşıtlarına göre',pr.adj_pct!=null?`±6 ay yaşıtlarının %${pr.adj_pct}'inden iyi (${pr.adj_n} aktif oyuncu)`:'')}
+      ${kpi(pr.adj_pct!=null?'%'+pr.adj_pct:'—','Yaşıtlarına göre',pr.adj_pct!=null?`±6 ay yaşıtlarının ${KxM.pctAbl(pr.adj_pct)} iyi (${pr.adj_n} aktif oyuncu)`:'')}
       ${kpi(eloSg(w-expW,1),'Beklentiye göre',`${perLbl}: ${w} galibiyet, beklenen ${expW.toFixed(1).replace('.',',')}`,eloCls(w-expW))}
     </div>`;
   // ---- puan nereden geldi (tüm kariyer şelalesi)
@@ -1522,34 +1522,11 @@ async function player(id){
       const k=(s=>{const v=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s||'');return v?+v[3]*1e4+ +v[2]*100+ +v[1]:0;})(m.date); if(k>x.lastK){x.lastK=k;x.last=m.date;}});
     const all=Object.values(o).sort((a,b)=>b.n-a.n||b.lastK-a.lastK), rep=all.filter(x=>x.n>=2);
     return (rep.length?rep:all).slice(0,20);})();
-  // last 12 months (cards): played = completed; W.O./retirements don't count toward W-L
+  // last 12 months (status strip confidence): played = completed; W.O./retirements don't count
   const pfDay=s=>{const x=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s||'');return x?Date.UTC(+x[3],x[2]-1,+x[1])/864e5:null;};
   const pfToday=Math.floor(Date.now()/864e5);
   const last12=allMatches.filter(m=>{const v=pfDay(m.date);return v!=null&&v>pfToday-365;});
-  const m12=last12.length, w12=last12.filter(m=>m.resultType==='completed'&&m.won).length,
-    l12=last12.filter(m=>m.resultType==='completed'&&!m.won).length, n12=w12+l12,
-    pct12=n12?Math.round(w12/n12*100):0, nOther=Math.max(0,d.totalMatches-(wins+losses));
-  // last tournament (card): matches of the most recent tournament, its outcome and Elo change
-  const lastT=(()=>{
-    const m0=allMatches[0]; if(!m0) return null;
-    const key=m0.tournamentId||m0.tournamentName, tm=allMatches.filter(m=>(m.tournamentId||m.tournamentName)===key);
-    const days=tm.map(m=>pfDay(m.date)).filter(v=>v!=null), first=Math.min(...days), last=Math.max(...days);
-    const w=tm.filter(m=>m.won).length, l=tm.length-w, top=tm[0], st=top.stage||'';
-    // Weekend (performance-group) tournaments: "Final" is the final day's group round (every
-    // group G1..Gn has its own), not a championship match — show the group instead.
-    const weekend=tm.some(m=>m.stage==='Haftasonu Grup')||/Haftasonu/.test(m0.tournamentName||'');
-    const grp=(/G(\d+)/.exec(top.matchCode||'')||[])[1];
-    let res;
-    if(weekend) res=(st==='Final'?'Final günü':'Grup maçları')+(grp?' · grup '+grp:'');
-    else if((d.lastFinals||[]).some(f=>f.winnerId===+id)) res='🏆 Şampiyon';
-    else if((d.lastFinals||[]).some(f=>f.loserId===+id)) res='Finalist';
-    else if(st==='Ana Tablo'||st==='Eleme'||st==='Teselli'){
-      const rd=[...new Set(tm.filter(m=>m.stage===st).map(m=>pfDay(m.date)))].sort((a,b)=>a-b).indexOf(pfDay(top.date))+1;
-      res=`${st} ${rd}. tur${top.won?'':' · elendi'}`;}
-    else if(st==='Haftasonu Grup') res='Grup maçları';
-    else res='';
-    return {id:m0.tournamentId,name:m0.tournamentName||'—',first,last,w,l,res,date:first===last?top.date:`${tm[tm.length-1].date} – ${top.date}`};
-  })();
+  const n12=last12.filter(m=>m.resultType==='completed').length;
   const years=[...new Set(allMatches.map(m=>(m.date||'').split('.')[2]).filter(Boolean))].sort((a,b)=>b-a);
   const ageGroups=[...new Set(allMatches.map(m=>m.ageGroup).filter(Boolean))].sort((a,b)=>a-b);
 
@@ -1699,7 +1676,7 @@ async function player(id){
           ${r&&r.adj_rating!=null?`
           <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089" title="Gerçek seviye: kazanma ihtimalleri bu sayıyla hesaplanır">ELO REYTİNG</div>
           <div class="bigrating">${Math.round(r.adj_rating)}</div>
-          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${r.adj_pct!=null?`yaşıtlarının (±6 ay) %${r.adj_pct}'inden iyi`:''}${r.rating_rd!=null?`${r.adj_pct!=null?' · ':''}±${Math.round(r.rating_rd)}`:''}</div>
+          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${r.adj_pct!=null?`yaşıtlarının (±6 ay) ${KxM.pctAbl(r.adj_pct)} iyi`:''}${r.rating_rd!=null?`${r.adj_pct!=null?' · ':''}±${Math.round(r.rating_rd)}`:''}</div>
 `:`
           <div style="font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#7c8089">ELO REYTİNG</div>
           <div class="bigrating">${r?Math.round(r.rating):'—'}${r&&r.rating_rd!=null?`<span style="font-size:.38em;font-weight:600;color:#9aa0aa;margin-left:6px" title="Belirsizlik: az maç veya uzun ara varsa büyür">±${Math.round(r.rating_rd)}</span>`:''}</div>
@@ -1711,23 +1688,19 @@ async function player(id){
         </div>
       </div>
     </div>
-    <div class="cards">
-      <div class="card"${r&&r.age_group_rank==null?' title="Son 12 ayda maç yok — sıralamaya girmiyor"':''}>
-        <div class="v">${r&&r.age_group_rank!=null?'#'+r.age_group_rank:'—'}</div>
-        <div class="l">${r&&r.age_group_rank==null?'Sıra · pasif':(r&&r.age_group?r.age_group+' Yaş ':'')+(r&&r.gender?esc(r.gender)+' ':'')+'Sıra'}</div>
-        <div class="cs">${r&&r.age_group_rank==null?(r&&r.last_match_date?'son maç '+r.last_match_date+' · son 12 ayda maç yok':'—'):r&&r.gender_rank!=null?`${esc(r.gender||'')} genel <b>#${r.gender_rank}</b>`:''}</div>${r&&r.age_group_rank!=null?'<div id="rkGauge" class="rk-g"></div>':''}</div>
-      <div class="card">
-        <div class="v">%${pct}</div>
-        <div class="l">Kazanma · kariyer ${wins}-${losses}</div>
-        <div class="cs">${n12?`son 12 ay <b>%${pct12}</b> · ${w12}-${l12} ${pct12>pct?`<span class="up" title="kariyer ortalamasının üstünde">▲ ${pct12-pct}</span>`:pct12<pct?`<span class="dn" title="kariyer ortalamasının altında">▼ ${pct-pct12}</span>`:'<span class="muted">=</span>'}`:'son 12 ayda oynanan maç yok'}</div></div>
-      <div class="card"${nOther?` title="W.O. (hükmen) ve yarıda kalan maçlar kazanma oranına ve Elo'ya sayılmaz"`:''}>
-        <div class="v">${d.totalMatches}</div>
-        <div class="l">Toplam Maç</div>
-        <div class="cs">${wins+losses} oynanan${nOther?` · ${nOther} W.O./yarıda`:''}<br>son 12 ayda <b>${m12}</b> maç</div></div>
-      ${lastT?`<div class="card" onclick="location.hash='#/tournament/${lastT.id}'" title="Turnuvaya git">
-        <div class="v" style="color:${lastT.w>lastT.l?'var(--win)':lastT.w<lastT.l?'var(--loss)':'var(--dim)'}">${lastT.w}G ${lastT.l}M</div>
-        <div class="l">Son turnuva${lastT.res?' · '+esc(lastT.res):''}</div>
-        <div class="cs"><b>${esc(lastT.name)}</b><br>${esc(lastT.date)}<span id="lastTElo"></span></div></div>`:''}
+    <div class="cards" id="pfStrip">
+      ${(()=>{ // F-104 tile 1: level for age (adj_pct) + Elo rank in the category with the gauge
+        const cf=window.KxM?KxM.conf(n12,r&&r.rating_rd,r&&r.age_group_rank!=null):null;
+        const has=r&&r.adj_pct!=null;
+        return `<div class="card">
+        <div class="v">${has?'%'+Math.round(r.adj_pct):'—'}</div>
+        <div class="l">Yaşına göre seviye <a href="#/sozluk?k=seviye" class="oy-help" title="Bu ne demek?" aria-label="Sözlük: yaşına göre seviye">?</a></div>
+        <div class="cs">${has?`Aynı cinsiyetten, ±6 ay içinde doğmuş oyuncuların ${KxM.pctAbl(Math.round(r.adj_pct))} iyi.`:'Yeterli veri yok: yaş havuzu ya da doğum yılı eksik.'}
+          ${r&&r.age_group_rank!=null?`<br>${r.age_group?r.age_group+' yaş ':''}${esc((r.gender||'').toLowerCase())} Elo sırası <b>#${r.age_group_rank}</b>`:r&&r.last_match_date?'<br>Son 12 ayda maç yok, sıralamada değil.':''}
+          ${cf?`<br><span class="tag">son 12 ay ${n12} maç · ${cf.label.toLowerCase()}</span>`:''}</div>${r&&r.age_group_rank!=null?'<div id="rkGauge" class="rk-g"></div>':''}</div>`;})()}
+      <div class="card" data-st="elo"><div class="v"><span class="oy-skel" style="display:inline-block;width:80px;height:28px"></span></div><div class="l">Elo · son 3 ay</div></div>
+      <div class="card" data-st="resmi"><div class="v"><span class="oy-skel" style="display:inline-block;width:80px;height:28px"></span></div><div class="l">Resmi sıralama</div></div>
+      <div class="card" data-st="form"><div class="v"><span class="oy-skel" style="display:inline-block;width:80px;height:28px"></span></div><div class="l">Form · son 10 maç</div></div>
     </div>
     <div id="oyExtra"></div>
     <div class="card" style="padding:20px 22px;margin-bottom:14px">
@@ -1779,9 +1752,6 @@ async function player(id){
     if(o) $('#mOppX').onclick=()=>setOpp(null);
     upd(); showView('m');};
   $('#mOpps').onclick=e=>{const tr=e.target.closest('tr[data-oid]'); if(tr) setOpp({id:tr.dataset.oid,name:tr.dataset.oname});};
-  if(lastT){const es=eloSeries(), inT=es.pts.filter(p=>p.x>=lastT.first&&p.x<=lastT.last);
-    if(inT.length&&inT[0].before!=null){const dv=inT[inT.length-1].y-inT[0].before, el=document.getElementById('lastTElo');
-      if(el) el.innerHTML=` · ${es.adj?'Elo':'güç'} <b class="${dv>=0?'up':'dn'}">${dv>=0?'+':''}${Math.round(dv)}</b>`;}}
   // rank card gauge: where the player's Elo sits in their category (min · median · top 10 · max)
   if(r&&r.age_group_rank!=null&&r.age_group&&r.gender) api('/cat_stats'+qs({ag:r.age_group,g:r.gender})).then(c=>{
     const el=document.getElementById('rkGauge'), me=eloOf(r); if(!el||!c||!c.n||me==null||c.max<=c.min) return;
@@ -1822,18 +1792,18 @@ async function player(id){
   window._currentAiPrompt=aiPrompt;
   window._currentPlayerId=id;
 
-  const cached=(() => { try{ const s=localStorage.getItem('ai_analysis_'+id); return s?JSON.parse(s):null; } catch(e){ return null; } })();
+  const cached=(() => { try{ const s=localStorage.getItem('ai_analysis2_'+id); return s?JSON.parse(s):null; } catch(e){ return null; } })();
   const cachedHtml=cached?renderAiResponse(cached.response):'';
   const cachedMeta=cached?`<span class="tag" style="margin-left:8px">${new Date(cached.ts).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'})}</span>`:'';
 
   const aiCard=document.createElement('div');
   aiCard.className='card';
-  aiCard.style.cssText='padding:0;margin-bottom:14px;overflow:hidden;display:none';
+  aiCard.style.cssText='padding:0;margin-bottom:14px;overflow:hidden';
   aiCard.innerHTML=`
     <details style="padding:0">
       <summary style="list-style:none;padding:16px 22px;cursor:pointer;display:flex;align-items:center;gap:10px;user-select:none">
         <span style="font-size:17px;font-weight:700;font-family:var(--font-disp)">AI Değerlendirmesi</span>
-        <span class="pill" style="font-size:11px;font-weight:500;background:var(--accent-soft);color:var(--accent-ink)">Groq · Llama 3.3</span>
+        <span class="pill" style="font-size:11px;font-weight:500;background:var(--accent-soft);color:var(--accent-ink)">Groq · yalnızca sayılardan</span>
         ${cachedMeta}
         <span class="toggle-arrow" style="margin-left:auto">▾</span>
       </summary>
@@ -1944,7 +1914,9 @@ async function analyzeWithGemini(){
   res.innerHTML='<p class="muted">Groq yanıt veriyor…</p>';
   try{
     // The worker builds the same prompt from D1 (aiprompt.js); only the player id is sent.
-    const resp=await fetch(AI_PROXY_URL+'/ai/profile',{
+    // Locally serve.py mirrors /ai/profile (same aiprompt.js, Groq key from config.js).
+    const local=location.hostname==='localhost'||location.hostname==='127.0.0.1';
+    const resp=await fetch(local?'/api/ai/profile':AI_PROXY_URL+'/ai/profile',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({id:+window._currentPlayerId})
@@ -1952,9 +1924,9 @@ async function analyzeWithGemini(){
     if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err.error?.message||resp.statusText);}
     const data=await resp.json();
     const text=data.text||'Yanıt alınamadı.';
-    try{ localStorage.setItem('ai_analysis_'+window._currentPlayerId, JSON.stringify({ts:Date.now(),response:text})); }catch(e){}
+    try{ localStorage.setItem('ai_analysis2_'+window._currentPlayerId, JSON.stringify({ts:Date.now(),response:text})); }catch(e){}
     window._lastAiResponse=text;
-    res.innerHTML=renderAiResponse(text);
+    res.innerHTML=renderAiResponse(text)+aiProfileCheck(text,data.prompt||window._currentAiPrompt||'');
     // update header date
     const meta=document.querySelector('#ai-analyze-btn')?.closest('.card')?.querySelector('h2 .tag');
     if(meta) meta.textContent=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'});
@@ -1966,6 +1938,16 @@ async function analyzeWithGemini(){
   }
 }
 
+// F-106 guards: numbers not in the prompt (cmpAiCheck) and the five fixed sections
+function aiProfileCheck(text,prompt){
+  // facts only: Öneri holds targets (new numbers by design); list markers (1. 2.) are not facts
+  const facts=text.split(/\*\*\s*Öneri/i)[0].replace(/^\s*\d+\.\s/gm,'');
+  const bad=cmpAiCheck(facts,prompt);
+  const miss=((window.KxAiPrompt&&KxAiPrompt.SECTIONS)||[]).filter(h=>!new RegExp('\\*\\*\\s*'+h,'i').test(text));
+  return `<p class="muted" style="font-size:11.5px;margin:8px 0 0">YZ metni yalnızca yukarıdaki promptun sayılarından yazıldı (ad, teknik veri yok); ifadeler hatalı olabilir.</p>`+
+    (bad.length?`<p style="font-size:12px;color:var(--loss);margin:4px 0 0">Dikkat: metinde verilerde olmayan sayı var (${bad.slice(0,6).map(esc).join(', ')}); bu kısımlara güvenmeyin.</p>`:'')+
+    (miss.length?`<p style="font-size:12px;color:var(--loss);margin:4px 0 0">Eksik bölüm: ${miss.map(esc).join(', ')}.</p>`:'');
+}
 function renderAiResponse(text){
   window._lastAiResponse=text;
   const html=text
@@ -1974,7 +1956,7 @@ function renderAiResponse(text){
     .replace(/^### (.+)$/gm,'<h4 style="margin:12px 0 4px;color:var(--accent-ink)">$1</h4>')
     .replace(/^## (.+)$/gm,'<h3 style="margin:14px 0 6px;color:var(--txt)">$1</h3>')
     .replace(/^# (.+)$/gm,'<h2 style="margin:16px 0 8px">$1</h2>')
-    .replace(/^- (.+)$/gm,'<li style="margin:2px 0">$1</li>')
+    .replace(/^[-*] (.+)$/gm,'<li style="margin:2px 0">$1</li>')
     .replace(/\n/g,'<br>');
   return `<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button id="ai-copy-btn" onclick="copyAiResponse(this)" style="background:var(--panel2);border:1px solid var(--line);padding:5px 12px;border-radius:8px;font-size:12px;cursor:pointer;color:var(--dim)">Kopyala</button></div><div style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:16px;font-size:14px;line-height:1.75;color:var(--txt)">${html}</div>`;
 }
@@ -2744,7 +2726,7 @@ function cmpAnalysisHtml(a,b,nA,nB,ea,eb,mu,cm){
     const k=Object.entries(o.adj||{}).filter(([x,v])=>L[x]&&v).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1]))[0];
     t1+=`<p>Yalnızca Elo farkı ${fA} için ${pc(pElo)} derdi; Analiz bunu ${pc(p)} yapıyor${k?`, en çok <b>${L[k[0]]}</b> yüzünden (${k[1]>0?fA:fB} lehine)`:''}.</p>`;}
   if(A.by&&B.by&&A.by!==B.by){const old=A.by<B.by?fA:fB, yd=Math.abs(A.by-B.by);
-    t1+=`<p>${old} ${yd} yaş büyük; Elo yaşla birlikte artar (yılda ~120 puan), yani farkın bir kısmı yaştan gelir. ${A.pct!=null&&B.pct!=null?` Yaşına göre: ${fA} yaşıtlarının %${A.pct}'inden, ${fB} %${B.pct}'inden iyi.`:A.pct!=null?` ${fA} yaşıtlarının %${A.pct}'inden iyi.`:B.pct!=null?` ${fB} yaşıtlarının %${B.pct}'inden iyi.`:''}</p>`;}
+    t1+=`<p>${old} ${yd} yaş büyük; Elo yaşla birlikte artar (yılda ~120 puan), yani farkın bir kısmı yaştan gelir. ${A.pct!=null&&B.pct!=null?` Yaşına göre: ${fA} yaşıtlarının ${KxM.pctAbl(A.pct)}, ${fB} ${KxM.pctAbl(B.pct)} iyi.`:A.pct!=null?` ${fA} yaşıtlarının ${KxM.pctAbl(A.pct)} iyi.`:B.pct!=null?` ${fB} yaşıtlarının ${KxM.pctAbl(B.pct)} iyi.`:''}</p>`;}
   else if(A.pct!=null&&B.pct!=null) t1+=`<p>Yaşıtlarına göre (±6 ay): ${fA} %${A.pct}, ${fB} %${B.pct}.</p>`;
   P('Bugün',t1);
   // --- 2. G-M
@@ -3322,7 +3304,7 @@ function anFieldCards(S){
   let pctTxt='';
   if(f.base&&f.base.length>=5&&f.mean!=null){
     const pct=Math.round(100*f.base.filter(x=>x<f.mean).length/f.base.length);
-    pctTxt=`<span title="Son 1 yılın ${f.base.length} adet ${f.ag} yaş ${esc(f.gd.toLowerCase())} turnuvasıyla kıyas">Son 1 yılın ${f.ag} yaş sahalarının %${pct}'inden güçlü</span>`;
+    pctTxt=`<span title="Son 1 yılın ${f.base.length} adet ${f.ag} yaş ${esc(f.gd.toLowerCase())} turnuvasıyla kıyas">Son 1 yılın ${f.ag} yaş sahalarının ${KxM.pctAbl(pct)} güçlü</span>`;
   }
   const diff=f.mean!=null&&P.matches?P.ratingNow-f.mean:null;
   const field=`<div class="card"><div class="tag">Saha gücü · ilk 16 ort.</div>
