@@ -1268,7 +1268,7 @@ class Handler(BaseHTTPRequestHandler):
             qt = lambda f: v[math.floor((n - 1) * f)]
             med = v[n >> 1] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
             ages.append({"age": a, "n": n, "min": js_round(v[0]), "p25": js_round(qt(.25)), "median": js_round(med),
-                         "p75": js_round(qt(.75)), "max": js_round(v[-1])})
+                         "p75": js_round(qt(.75)), "max": js_round(v[-1]), "vals": [js_round(x) for x in v]})
         return {"cohort": by, "gender": g, "n": len(ids), "ages": ages}
 
     def api_field_strength(self, conn, q):

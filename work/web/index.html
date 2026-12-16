@@ -512,6 +512,10 @@
   .eb-mel{fill:none;stroke:var(--accent);stroke-width:2.5}
   .eb-med2{fill:var(--accent);stroke:var(--panel);stroke-width:2}
   .eb-lbl{font-family:var(--font-mono);font-size:11.5px;font-weight:700;fill:var(--txt)}
+  .eb-h4{margin:14px 0 2px;font-size:13.5px}
+  .eb-rk{display:grid;gap:2px;max-width:720px}
+  .eb-rk>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .eb-rk>div:last-child{border-bottom:0}
   .eb-k{display:inline-block;width:18px;vertical-align:middle}
   .eb-kb{height:9px;background:var(--accent-soft);border-radius:2px}
   .eb-kl{border-top:2px dashed var(--dim)}
@@ -1345,6 +1349,9 @@ async function eloBench(pr,all){
   const g1=gap(myAge), g0=gap(myAge-1);
   const gt=g=>g>=0?`${M_int(g)} puan önünde`:`${M_int(-g)} puan gerisinde`;
   const gapTxt=g1==null?'':`${myAge} yaşında ortancanın <b>${gt(g1)}</b>${g0!=null?`; ${myAge-1} yaşında ${gt(g0)}`:''}.`;
+  // "kaçıncı olurdu": the player's Elo at each age placed among the best 20's values at that age
+  const rk=A.filter(a=>mine[a.age]!=null&&a.vals).map(a=>{const r=1+a.vals.filter(v=>v>Math.round(mine[a.age])).length;
+    return `<div><b>${a.age} yaş${a.age===myAge?' <span class="muted" style="font-weight:400">(bu yıl)</span>':''}</b><span>${r>a.n?`${a.n} oyuncunun hepsinin altında`:`${a.n} oyuncu içinde <b>${r}.</b>`}</span></div>`;});
   // line chart: x = age, y = Elo; band = middle half of the best 20, line = their median, dots = the player
   // drawn at the box's own width so the 11px labels stay readable on phones
   const W=Math.max(300,Math.min(720,(el.clientWidth||640)-40)),H=W<500?230:270,L=46,R=24,T=16,Bm=34, a0=A[0].age, a1=A[A.length-1].age;
@@ -1371,7 +1378,10 @@ async function eloBench(pr,all){
       <li><b style="color:var(--accent)">●</b> ${who}; bu yılın değeri şimdiye kadarki.</li>
       ${gapTxt?`<li>${gapTxt}</li>`:''}
     </ul>
-    ${svg}</div>`;
+    ${svg}
+    ${rk.length?`<h4 class="eb-h4">En iyi ${B.n} arasında kaçıncı olurdu?</h4>
+      <p class="sub" style="margin:0 0 6px">${who} o yaştaki Elo'suyla, bu oyuncuların aynı yaştaki Elo'ları arasına konsa:</p>
+      <div class="eb-rk">${rk.join('')}</div>`:''}</div>`;
 }
 function setEloPeriod(p){if(eloRpt){eloRpt.period=p;drawEloReport();}}
 function drawEloReport(){
