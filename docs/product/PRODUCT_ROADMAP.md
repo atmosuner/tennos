@@ -1,6 +1,7 @@
 # Tennos — Product Roadmap
 
-Status: PROPOSED, 15 Dec 2026. Features: [PRODUCT_FEATURE_CATALOG.md](PRODUCT_FEATURE_CATALOG.md).
+Status: PROPOSED, 15 Dec 2026; what is built so far (16 Dec 2026) is listed at the top of
+[PRODUCT_FEATURE_CATALOG.md](PRODUCT_FEATURE_CATALOG.md). Features: [PRODUCT_FEATURE_CATALOG.md](PRODUCT_FEATURE_CATALOG.md).
 Metrics: [PRODUCT_METRICS.md](PRODUCT_METRICS.md). The roadmap has no calendar dates: scope is
 given as complexity (S/M/L/XL). The owner sets the sequence and dates after approving it.
 

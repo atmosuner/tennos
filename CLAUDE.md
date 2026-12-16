@@ -18,7 +18,7 @@ match-level data. **Python standard library only**; JS has no build step.
 | Scrapers, pipeline order, daily refresh, manual consolation matches, club resolution, birth-date scrape | `docs/PIPELINE.md` |
 | Tables, match_id, sets_json, web/D1 DBs, schema contract | `docs/DATA_MODEL.md` |
 | Elo, ranks, Analiz model, Elo raporu, every backtest decision | `docs/ELO_MODEL.md` |
-| Screens (rankings, profile, compare, Analiz, tournament), theming, tooltips | `docs/UI.md` |
+| Screens (rankings, profile, Oyuncum/Takip, Sözlük, compare, Analiz, tournament), theming, tooltips | `docs/UI.md` |
 | Groq features, prompt/model governance | `docs/AI_ANALYSIS.md` |
 | CI, Pages/worker/D1 deploy, **backups and restore**, monitoring, "when you change X" | `docs/DEPLOYMENT.md` |
 | Birth-date privacy, secrets, worker exposure | `docs/SECURITY.md` |

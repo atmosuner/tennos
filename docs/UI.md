@@ -69,8 +69,10 @@ last visit).
   `recentMatches`. Tapping a row switches to Maçlar filtered to that opponent (chip with
   Karşılaştır and ✕); ⇄ opens the compare screen.
 - **Takip** (`#/takip`): table (cards below 980px) sorted by Elo, roles, 3-month change,
-  klasman, last match; pick two to compare (head-to-head and common opponents); ⋯ menu to change
-  the role or unfollow (with undo).
+  klasman, last match; Benim oyuncum's row/card is tinted (`--accent-soft`); pick two to compare
+  (head-to-head and common opponents); ⋯ menu to change the role or unfollow (with undo).
+  "Başka cihaza taşı": Link paylaş · Kodu kopyala · Kod gir (see Follow list above). No settings
+  card; the theme is the sidebar light/dark toggle.
 - **Klasman:** 12/14 yaş list first, else `KLASMAN_GENEL` (8–10 yaş). The rank, and the points of
   players on no list in our data, come from the player's İ-KORT profile (`/ikort/{id}/klasman`,
   cached a day).
@@ -81,8 +83,6 @@ last visit).
   yaşına göre seviye, klasman, kazanma olasılığı, beklenen vs gerçek, sürpriz, sahadaki sıra,
   rakip seviyesi, kademe, tie-break, güven). Small "?" links next to profile headings open it.
   The texts follow `ELO_MODEL.md` and `metrics.js`; update them when a definition changes.
-- **Benim oyuncum** is set from a Takip row's ⋯ menu; its row/card has the `--accent-soft`
-  background. There is no settings card: the theme stays the sidebar light/dark toggle.
 - **Gelişim period in the address:** `#/player/{id}?p=6|12` (3 is the default), set with
   `history.replaceState` so the route doesn't re-run.
 - **Skeleton** placeholders in `#oyExtra` while it loads.
