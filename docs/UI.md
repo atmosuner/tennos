@@ -220,6 +220,12 @@ Per event: `championId/Name` and `finalistId/Name` (`DATA_MODEL.md`). Each match
 - Desktop has a 4-swatch row; mobile has a tap-to-cycle button (`cyclePalette`).
 - Logos are in `work/web/logos/*.svg` on a white chip.
 
+**Polish rules.** Link previews come from the `<head>` meta tags (description, Open Graph,
+`twitter:card`) and `work/web/og.png` (1200×630). Keep the global `:focus-visible` ring; no
+inline `outline:none`. Nothing scrolls sideways at 360 px (grid tracks use `minmax(0,1fr)`).
+Text is at least 11 px. Full-height layout uses `100svh` (with a `100vh` fallback). Shadows
+are tinted with the palette, not black. `.btn` labels do not wrap.
+
 **Tooltips.** One pattern app-wide. Write plain `title="…"` (or `data-tip`); a delegated
 handler moves it to `data-tip` and shows the `.tt` bubble. Never add another tooltip style.
 Chart.js uses `chartTip({...})`.
