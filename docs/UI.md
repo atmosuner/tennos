@@ -86,6 +86,12 @@ pre-match expectations), and the klasman change (no simulation). Without a playe
 played, or with `&klasik=1`, the previous tournament page is shown. The pre-tournament
 Analiz (`#/analysis`, leak-free `asof`) is unchanged.
 
+**Klasman source.** `klasmanOf` takes the 12/14 yaş list (own age group first); players with
+neither (8–10 yaş) fall back to `KLASMAN_GENEL`, shown without a list label. The genel list is
+incomplete in our data, so its rank — and the points of players on no list at all — come from
+the player's İ-KORT profile (`K.ikortKlasman`, worker `/ikort/{id}/klasman`, cached a day). Takip
+fills those cells after drawing; status tiles show "İ-KORT sırası" / "İ-KORT profilinden".
+
 **Name spelling.** İ-KORT names are upper case and often typed with a plain `I` where Turkish
 needs `İ` (NEHIR). `KxM.titleTR` would turn that into "Nehır". On boot the core DB's player and
 club names are counted per word (`KxM.nameFixMap`): if the spelling with `İ` at some `I`

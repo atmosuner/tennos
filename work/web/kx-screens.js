@@ -26,13 +26,25 @@
   }
   const tTitle = n => String(n || '').replace(/\s*Turnuvası\s*$/i, '');
   // klasman tile data: last list row of the player's own list type
+  // 12/14 yaş lists first (own age group preferred); younger players (8–10 yaş) only have the
+  // İ-KORT genel klasman list. tag/short/tagl are the labels; src says where the rank comes from.
   function klasmanOf(d) {
-    const rows = (d.p.klasmanHistory || []).filter(r => r.type === 'KLASMAN_12' || r.type === 'KLASMAN_14');
-    if (!rows.length) return null;
-    const want = d.ag >= 13 ? 'KLASMAN_14' : 'KLASMAN_12';
-    const own = rows.filter(r => r.type === want);
-    const last = (own.length ? own : rows)[(own.length ? own : rows).length - 1];
-    return { type: last.type, ag: last.type === 'KLASMAN_14' ? 14 : 12, year: last.year, week: last.week, puan: last.puan };
+    const H = d.p.klasmanHistory || [];
+    const rows = H.filter(r => r.type === 'KLASMAN_12' || r.type === 'KLASMAN_14');
+    let last;
+    if (rows.length) {
+      const want = d.ag >= 13 ? 'KLASMAN_14' : 'KLASMAN_12';
+      const own = rows.filter(r => r.type === want), L = own.length ? own : rows;
+      last = L[L.length - 1];
+    } else {
+      const g = H.filter(r => r.type === 'KLASMAN_GENEL');
+      if (!g.length) return null;
+      last = g[g.length - 1];
+    }
+    const genel = last.type === 'KLASMAN_GENEL', ag = genel ? null : last.type === 'KLASMAN_14' ? 14 : 12;
+    return { type: last.type, ag, genel, year: last.year, week: last.week, puan: last.puan,
+      short: genel ? '' : String(ag), tag: genel ? '' : ag + ' YAŞ', tagl: genel ? '' : ag + ' yaş',
+      src: genel ? 'İ-KORT sırası' : 'hesaplanan, resmi değil' };
   }
   // the snapshot shown as "Son ziyaretinizden beri": data day of the previous visit
   function visitWindow(id, d) {
@@ -96,8 +108,8 @@
     const deltaTxt = (w, m) => w.delta == null ? `Son ${m} ayda maç yok.` : `Son ${m} ayda ${M.intTR(Math.abs(w.delta))} puan ${w.delta >= 0 ? 'arttı' : 'azaldı'} (${w.n} maç). Kariyer zirvesi ${M.intTR(peak)}.`;
     const arrow = v => v == null ? '' : `<span style="font-size:18px" class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '▲' : '▼'} ${M.intTR(Math.abs(v))}</span>`;
     const snapNote = vw.snap && vw.snap.pct != null && pct != null ? `Yaşına göre seviye ${M.pctTR(vw.snap.pct)} → ${M.pctTR(pct)}.` : 'Yaşına göre seviye değişimi için önceki anlık görüntü yok.';
-    const klTile = kl ? K.tile({ label: `RESMİ KLASMAN · ${kl.ag} YAŞ`, value: M.intTR(kl.puan), unit: 'puan', meaning: `<span id="kxKr">Sıra <b class="num">…</b></span> <span class="calc">hesaplanan, resmi değil</span>` })
-      : K.tile({ label: 'RESMİ KLASMAN', value: 'Liste yok', none: true, meaning: 'İ-KORT klasman listeleri yalnızca 12 ve 14 yaş için yayınlanıyor.' });
+    const klTile = kl ? K.tile({ label: `RESMİ KLASMAN${kl.tag ? ' · ' + kl.tag : ''}`, value: M.intTR(kl.puan), unit: 'puan', meaning: `<span id="kxKr">Sıra <b class="num">…</b></span> <span class="calc">${kl.src}</span>` })
+      : K.tile({ label: 'RESMİ KLASMAN', value: '<span class="kxKv">—</span>', none: true, meaning: '<span class="kxKm">İ-KORT\'tan alınıyor…</span>' });
     const per = home.per || '3';
     const P = { 3: W3, 6: W6, 12: W12 }[per];
     const gelisimM = gelisimCard(P, +per, rd, id);
@@ -170,7 +182,7 @@
     ${!mine && K.store.mine ? `<div class="inset" style="display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:13px">Özet görünümü</span><button class="btn2 sm" onclick="KX.pick(${K.store.mine})">Benim oyuncuma dön</button></div>` : ''}
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
       <a class="tile" href="#/player/${id}" style="padding:12px;gap:4px"><span class="lbl">ELO</span><span class="kpi" style="font-size:22px">${M.intTR(d.adj)}</span><span class="small ${K.deltaCls(W3.delta)}" style="font-weight:600">${W3.delta == null ? '—' : (W3.delta >= 0 ? '▲ ' : '▼ ') + M.intTR(Math.abs(W3.delta)) + ' · 3 ay'}</span></a>
-      <div class="tile" style="padding:12px;gap:4px"><span class="lbl">${kl ? 'KLASMAN · ' + kl.ag : 'KLASMAN'}</span><span class="kpi" style="font-size:22px">${kl ? M.intTR(kl.puan) + ' puan' : '—'}</span><span class="small muted" id="kxKrM">${kl ? '# … · hesaplanan' : 'liste yok'}</span></div>
+      <div class="tile" style="padding:12px;gap:4px"><span class="lbl">${kl && kl.short ? 'KLASMAN · ' + kl.short : 'KLASMAN'}</span><span class="kpi" style="font-size:22px">${kl ? M.intTR(kl.puan) + ' puan' : '<span class="kxKv">—</span>'}</span><span class="small muted" id="kxKrM">${kl ? '# … · ' + (kl.genel ? 'İ-KORT' : 'hesaplanan') : '<span class="kxKm">İ-KORT…</span>'}</span></div>
       <div class="tile" style="padding:12px;gap:4px"><span class="lbl">FORM · 10</span><span class="kpi" style="font-size:22px">${fm.w}G ${fm.l}M</span><span class="small ${fm.xa >= 0 ? 'pos' : 'neg'}" style="font-weight:600">${M.sgn(fm.xa, 1)} beklenen</span></div>
     </div>
     <section class="card" style="gap:10px">
@@ -192,11 +204,7 @@
     </div>
   </div>
 </div>`);
-    if (kl) K.klasmanRank(kl.type, kl.year, kl.week, d.gender, kl.puan).then(r => {
-      const a = document.getElementById('kxKr'), b = document.getElementById('kxKrM');
-      if (a) a.innerHTML = r && r.rank ? `Sıra <b class="num">#${r.rank}</b> / ${M.intTR(r.total)}` : 'Sıra —';
-      if (b) b.textContent = r && r.rank ? `#${r.rank} · hesaplanan` : 'sıra — · hesaplanan';
-    });
+    fillKlasmanRank(d, kl);
     peers.then(P => {
       const el = document.getElementById('kxPeers'); if (!el || !live(s)) return;
       if (!P || P.error) { el.innerHTML = `<div class="hd"><h2 class="h2">Seviyemdekiler</h2><span class="faz">FAZ 2</span></div><p class="muted small">Seviye listesi için Elo gerekli.</p>`; return; }
@@ -377,7 +385,17 @@
     tk.L = L; tk.sel = tk.sel.filter(id => K.store.isFollowed(id));
     drawTakip();
   }
-  function drawTakip() {
+  // klasman of players with no list in our data: ask their İ-KORT profile (cached a day)
+  function fillIk() {
+    document.querySelectorAll('[data-kxik]').forEach(el => {
+      K.ikortKlasman(+el.dataset.kxik).then(k => {
+        el.removeAttribute('data-kxik');
+        el.innerHTML = k && k.puan != null ? M.intTR(k.puan) : '—';
+      });
+    });
+  }
+  function drawTakip() { drawTakip0(); fillIk(); }
+  function drawTakip0() {
     const L = tk.L || [], ok = L.filter(x => !x.err);
     const team = L.filter(x => x.f.role !== 'other').length;
     const rows = L.filter(x => tk.filter === 'all' || x.f.role !== 'other').sort((a, b) => (b.d ? b.d.adj : -1) - (a.d ? a.d.adj : -1));
@@ -394,19 +412,19 @@
         <td class="r num"><b>${M.intTR(d.adj)}</b></td>
         <td class="num ${K.deltaCls(w3.delta)}" style="font-weight:600">${w3.delta == null ? '—' : (w3.delta >= 0 ? '▲ ' : '▼ ') + M.intTR(Math.abs(w3.delta))} <span class="muted" style="font-weight:400">· ${w3.n} maç</span></td>
         <td class="r num">${M.pctTR(d.r.adj_pct)}</td>
-        <td class="r num">${kl ? M.intTR(kl.puan) : '—'}</td>
+        <td class="r num">${kl ? M.intTR(kl.puan) : `<span data-kxik="${f.id}">…</span>`}</td>
         <td class="r num">${last ? M.dshort(last.date) : '—'}</td>
         <td class="r"><button class="icbtn" aria-label="${esc(f.name)} seçenekleri" onclick="KXS.tkMenu(${f.id})">${K.icon('more', 18)}</button></td></tr>`;
     };
     const card = x => {
       if (x.err) return `<div class="card">${esc(x.f.name)} ${K.errBox('Veri alınamadı.', 'route()')}</div>`;
-      const { f, d, w3, last } = x, on = tk.sel.includes(+f.id);
+      const { f, d, w3, kl, last } = x, on = tk.sel.includes(+f.id);
       return `<section class="card" style="gap:12px;${on ? 'border:2px solid var(--text)' : ''}">
         <div style="display:flex;gap:12px;align-items:center">${K.av(d.name, f.role === 'mine', 'lg')}
           <a href="#/player/${f.id}" style="flex:1;min-width:0;color:inherit;text-decoration:none"><div style="font-weight:700;font-size:17px">${esc(d.name)} ${roleTag(f.role)}</div><div class="small muted">${esc(d.club.split(' ')[0])} · ${d.by || ''}</div></a>
           <div style="text-align:right"><div class="kpi" style="font-size:22px">${M.intTR(d.adj)}</div><div class="small ${K.deltaCls(w3.delta)}" style="font-weight:600">${w3.delta == null ? '—' : (w3.delta >= 0 ? '▲ ' : '▼ ') + M.intTR(Math.abs(w3.delta)) + ' · 3 ay'}</div></div></div>
         <div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--hair);padding-top:12px">
-          <span class="small t2" style="flex:1">Yaşına göre ${M.pctTR(d.r.adj_pct)} · son maç ${last ? M.dshort(last.date) : '—'}</span>
+          <span class="small t2" style="flex:1">Yaşına göre ${M.pctTR(d.r.adj_pct)} · klasman ${kl ? M.intTR(kl.puan) : `<span data-kxik="${f.id}">…</span>`} · son maç ${last ? M.dshort(last.date) : '—'}</span>
           <button class="icbtn" aria-label="Seçenekler" onclick="KXS.tkMenu(${f.id})">${K.icon('more', 18)}</button>
           <button class="${on ? 'btn' : 'btn2'} sm" aria-pressed="${on}" ${!on && selN >= 2 ? 'disabled' : ''} onclick="KXS.tkSel(${f.id})">${on ? '✓ Seçildi' : 'Karşılaştır'}</button></div></section>`;
     };
@@ -560,22 +578,34 @@
     if (mobile) return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
       <div class="tile dark" style="padding:14px;gap:4px"><span class="lbl" style="color:#9AA7B8">YAŞINA GÖRE</span><span class="kpi" style="font-size:30px;color:#F4F5F0">${M.pctTR(pct)}</span><span class="small" style="color:var(--lime);font-weight:600">${pc.label} · ${M.intTR(d.r.adj_n)} yaşıt</span></div>
       <div class="tile" style="padding:14px;gap:4px"><span class="lbl">ELO</span><span class="kpi" style="font-size:30px">${M.intTR(d.adj)}</span><span class="small ${K.deltaCls(W3.delta)}" style="font-weight:600">${W3.delta == null ? '—' : (W3.delta >= 0 ? '▲ ' : '▼ ') + M.intTR(Math.abs(W3.delta)) + ' · 3 ay'}</span></div>
-      <div class="tile" style="padding:14px;gap:4px"><span class="lbl">${kl ? 'KLASMAN · ' + kl.ag + ' YAŞ' : 'KLASMAN'}</span><span class="kpi" style="font-size:30px">${kl ? M.intTR(kl.puan) + ' puan' : '—'}</span><span class="small muted kxKrM">${kl ? '# … · hesaplanan' : 'liste yok'}</span></div>
+      <div class="tile" style="padding:14px;gap:4px"><span class="lbl">${kl && kl.tag ? 'KLASMAN · ' + kl.tag : 'KLASMAN'}</span><span class="kpi" style="font-size:30px">${kl ? M.intTR(kl.puan) + ' puan' : '<span class="kxKv">—</span>'}</span><span class="small muted kxKrM">${kl ? '# … · ' + (kl.genel ? 'İ-KORT' : 'hesaplanan') : '<span class="kxKm">İ-KORT…</span>'}</span></div>
       <div class="tile" style="padding:14px;gap:4px"><span class="lbl">FORM · SON 10</span><span class="kpi" style="font-size:30px">${fm.w}G ${fm.l}M</span><span class="small ${fm.xa >= 0 ? 'pos' : 'neg'}" style="font-weight:600">${M.sgn(fm.xa, 1)} beklenen</span></div></div>`;
     const arrow = v => v == null ? '' : `<span style="font-size:18px" class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '▲' : '▼'} ${M.intTR(Math.abs(v))}</span>`;
     return `<section aria-label="Durum" class="grid-auto">
       ${K.tile({ label: 'YAŞINA GÖRE SEVİYE', confc: pc, dark: true, value: M.pctTR(pct), meaning: `<div class="bar lime" style="margin:0 0 10px"><i style="width:${pct || 0}%"></i></div>${pct != null ? `±6 ay içinde doğmuş ${M.intTR(d.r.adj_n)} oyuncunun ${M.pctAbl(pct)} iyi.` : 'Yaşıt karşılaştırması için yeterli veri yok.'}` })}
       ${K.tile({ label: 'ELO', confc: K.confOf(W3.n, rd, active), value: `${M.intTR(d.adj)} ${arrow(W3.delta)}`, meaning: W3.delta == null ? 'Son 3 ayda maç yok.' : `Son 3 ayda ${M.intTR(Math.abs(W3.delta))} puan ${W3.delta >= 0 ? 'arttı' : 'azaldı'} (${W3.n} maç). Kariyer zirvesi ${M.intTR(peak)}.` })}
-      ${kl ? K.tile({ label: `RESMİ KLASMAN · ${kl.ag} YAŞ`, value: M.intTR(kl.puan), unit: 'puan', meaning: `<span class="kxKr">Sıra <b class="num">…</b></span> <span class="calc">hesaplanan, resmi değil</span>` })
-        : K.tile({ label: 'RESMİ KLASMAN', value: 'Liste yok', none: true, meaning: 'İ-KORT klasman listeleri yalnızca 12 ve 14 yaş için yayınlanıyor.' })}
+      ${kl ? K.tile({ label: `RESMİ KLASMAN${kl.tag ? ' · ' + kl.tag : ''}`, value: M.intTR(kl.puan), unit: 'puan', meaning: `<span class="kxKr">Sıra <b class="num">…</b></span> <span class="calc">${kl.src}</span>` })
+        : K.tile({ label: 'RESMİ KLASMAN', value: '<span class="kxKv">—</span>', none: true, meaning: '<span class="kxKm">İ-KORT\'tan alınıyor…</span>' })}
       ${K.tile({ label: 'FORM · SON 10 MAÇ', confc: K.confOf(fm.n, rd, active), value: `${fm.w}G ${fm.l}M`, meaning: `${K.formRow(fm.list)}<div style="margin-top:8px">Beklenenin <b>${M.decTR(Math.abs(fm.xa))}</b> galibiyet ${fm.xa >= 0 ? 'üstünde' : 'altında'}.</div>` })}
     </section>`;
   }
+  // rank under the klasman tiles: computed from the 12/14 list (klasman_rank); the genel list
+  // isn't complete in our data, so its rank — and the points of players with no list at all —
+  // come from the player's İ-KORT profile (K.ikortKlasman, cached a day).
   function fillKlasmanRank(d, kl) {
-    if (!kl) return;
-    K.klasmanRank(kl.type, kl.year, kl.week, d.gender, kl.puan).then(r => {
-      document.querySelectorAll('.kxKr,#kxKr').forEach(a => { a.innerHTML = r && r.rank ? `Sıra <b class="num">#${r.rank}</b> / ${M.intTR(r.total)}` : 'Sıra —'; });
-      document.querySelectorAll('.kxKrM,#kxKrM').forEach(b => { b.textContent = r && r.rank ? `#${r.rank} · hesaplanan` : 'sıra — · hesaplanan'; });
+    const put = (r, txt, small) => {
+      document.querySelectorAll('.kxKr,#kxKr').forEach(a => { a.innerHTML = txt; });
+      document.querySelectorAll('.kxKrM,#kxKrM').forEach(b => { b.textContent = small; });
+    };
+    if (kl && !kl.genel) {
+      K.klasmanRank(kl.type, kl.year, kl.week, d.gender, kl.puan).then(r => put(r, r && r.rank ? `Sıra <b class="num">#${r.rank}</b> / ${M.intTR(r.total)}` : 'Sıra —', r && r.rank ? `#${r.rank} · hesaplanan` : 'sıra — · hesaplanan'));
+      return;
+    }
+    K.ikortKlasman(d.id).then(k => {
+      if (kl) { put(k, k && k.sira ? `Sıra <b class="num">#${M.intTR(k.sira)}</b>` : 'Sıra —', k && k.sira ? `#${M.intTR(k.sira)} · İ-KORT` : 'sıra — · İ-KORT'); return; }
+      const has = k && k.puan != null;
+      document.querySelectorAll('.kxKv').forEach(v => { v.innerHTML = has ? M.intTR(k.puan) + ' puan' : 'Liste yok'; });
+      document.querySelectorAll('.kxKm').forEach(m => { m.innerHTML = has ? `İ-KORT profilinden${k.sira ? ` · sıra #${M.intTR(k.sira)}` : ''}` : 'İ-KORT\'ta klasman puanı yok.'; });
     });
   }
   // rule-based assessment: every number comes from the windows above; no technique talk
@@ -644,8 +674,8 @@
     let kNote = '';
     if (ks) {
       const vals = []; ks.pts.forEach(p => { if (p.v != null && vals[vals.length - 1] !== p.v) vals.push(p.v); });
-      kNote = vals.length > 1 ? `Klasman puanı (${ks.kl.ag} yaş listesi) 12 ayda ${vals.map(v => M.intTR(v)).join(' → ')}; Elo aynı dönemde ${M.sgn(W12.delta)}. Puan katılımla birikir, Elo kimi yendiğini ölçer.`
-        : `Klasman puanı (${ks.kl.ag} yaş listesi) ${M.intTR(ks.kl.puan)}; Elo 12 ayda ${M.sgn(W12.delta)}. Puan katılımla birikir, Elo kimi yendiğini ölçer.`;
+      kNote = vals.length > 1 ? `Klasman puanı (${ks.kl.tagl ? ks.kl.tagl + ' listesi' : 'İ-KORT listesi'}) 12 ayda ${vals.map(v => M.intTR(v)).join(' → ')}; Elo aynı dönemde ${M.sgn(W12.delta)}. Puan katılımla birikir, Elo kimi yendiğini ölçer.`
+        : `Klasman puanı (${ks.kl.tagl ? ks.kl.tagl + ' listesi' : 'İ-KORT listesi'}) ${M.intTR(ks.kl.puan)}; Elo 12 ayda ${M.sgn(W12.delta)}. Puan katılımla birikir, Elo kimi yendiğini ölçer.`;
     }
     const chart = `<section class="card p24" style="gap:12px"><div class="hd"><h2 class="h2">Gerçek seviye ve resmi puan</h2>
         <div style="display:flex;gap:6px"><span class="chipb on" style="height:32px;cursor:default">● Elo</span>${ks ? `<button class="chipb" style="height:32px${showK ? ';border-color:var(--info);color:var(--info)' : ''}" aria-pressed="${!!showK}" onclick="KXS.prK()">+ Klasman puanı</button>` : ''}</div></div>
@@ -928,7 +958,7 @@
     const rows = [
       row('Elo', A.adj, B.adj, M.intTR, `${M.intTR(Math.abs(diff))} fark`),
       row('Yaşına göre', A.r.adj_pct, B.r.adj_pct, M.pctTR, A.by === B.by ? 'Aynı doğum yılı' : 'Kendi yaş havuzunda'),
-      sameK ? row(`Klasman puanı · ${ka.ag}`, ka.puan, kb.puan, M.intTR, 'Puan ≠ seviye') : `<tr><td><b>Klasman puanı</b></td><td class="r num">${ka ? M.intTR(ka.puan) + ' (' + ka.ag + ')' : '—'}</td><td class="r num">${kb ? M.intTR(kb.puan) + ' (' + kb.ag + ')' : '—'}</td><td class="small muted d-only">Farklı listeler</td></tr>`,
+      sameK ? row(`Klasman puanı${ka.tagl ? ' · ' + ka.tagl : ''}`, ka.puan, kb.puan, M.intTR, 'Puan ≠ seviye') : `<tr><td><b>Klasman puanı</b></td><td class="r num">${ka ? M.intTR(ka.puan) + (ka.tagl ? ' (' + ka.tagl + ')' : '') : '—'}</td><td class="r num">${kb ? M.intTR(kb.puan) + (kb.tagl ? ' (' + kb.tagl + ')' : '') : '—'}</td><td class="small muted d-only">Farklı listeler</td></tr>`,
       row('Elo · 12 ay', wa.delta, wb.delta, M.sgn, `Yaş artışı ~${M.drift(12)}`),
       row('Beklenen vs gerçek', wa.n >= 5 ? wa.xa : null, wb.n >= 5 ? wb.xa : null, v => v == null ? '—' : M.sgn(v, 1), K.confOf(Math.min(wa.n, wb.n)).label),
       `<tr><td><b>G–M · 12 ay</b></td><td class="r num">${wa.w}–${wa.l}</td><td class="r num">${wb.w}–${wb.l}</td><td class="small muted d-only">${Math.abs(wa.w / (wa.n || 1) - wb.w / (wb.n || 1)) < .08 ? 'Benzer oran' : ''}</td></tr>`,
@@ -1226,13 +1256,13 @@
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
         <div class="inset"><span class="lbl">YAŞINA GÖRE</span><div class="kpi" style="font-size:26px">${M.pctTR(d.r.adj_pct)}</div><span class="small muted">${M.intTR(d.r.adj_n)} yaşıt · ${K.confOf(d.r.matches, d.r.rating_rd).label.toLocaleLowerCase('tr')}</span></div>
         <div class="inset"><span class="lbl">ELO</span><div class="kpi" style="font-size:26px">${M.intTR(d.adj)}</div><span class="small muted">kariyer zirvesi ${M.intTR(Math.max(d.r.peak_rating || 0, d.adj))}</span></div>
-        <div class="inset"><span class="lbl">KLASMAN${kl ? ' ' + kl.ag : ''}</span><div class="kpi" style="font-size:26px">${kl ? M.intTR(kl.puan) : '—'}</div><span class="small muted kxKr">${kl ? 'puan' : 'liste yok'}</span></div>
+        <div class="inset"><span class="lbl">KLASMAN${kl && kl.short ? ' ' + kl.short : ''}</span><div class="kpi" style="font-size:26px">${kl ? M.intTR(kl.puan) : '—'}</div><span class="small muted kxKr">${kl ? 'puan' : 'liste yok'}</span></div>
         <div class="inset"><span class="lbl">BU DÖNEM</span><div class="kpi" style="font-size:26px">${w}G ${P.length - w}M</div><span class="small muted">${P.length} maç · ${tours} turnuva</span></div></div>
       <h2 class="h2">Önceki aydan beri</h2>
       <table class="t"><thead><tr><th>Ölçüt</th><th class="r">${fd(from)}</th><th class="r">${fd(d.today)}</th><th class="r">Değişim</th></tr></thead><tbody>
         <tr><td>Elo</td><td class="r num">${M.intTR(elo0)}</td><td class="r num">${M.intTR(d.adj)}</td><td class="r num ${K.deltaCls(Math.round(d.adj - (elo0 || d.adj)))}">${elo0 == null ? '—' : M.sgn(d.adj - elo0)}</td></tr>
         <tr><td>Yaşına göre seviye</td><td class="r num">${snap && snap.pct != null ? M.pctTR(snap.pct) : 'kayıt yok'}</td><td class="r num">${M.pctTR(d.r.adj_pct)}</td><td class="r">${snap && snap.pct != null ? M.sgn(d.r.adj_pct - snap.pct) : 'ilk rapor'}</td></tr>
-        ${kl ? `<tr><td>Klasman puanı · ${kl.ag} yaş</td><td class="r num">${k0 ? M.intTR(k0.v) : '—'}</td><td class="r num">${M.intTR(kl.puan)}</td><td class="r num">${k0 ? M.sgn(kl.puan - k0.v) : '—'}</td></tr>` : ''}</tbody></table>
+        ${kl ? `<tr><td>Klasman puanı${kl.tagl ? ' · ' + kl.tagl : ''}</td><td class="r num">${k0 ? M.intTR(k0.v) : '—'}</td><td class="r num">${M.intTR(kl.puan)}</td><td class="r num">${k0 ? M.sgn(kl.puan - k0.v) : '—'}</td></tr>` : ''}</tbody></table>
       <h2 class="h2">Önemli sonuçlar</h2>
       <p style="margin:0;line-height:1.6">${up.length ? `${up.length === 1 ? 'Bir' : up.length} sürpriz galibiyet: ${up.map(g => `${esc(M.titleTR(g.oname))}'a ${esc(M.scoreTxt(g.score))} (maç öncesi olasılık %${Math.round(g.exp * 100)}, ${esc(K.tShort(g))})`).join('; ')}.` : 'Bu dönemde sürpriz galibiyet yok.'} ${P.length ? `Dönemde ${P.length} maçta beklenen ${M.decTR(P.reduce((a, g) => a + g.exp, 0))} galibiyete karşı ${w} galibiyet alındı.` : 'Bu dönemde maç yok.'}</p>
       <h2 class="h2">Dönemin maçları</h2>
@@ -1308,9 +1338,9 @@
     let d; try { d = await K.player(id); } catch (e) { if (live(s)) set(band + K.errBox('Oyuncu verisi alınamadı.', 'route()')); return; }
     if (!live(s)) return;
     const kl = klasmanOf(d), first = esc(d.name.split(' ')[0]);
-    const hd = header(`${esc(d.name.toLocaleUpperCase('tr'))} · KLASMAN ${kl ? kl.ag : 12} YAŞ`, 'Sıralama simülatörü', '');
+    const hd = header(`${esc(d.name.toLocaleUpperCase('tr'))} · KLASMAN ${kl && kl.tag ? kl.tag : '12 YAŞ'}`, 'Sıralama simülatörü', '');
     if (!kl) { set(band + hd + K.empty('Klasman puanı yok', `${first} için 12 yaş klasman listesinde puan bulunmuyor.`)); return; }
-    if (kl.type !== 'KLASMAN_12') { set(band + hd + K.empty('Tablo doğrulanmadı', '14 yaş puan tablosu henüz yayınlanan listelerle doğrulanmadı; simülatör şimdilik yalnızca 12 yaş için çalışır.')); return; }
+    if (kl.type !== 'KLASMAN_12') { set(band + hd + K.empty('Tablo doğrulanmadı', kl.genel ? 'Simülatör şimdilik yalnızca 12 yaş klasman listesi için çalışır; bu oyuncunun puanı genel klasmanda.' : '14 yaş puan tablosu henüz yayınlanan listelerle doğrulanmadı; simülatör şimdilik yalnızca 12 yaş için çalışır.')); return; }
     let det = null; try { det = simDetail(await simFetch(id)); } catch (e) { det = null; }
     if (!live(s)) return;
     const C = det ? det.filter(x => x.counted) : null, cPts = C ? C.map(x => x.pts) : [];

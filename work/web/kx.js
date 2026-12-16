@@ -106,6 +106,27 @@
   function clubName(n) { return M.titleTR(n || '').replace(/\bSk\b/g, 'SK'); }
   // computed klasman rank (A-11). The worker learns the route only after the next deploy:
   // a failure here never switches the rest of the app to the local DB, the tile shows "—".
+  // official klasman points/rank from the player's İ-KORT profile page (worker /ikort/{id}/klasman,
+  // serve.py /api/ikort locally). Used when our lists have nothing for the player. Cached a day.
+  function ikortKlasman(id) {
+    const k = 'kxik:' + id;
+    try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.ts < 864e5) return Promise.resolve(c.v); } catch (e) { }
+    if (cache[k]) return cache[k];
+    return cache[k] = (async () => {
+      let v = null;
+      try {
+        const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        const base = local ? '/api' : (typeof AI_PROXY_URL !== 'undefined' ? AI_PROXY_URL : '');
+        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
+        const j = await fetch(`${base}/ikort/${+id}/klasman`, { signal: ctl.signal }).then(r => r.json());
+        clearTimeout(tm);
+        if (j && !j.error && j.summary) v = { puan: j.summary.puan, sira: j.summary.sira };
+      } catch (e) { v = null; }
+      if (v) try { localStorage.setItem(k, JSON.stringify({ ts: Date.now(), v })); } catch (e) { }
+      else delete cache[k];
+      return v;
+    })();
+  }
   async function klasmanRank(type, year, week, gender, points) {
     const k = ['kr', type, year, week, gender, points].join('|');
     if (k in cache) return cache[k];
@@ -301,7 +322,7 @@
   function rerender() { if (window.route) window.route(); }
 
   window.KX = {
-    M, esc, icon, I, store, player, klasmanRank, today, meta, clubName, conf, cpill, confOf, av, tile, formRow, matchRow, tShort, seg, tabs,
+    M, esc, icon, I, store, player, klasmanRank, ikortKlasman, today, meta, clubName, conf, cpill, confOf, av, tile, formRow, matchRow, tShort, seg, tabs,
     empty, errBox, skelTiles, skelCard, future, yorum, obs, bandRow, lineChart, seriesXL, monthLbl, sheet, closeSheet, toast, shell,
     moreSheet, switcher, pick, rerender, deltaCls, cache,
   };
