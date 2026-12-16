@@ -141,11 +141,12 @@
   }
 
   // ---------- match line (classic .matchline) ----------
-  function matchLine(g) {
+  function matchLine(g, withP) {
     return `<div class="matchline" style="padding:8px 0;gap:8px">
       <span class="badge ${g.won ? 'WF' : 'LF'}" style="flex-shrink:0;min-width:22px;text-align:center">${g.won ? 'G' : 'M'}</span>
       <span class="ml-stage" style="color:var(--dim);font-size:11px;min-width:80px;flex-shrink:0">${esc(M.stageTR(g.stage) || '—')}</span>
       <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><a href="#/player/${g.opp}">${esc(g.oname)}</a>${g.orb != null ? ` <span class="muted" style="font-family:var(--font-mono);font-size:12px">${Math.round(g.orb)}</span>` : ''}${g.upset ? ' <span class="an-chip pos">sürpriz</span>' : ''}</span>
+      ${withP && g.exp != null ? `<span title="Maç öncesi kazanma olasılığı (Elo)" style="flex-shrink:0;width:38px;text-align:right;font-family:var(--font-mono);font-size:12px;color:var(--dim)">%${Math.round(g.exp * 100)}</span>` : ''}
       <span class="score" style="flex-shrink:0">${esc(M.scoreTxt(g.score))}</span>
       <span style="flex-shrink:0;width:44px;text-align:right;font-family:var(--font-mono);font-weight:700" class="${g.delta >= 0 ? 'w' : 'l'}">${M.sgn(g.delta)}</span>
     </div>`;
@@ -188,7 +189,15 @@
     const sw = shown.filter(g => g.won).length;
     const dg = { n: shown.length, w: sw, l: shown.length - sw, elo: last.ra - shown[0].rb, upsets: shown.filter(g => g.upset).length };
     const recent = shown.slice().reverse();
+    const texp = shown.reduce((a, g) => a + (g.exp || 0), 0);
     const b = W.bands, dr = M.drift(per);
+    // by tournament level and by score shape (metrics.js windowStats)
+    const TIER = [['Haftasonu', 'Haftasonu'], ['Kat.2', 'Kategori 2'], ['Kat.1', 'Kategori 1'], ['Süper/MTB/TŞ', 'MTB / Süper / TŞ'], ['Diğer', 'Diğer']];
+    const tierRows = TIER.filter(([k]) => W.tiers[k]).map(([k, l]) => { const [w, lo, de] = W.tiers[k];
+      return `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo} <span class="muted">(${w + lo})</span></td><td class="score ${de >= 0 ? 'w' : 'l'}" style="text-align:right">${M.sgn(de)}</td></tr>`; }).join('');
+    const cn = W.close[0] + W.close[1], dn = W.domw + W.doml;
+    const shapeRow = (l, w, lo, n) => `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo} <span class="muted">(${n})</span></td><td class="score" style="text-align:right">${n >= 5 ? '%' + Math.round(100 * w / n) : '—'}</td></tr>`;
+    const sub = t => `<div class="tag" style="margin:14px 0 6px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">${t}</div>`;
     const note = W.delta == null ? 'Bu dönemde maç yok.' : `Yaş artışı ${per} ayda ~${dr} Elo getirir; ${M.sgn(W.delta)} ${W.delta > dr * 1.5 ? 'bunun belirgin şekilde üstünde.' : W.delta >= dr * .5 ? 'yaş artışına yakın.' : 'yaş artışının altında; rakip seviyesi ve maç sayısıyla birlikte okuyun.'}`;
     const sinceTitle = `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">${esc(last.tname || '')} · ${M.dshort(shown[0].date)}${shown[0].date !== last.date ? '–' + M.dshort(last.date) : ''}</span>`;
     el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
@@ -198,8 +207,11 @@
           <div><div class="rating">${dg.n}</div><div class="tag">maç · ${dg.w}G ${dg.l}M</div></div>
           <div><div class="rating ${dg.elo >= 0 ? 'w' : 'l'}">${M.sgn(dg.elo)}</div><div class="tag">Elo</div></div>
           <div><div class="rating">${dg.upsets}</div><div class="tag">sürpriz galibiyet</div></div>
+          <div><div class="rating">${dg.w}<span class="muted" style="font-size:15px"> / ${M.decTR(texp)}</span></div><div class="tag">galibiyet / beklenen</div></div>
         </div>
-        <div style="margin-top:10px">${recent.slice(0, 8).map(matchLine).join('')}</div>
+        <div id="oyField" class="tag" style="margin-top:10px;line-height:1.5"></div>
+        <div style="margin-top:6px">${recent.slice(0, 8).map(g => matchLine(g, true)).join('')}</div>
+        <p class="tag" style="margin:6px 0 0">%: maç öncesi kazanma olasılığı (maç günündeki Elo'lara göre).${recent.length > 8 ? ` +${recent.length - 8} maç daha · aşağıdaki Maçlar bölümünde.` : ''}</p>
         ${recent.length > 8 ? `<p class="tag" style="margin:6px 0 0">+${recent.length - 8} maç daha · aşağıdaki Maçlar bölümünde</p>` : ''}
       </div>
       <div class="card" style="flex:2 1 300px;min-width:0;padding:20px 22px">
@@ -208,9 +220,36 @@
         <div class="flex" style="align-items:baseline;gap:10px"><span class="rating ${W.delta == null ? '' : W.delta >= 0 ? 'w' : 'l'}" style="font-size:28px">${M.sgn(W.delta)}</span><span class="tag">Elo · ${W.n} maç · ${W.w}G ${W.l}M</span> ${confChip(M.conf(W.n, rd))}</div>
         <div class="matchline"><span>Beklenen vs gerçek</span><b style="margin-left:auto">${W.n >= 5 ? M.sgn(W.xa, 1) + ' galibiyet' : 'Yetersiz veri'}</b></div>
         <div class="tag" style="margin:10px 0 6px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">Rakip seviyesine göre (maç başı Elo, ±80)</div>
-        <table style="font-size:13px"><tbody>${bandRow('Kendinden güçlü', b.g[0], b.g[1])}${bandRow('Denk', b.d[0], b.d[1])}${bandRow('Zayıf', b.z[0], b.z[1])}</tbody></table>
+        <table style="font-size:13px;width:100%;display:table"><tbody>${bandRow('Kendinden güçlü', b.g[0], b.g[1])}${bandRow('Denk', b.d[0], b.d[1])}${bandRow('Zayıf', b.z[0], b.z[1])}</tbody></table>
+        ${tierRows ? `${sub('Turnuva kademesine göre')}<table style="font-size:13px;width:100%;display:table"><thead><tr><th>Kademe</th><th style="text-align:right">G–M</th><th style="text-align:right">Elo</th></tr></thead><tbody>${tierRows}</tbody></table>` : ''}
+        ${cn + dn ? `${sub('Maç tipine göre')}<table style="font-size:13px;width:100%;display:table"><tbody>${shapeRow('Uzayan', W.close[0], W.close[1], cn)}${shapeRow('Net', W.domw, W.doml, dn)}</tbody></table>
+        <p class="tag" style="margin:6px 0 0">Uzayan: 3. set, maç tie-break'i ya da tek oyun farkla biten set. Net: iki sette de en az 3 oyun fark. Skor özelliğidir.</p>` : ''}
         <div class="ca-note" style="margin-top:12px"><p>${note}</p></div>
       </div></div>`;
+    fieldInfo(s, id, last.tid, shown);
+  }
+  // where the player stood in the tournament's field (Elo going into each player's first match
+  // of the event), and the eleme outcome; one /tournament call (dbcore route)
+  async function fieldInfo(s, pid, tid, mine) {
+    let T; try { T = await api('/tournament/' + tid); } catch (e) { return; }
+    const el = document.getElementById('oyField'); if (!live(s) || !el || !T || T.error) return;
+    const ms = T.matches || [], ev = (ms.find(m => +m.winnerId === pid || +m.loserId === pid) || {}).event;
+    const dk = m => M.dayOf(m.date) || 0, start = {};
+    ms.filter(m => m.event === ev && m.resultType === 'completed').sort((a, b) => dk(a) - dk(b)).forEach(m => {
+      [[m.winnerId, m.winnerRating], [m.loserId, m.loserRating]].forEach(([p, r]) => { if (r != null && !(p in start)) start[p] = r; });
+    });
+    const F = Object.entries(start).map(([p, r]) => ({ p: +p, r })).sort((a, b) => b.r - a.r), n = F.length;
+    if (n < 3) return;
+    const rank = F.findIndex(x => x.p === pid) + 1, rs = F.map(x => x.r).sort((a, b) => a - b);
+    const med = n % 2 ? rs[n >> 1] : (rs[n / 2 - 1] + rs[n / 2]) / 2;
+    const el2 = mine.filter(g => g.stage === 'Eleme'), qual = el2.length && mine.some(g => g.stage !== 'Eleme');
+    const pq = el2.reduce((a, g) => a * (g.exp || 0), 1);
+    const lastG = mine[mine.length - 1];
+    const parts = [`<b>${n}</b> oyunculu sahaya Elo ile <b>${rank || '—'}.</b> sıradan girdi (saha medyanı ${M.intTR(med)})`];
+    if (qual) parts.push(`elemeden çıktı: ${el2.length} eleme maçının hepsini kazanma olasılığı <b>%${pq < .01 ? M.decTR(pq * 100) : Math.round(pq * 100)}</b> idi`);
+    const LOC = { 'Ana Tablo': 'ana tabloda', 'Eleme': 'elemede', 'Haftasonu Grup': 'grupta', 'Final': 'final grubunda', 'Teselli': 'teselli tablosunda' };
+    parts.push(`${LOC[lastG.stage] || 'turnuvada'} ${esc(lastG.oname)}${lastG.orb != null ? ` (${Math.round(lastG.orb)})` : ''} ile oynadığı son maçı ${lastG.won ? 'kazandı' : 'kaybetti'}`);
+    el.innerHTML = parts.join('; ') + '.';
   }
   function setPer(m) { per = +m; if (curId) profileExtra(curId); }
 

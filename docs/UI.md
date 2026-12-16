@@ -32,10 +32,17 @@ last visit).
   `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and
   stays highlighted on my player's tabs; with nothing chosen it shows the first-visit search.
   Özet (`#/`) is first in the menu and stays the home page.
-- **Profile extras** (`Oy.profileExtra`, into `#oyExtra` above Son Form Bandı): "Son turnuva" (the
-  last tournament's matches, Elo change from before its first to after its last match, upsets;
-  no per-visit tracking) and "Gelişim" 3/6/12 ay (Elo change vs the age expectation, expected vs actual
-  wins, results by opponent level).
+- **Profile extras** (`Oy.profileExtra`, into `#oyExtra` above Son Form Bandı):
+  - **Son turnuva:** the last tournament's matches with the pre-match win probability (`expected`
+    from `/elo_report`), Elo change (before its first to after its last match), upsets, wins vs
+    expected. One `/tournament/{tid}` call (`fieldInfo`) adds a sentence: field size and the
+    player's Elo rank in their event (each entrant's Elo going into their first completed match),
+    field median, the chance of winning every eleme match when the player came through eleme,
+    and the last match. No per-visit tracking.
+  - **Gelişim 3/6/12 ay:** Elo change vs the age expectation, expected vs actual wins, opponent
+    bands (±80), **by tournament level** (Haftasonu / Kat. 2 / Kat. 1 / MTB-Süper-TŞ: G–M and Elo
+    from matches) and **by match shape** (uzayan: 3 sets, a match tie-break or a set decided by
+    one game; net: straight sets, each by ≥3 games), all from `KxM.windowStats`.
 - **Profile sections closed by default:** Sezonlar, Klasman Puan Dökümü and Maçlar are
   `<details>`. The profile has no Elo chart (the Elo raporu tab has "Reyting
   yolculuğu"); the old Elo + klasman Chart.js card was removed, so the klasman trend line is gone.
