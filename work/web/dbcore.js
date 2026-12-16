@@ -381,6 +381,17 @@ function makeDbCore(db) {
       out.sort((x,y)=>x.p-y.p);
       return {player:{...me,...muSummary(ha,today),ratingNow:Math.round(muRatingNow(ha,me.birth_year,today)),asof:am?asof:null},opponents:out};
     },
+    // Computed klasman rank (A-11): position of `points` in one weekly list (same type and
+    // gender) = players with more points + 1. Labelled "hesaplanan" in the UI; not the
+    // official İ-KORT rank. Mirrored by serve.py api_klasman_rank.
+    async klasman_rank(q){
+      const type=String(q.type||''),year=+q.year,week=+q.week,gender=String(q.gender||''),pts=+q.points;
+      if(!type||!year||!week||!gender||!Number.isFinite(pts)) return {error:'bad params'};
+      const r=await one(`SELECT count(*) total, coalesce(sum(k.puan>?),0) above FROM klasman_puan k JOIN players p ON p.player_id=k.player_id
+        WHERE k.year=? AND k.week=? AND k.type=? AND p.gender=?`,[pts,year,week,type,gender]);
+      const total=r?r.total:0;
+      return {type,year,week,gender,points:pts,total,rank:total?r.above+1:null};
+    },
   };
 }
 // path + query -> endpoint call (same routing for browser and worker)
@@ -394,8 +405,9 @@ async function dbCoreCall(core, parts, q) {
   if (r === 'club_opponents') return core.club_opponents(q);
   if (r === 'club_vs_club') return core.club_vs_club(q);
   if (r === 'matchup') return core.matchup(q);
+  if (r === 'klasman_rank') return core.klasman_rank(q);
   return undefined;
 }
-const DB_CORE_ROUTES = ['player', 'elo_report', 'h2h', 'common', 'tournament', 'club_opponents', 'club_vs_club', 'matchup'];
+const DB_CORE_ROUTES = ['player', 'elo_report', 'h2h', 'common', 'tournament', 'club_opponents', 'club_vs_club', 'matchup', 'klasman_rank'];
 root.makeDbCore = makeDbCore; root.dbCoreCall = dbCoreCall; root.DB_CORE_ROUTES = DB_CORE_ROUTES;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

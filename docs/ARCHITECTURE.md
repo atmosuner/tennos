@@ -32,6 +32,7 @@ outputs/ ──build_db.py──▶ outputs/tennos.db ◀── scrape_klasman_*
 | `work/check_outputs.py`, `work/release_backup.py` | Data-loss guards (`DEPLOYMENT.md`) |
 | `work/web/dbcore.js` | All match-level routes, shared by the browser fallback and the worker |
 | `work/web/index.html` | SPA: UI, `dbApi` dispatcher, sql.js boot, non-match routes |
+| `work/web/metrics.js`, `kx.js`, `kx-screens.js`, `kx.css` | Kortex metrics, shell/components and screens (`UI.md`) |
 | `work/cloudflare-worker.js` | D1 routes, ikort proxy, Groq proxy, rate limits |
 | `work/serve.py` | Local mirror of every endpoint for testing; not used by the site |
 | `tests/` | Mirror and invariant tests (`TESTING.md`) |

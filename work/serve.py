@@ -15,6 +15,8 @@ Endpoints:
                                          days before ikort's start date)
     GET /api/cat_stats?ag=12&g=Erkek       Elo spread of a category's ranked players (profile gauge)
     GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
+    GET /api/klasman_rank?type=&year=&week=&gender=&points=  computed rank in one weekly klasman list
+    GET /api/peers?id=ID                 Seviyemdekiler (A-09): Elo ±75, birth year ±1, active 365 d
 Everything else is served from work/web/ (index.html is the SPA).
 """
 
@@ -460,6 +462,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_matchup(conn, q))
             elif path == "/api/field_strength":
                 self.send_json(self.api_field_strength(conn, q))
+            elif path == "/api/peers":
+                self.send_json(self.api_peers(conn, q))
+            elif path == "/api/klasman_rank":
+                self.send_json(self.api_klasman_rank(conn, q))
             elif path == "/api/cat_stats":
                 self.send_json(self.api_cat_stats(conn, q))
             elif path.startswith("/api/ikort/") and path.endswith("/klasman"):
@@ -1218,6 +1224,47 @@ class Handler(BaseHTTPRequestHandler):
                            "ratingNow": js_round(mu_rating_now(ha, me.get("birth_year"), today)),
                            "asof": asof or None},
                 "opponents": out}
+
+    def api_peers(self, conn, q):
+        """/api/peers?id=ID&today=YYYYMMDD — Seviyemdekiler (A-09): same gender, birth year ±1,
+        adj_rating ±75, last match within 365 days of `today`. Mirrors index.html ep.peers."""
+        from datetime import date, timedelta
+        me = conn.execute("SELECT player_id, gender, birth_year, adj_rating FROM player_ratings WHERE player_id=?",
+                          (int(q.get("id") or 0),)).fetchone()
+        if not me or me[3] is None:
+            return {"error": "no rating"}
+        t = str(q.get("today") or date.today().strftime("%Y%m%d"))
+        cut = date(int(t[:4]), int(t[4:6]), int(t[6:8])) - timedelta(days=365)
+        ck = cut.year * 10000 + cut.month * 100 + cut.day
+        rows = conn.execute(
+            "SELECT player_id,name,birth_year,club_name,club_id,rating,adj_rating,adj_pct,last_match_date,matches "
+            "FROM player_ratings WHERE gender=? AND birth_year BETWEEN ? AND ? AND adj_rating BETWEEN ? AND ? "
+            "AND player_id<>? AND CAST(substr(last_match_date,7,4)||substr(last_match_date,4,2)||"
+            "substr(last_match_date,1,2) AS INTEGER)>=?",
+            (me[1], me[2] - 1, me[2] + 1, me[3] - 75, me[3] + 75, me[0], ck)).fetchall()
+        dk = lambda s: int(s[6:10] + s[3:5] + s[0:2])
+        out = [{"id": r[0], "name": r[1], "by": r[2], "club": r[3], "clubId": r[4], "rating": r[5], "adj": r[6],
+                "pct": r[7], "last": r[8], "n": r[9], "diff": js_round(r[6] - me[3])} for r in rows]
+        out.sort(key=lambda p: (abs(p["diff"]), -dk(p["last"]), p["id"]))
+        return {"me": {"id": me[0], "adj": me[3], "by": me[2], "gender": me[1]}, "total": len(out), "peers": out}
+
+    def api_klasman_rank(self, conn, q):
+        """/api/klasman_rank?type=KLASMAN_12&year=2026&week=50&gender=Erkek&points=31 — computed
+        rank of `points` in one weekly klasman list (players of that gender with more points
+        + 1). Labelled "hesaplanan" in the UI. Mirrors dbcore.js klasman_rank."""
+        try:
+            typ, year, week = q.get("type") or "", int(q.get("year") or 0), int(q.get("week") or 0)
+            gender, pts = q.get("gender") or "", float(q.get("points"))
+        except (TypeError, ValueError):
+            return {"error": "bad params"}
+        if not (typ and year and week and gender):
+            return {"error": "bad params"}
+        total, above = conn.execute(
+            "SELECT count(*), coalesce(sum(k.puan>?),0) FROM klasman_puan k JOIN players p ON p.player_id=k.player_id "
+            "WHERE k.year=? AND k.week=? AND k.type=? AND p.gender=?", (pts, year, week, typ, gender)).fetchone()
+        pts = int(pts) if pts == int(pts) else pts
+        return {"type": typ, "year": year, "week": week, "gender": gender, "points": pts,
+                "total": total, "rank": above + 1 if total else None}
 
     def api_cat_stats(self, conn, q):
         """/api/cat_stats?ag=12&g=Erkek — Elo spread of the ranked (active) players of one
