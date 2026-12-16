@@ -537,7 +537,12 @@
   .c27-day.on.hol{background:repeating-linear-gradient(135deg,var(--line) 0 3px,var(--accent-soft) 3px 7px);color:var(--txt2)}
   .c27-hol{color:var(--dim);font-size:12.5px;font-style:italic;padding:1px 0}
   .c27-hk{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px dashed var(--dim);margin-right:4px}
-  .c27-ml{margin-top:10px;font-size:12.5px;display:grid;gap:3px}
+  .c27-ml{margin-top:10px;font-size:13px;display:grid;border-top:1px solid var(--line)}
+  .c27-mr{display:grid;grid-template-columns:60px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);align-items:baseline}
+  .c27-mr:last-child{border-bottom:0}
+  .c27-md{font-family:var(--font-mono);font-size:12px;color:var(--txt2);line-height:1.5;white-space:nowrap}
+  .c27-mn{font-weight:600;line-height:1.5} .c27-mn .c27-k{margin-left:4px;vertical-align:1px;white-space:nowrap}
+  .c27-mr.c27-hol .c27-mn{font-weight:400}
   @media (max-width:560px){.c27-wk{grid-template-columns:1fr;gap:2px}}
   .eb-svg{width:100%;height:auto;display:block;max-width:720px}
   .eb-grid{stroke:var(--line);stroke-width:1}
@@ -2370,6 +2375,12 @@ async function calendar27(params){
   } else {
     const byDay={}; for(const e of L){for(let d=e.start;d<=e.end;d=plus(d,1))(byDay[d]=byDay[d]||[]).push(e);}
     const hDay={}; for(const h of HOL){for(let d=h.start;d<=h.end;d=plus(d,1))(hDay[d]=hDay[d]||[]).push(h);}
+    // the month's events under its grid: one row each, date | name + kind tag, holidays in date order
+    const AY3=AYLAR.map(x=>x.slice(0,3));
+    const dd=(a,b)=>{const [d1,m1]=dm(a),[d2,m2]=dm(b);return a===b?`${d1}`:m1===m2?`${d1}–${d2}`:`${d1} ${AY3[m1]} –<br>${d2} ${AY3[m2]}`;};
+    const mrows=(ms,mh)=>{const R=ms.flatMap(w=>W[w]).map(e=>({s:e.start,h:`<div class="c27-mr"><span class="c27-md">${dd(e.start,e.end)}</span><span class="c27-mn">${esc(e.name)} ${tag(e)}</span></div>`}))
+        .concat(mh.map(h=>({s:h.start,h:`<div class="c27-mr c27-hol"><span class="c27-md">${dd(h.start,h.end)}</span><span class="c27-mn"><span class="c27-hk">Resmi tatil</span> ${holTxt(h)}</span></div>`})));
+      return R.sort((x,y)=>x.s<y.s?-1:x.s>y.s?1:0).map(r=>r.h).join('')||'<div class="muted">Etkinlik yok</div>';};
     const month=m=>{const first=`2027-${String(m+1).padStart(2,'0')}-01`, lead=(D(first).getUTCDay()+6)%7, n=new Date(Date.UTC(2027,m+1,0)).getUTCDate();
       let cells='<i></i>'.repeat(lead);
       for(let d=1;d<=n;d++){const iso=`2027-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, ev=byDay[iso]||[];
@@ -2379,7 +2390,7 @@ async function calendar27(params){
       const mh=HOL.filter(h=>+h.start.slice(5,7)===m+1);
       return `<div class="card c27-mo"><h3 class="c27-m" style="margin-top:0">${AYLAR[m]}</h3>
         <div class="c27-grid">${['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map(x=>`<em>${x}</em>`).join('')}${cells}</div>
-        <div class="c27-ml">${ms.map(w=>W[w].map(e=>`<div>${sq(e)}<span class="muted">${span(e.start,e.end)}</span> ${esc(e.name)}</div>`).join('')).join('')||(mh.length?'':'<div class="muted">Etkinlik yok</div>')}${mh.map(h=>`<div class="c27-hol"><u class="c27-c-hol"></u>${hspan(h)} ${holTxt(h)}</div>`).join('')}</div></div>`;};
+        <div class="c27-ml">${mrows(ms,mh)}</div></div>`;};
     list=`<div class="c27-year">${AYLAR.map((_,m)=>month(m)).join('')}</div>`;
   }
   const legend=k=>{const ks=Object.keys(CAL_KIND).filter(x=>CAL_KLS.has(x)===k&&LA.some(e=>e.k===x)); if(!ks.length) return '';
