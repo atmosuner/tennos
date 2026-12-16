@@ -41,8 +41,9 @@ last visit).
     and the last match. No per-visit tracking.
     On desktop (>980px) an "Önceki turnuvalar" list (date, G–M, Elo from matches) fills the card
     next to the taller Gelişim card: 3–9 tournaments, more when the last one had few matches.
-  - **Gelişim 3/6/12 ay** (three tables, each with a header row: Rakip / Kademe / Maç tipi; G–M
-    only, no match counts; one footnote explains the bands and shapes): Elo change vs the age expectation, expected vs actual wins, opponent
+  - **Gelişim 3/6/12 ay** (three tables with the same columns: Rakip / Kademe / Maç tipi · G–M ·
+    Kazanma bar coloured red→green by win %, faded under 5 matches · Elo from matches; one
+    footnote explains the bands and shapes): Elo change vs the age expectation, expected vs actual wins, opponent
     bands (±80), **by tournament level** (Haftasonu / Kat. 2 / Kat. 1 / MTB-Süper-TŞ: G–M and Elo
     from matches) and **by match shape** (uzayan: 3 sets, a match tie-break or a set decided by
     one game; net: straight sets, each by ≥3 games, ≥2 in a short set to 4; orta: the rest, so the

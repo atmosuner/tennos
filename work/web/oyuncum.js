@@ -151,11 +151,17 @@
       <span style="flex-shrink:0;width:44px;text-align:right;font-family:var(--font-mono);font-weight:700" class="${g.delta >= 0 ? 'w' : 'l'}">${M.sgn(g.delta)}</span>
     </div>`;
   }
-  const bandRow = (label, w, l) => {
+  // Gelişim tables share one shape: label · G–M · Kazanma (bar red→green by win %, faded under 5
+  // matches) · Elo from matches
+  const gRow = (label, w, l, de) => {
     const n = w + l, p = n ? Math.round(100 * w / n) : 0;
     return `<tr><td>${label}</td><td class="score" style="text-align:right">${w}–${l}</td>
-      <td style="width:40%"><div class="an-pbar"><span class="bar"><i style="width:${n ? p : 0}%;background:var(--accent)"></i></span><b>${n >= 5 ? '%' + p : '—'}</b></div></td></tr>`;
+      <td><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:20px;height:6px;border-radius:3px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${n ? Math.max(p, 3) : 0}%;background:hsl(${Math.round(p * 1.2)} 58% 46%)${n < 5 ? ';opacity:.45' : ''}"></i></span><b style="width:34px;text-align:right;font-family:var(--font-mono);font-size:12.5px${n < 5 ? ';color:var(--dim);font-weight:500' : ''}" ${n && n < 5 ? 'title="5 maçtan az: küçük örneklem"' : ''}>${n ? '%' + p : '—'}</b></div></td>
+      <td class="score ${!n ? '' : de >= 0 ? 'w' : 'l'}" style="text-align:right">${n ? M.sgn(de) : '—'}</td></tr>`;
   };
+  const gTable = (head, rows) => `<table style="font-size:13px;width:100%;display:table;margin-top:12px;table-layout:fixed">
+    <colgroup><col style="width:31%"><col style="width:15%"><col style="width:36%"><col style="width:18%"></colgroup>
+    <thead><tr><th>${head}</th><th style="text-align:right;white-space:nowrap">G–M</th><th>Kazanma</th><th style="text-align:right">Elo</th></tr></thead><tbody>${rows}</tbody></table>`;
 
   // ---------- player screen tabs: Profil · Elo raporu ----------
   function tabs(id, on) {
@@ -201,11 +207,11 @@
     const prevT = [...byT.values()];
     const b = W.bands, dr = M.drift(per);
     // by tournament level and by score shape (metrics.js windowStats)
-    const TIER = [['Haftasonu', 'Haftasonu'], ['Kat.2', 'Kategori 2'], ['Kat.1', 'Kategori 1'], ['Süper/MTB/TŞ', 'MTB / Süper / TŞ'], ['Diğer', 'Diğer']];
-    const tierRows = TIER.filter(([k]) => W.tiers[k]).map(([k, l]) => { const [w, lo, de] = W.tiers[k];
-      return `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo}</td><td class="score ${de >= 0 ? 'w' : 'l'}" style="text-align:right">${M.sgn(de)}</td></tr>`; }).join('');
-    const cn = W.close[0] + W.close[1], dn = W.domw + W.doml, mn = W.midw + W.midl;
-    const shapeRow = (l, w, lo, n) => `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo}</td><td class="score" style="text-align:right">${n >= 5 ? '%' + Math.round(100 * w / n) : '—'}</td></tr>`;
+    const TIER = [['Haftasonu', 'Haftasonu'], ['Kat.2', 'Kategori 2'], ['Kat.1', 'Kategori 1'], ['Süper/MTB/TŞ', 'MTB/Süper/TŞ'], ['Diğer', 'Diğer']];
+    const tierRows = TIER.filter(([k]) => W.tiers[k]).map(([k, l]) => gRow(l, ...W.tiers[k])).join('');
+    const shape = k => { const L = W.games.filter(g => g.close === k), w = L.filter(g => g.won).length; return [w, L.length - w, L.reduce((a, g) => a + g.delta, 0)]; };
+    const SH = [['close', 'Uzayan'], ['', 'Orta'], ['dom', 'Net']].map(([k, l]) => [l, ...shape(k)]);
+    const shapeRows = SH.some(r => r[1] + r[2]) ? SH.map(r => gRow(...r)).join('') : '';
     const note = W.delta == null ? 'Bu dönemde maç yok.' : `Yaş artışı ${per} ayda ~${dr} Elo getirir; ${M.sgn(W.delta)} ${W.delta > dr * 1.5 ? 'bunun belirgin şekilde üstünde.' : W.delta >= dr * .5 ? 'yaş artışına yakın.' : 'yaş artışının altında; rakip seviyesi ve maç sayısıyla birlikte okuyun.'}`;
     const sinceTitle = `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">${esc(last.tname || '')} · ${M.dshort(shown[0].date)}${shown[0].date !== last.date ? '–' + M.dshort(last.date) : ''}</span>`;
     el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
@@ -232,10 +238,10 @@
           <div class="an-groups" style="margin:0">${[3, 6, 12].map(m => `<a class="${m === per ? 'on' : ''}" href="javascript:Oy.setPer(${m})">${m} ay</a>`).join('')}</div></div>
         <div class="flex" style="align-items:baseline;gap:10px"><span class="rating ${W.delta == null ? '' : W.delta >= 0 ? 'w' : 'l'}" style="font-size:28px">${M.sgn(W.delta)}</span><span class="tag">Elo · ${W.n} maç · ${W.w}G ${W.l}M</span> ${confChip(M.conf(W.n, rd))}</div>
         <div class="matchline"><span>Beklenen vs gerçek</span><b style="margin-left:auto">${W.n >= 5 ? M.sgn(W.xa, 1) + ' galibiyet' : 'Yetersiz veri'}</b></div>
-        <table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Rakip</th><th style="text-align:right">G–M</th><th>Kazanma</th></tr></thead><tbody>${bandRow('Kendinden güçlü', b.g[0], b.g[1])}${bandRow('Denk', b.d[0], b.d[1])}${bandRow('Zayıf', b.z[0], b.z[1])}</tbody></table>
-        ${tierRows ? `<table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Kademe</th><th style="text-align:right">G–M</th><th style="text-align:right">Elo</th></tr></thead><tbody>${tierRows}</tbody></table>` : ''}
-        ${cn + dn + mn ? `<table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Maç tipi</th><th style="text-align:right">G–M</th><th style="text-align:right">Kazanma</th></tr></thead><tbody>${shapeRow('Uzayan', W.close[0], W.close[1], cn)}${shapeRow('Orta', W.midw, W.midl, mn)}${shapeRow('Net', W.domw, W.doml, dn)}</tbody></table>` : ''}
-        <p class="tag" style="margin:8px 0 0">Rakip: maç başındaki Elo farkına göre (denk ±80). Elo: maç sonuçlarından.${cn + dn + mn ? ' Uzayan: 3. set, maç tie-break\'i ya da tek oyun farkla biten set. Net: iki sette de en az 3 oyun fark (4 oyunluk kısa sette 2). Orta: ikisi arası.' : ''}</p>
+        ${gTable('Rakip', gRow('Kendinden güçlü', b.g[0], b.g[1], W.bdelta.g) + gRow('Denk', b.d[0], b.d[1], W.bdelta.d) + gRow('Zayıf', b.z[0], b.z[1], W.bdelta.z))}
+        ${tierRows ? gTable('Kademe', tierRows) : ''}
+        ${shapeRows ? gTable('Maç tipi', shapeRows) : ''}
+        <p class="tag" style="margin:8px 0 0">Kazanma: soluk değerler 5 maçtan az (küçük örneklem). Elo: maç sonuçlarından (yaş gelişimi hariç). Rakip: maç başındaki Elo farkına göre (denk ±80).${shapeRows ? ' Uzayan: 3. set, maç tie-break\'i ya da tek oyun farkla biten set. Net: iki sette de en az 3 oyun fark (4 oyunluk kısa sette 2). Orta: ikisi arası.' : ''}</p>
         <div class="ca-note" style="margin-top:12px"><p>${note}</p></div>
       </div></div>`;
     fieldInfo(s, id, last.tid, shown);
