@@ -275,7 +275,7 @@
       <p class="sub">Her turnuvadan sonra çocuğunuzun nerede olduğunu ve neyin değiştiğini tek ekranda görün. Hesap gerekmez; liste yalnızca bu cihazda saklanır.</p>
       <div class="picker" style="max-width:560px"><input id="oyIlkQ" placeholder="Oyuncu ara (en az 2 harf)…" autocomplete="off" oninput="Oy.search(this.value,'oyIlkR')"></div>
       <div id="oyIlkR" style="max-width:560px;margin-top:12px"></div>
-      <p class="muted" style="margin-top:24px">Seçtiğiniz oyuncu menüdeki Oyuncum'dan tek dokunuşla açılır. Genel istatistikler için <a href="#/">Özet</a>.</p>`);
+      <p class="muted" style="margin-top:24px">Listeniz başka bir cihazda mı? <a href="javascript:Oy.codeModal()">Kod girin</a>. Seçtiğiniz oyuncu menüdeki Oyuncum'dan tek dokunuşla açılır. Genel istatistikler için <a href="#/">Özet</a>.</p>`);
     setTimeout(() => { const i = document.getElementById('oyIlkQ'); if (i) i.focus(); }, 30);
   }
 
@@ -345,7 +345,8 @@
     if (!store.follows.length) {
       set(head('Liste yalnızca bu cihazda saklanır.') + `<div class="card" style="margin-top:22px;text-align:center;padding:36px"><b>Henüz kimseyi takip etmiyorsunuz</b>
         <p class="muted">Oyuncu arayıp “Benim oyuncum”, “Takım arkadaşı” ya da “Takip et” ile ekleyin. Oyuncu profilindeki ☆ ile de eklenebilir.</p>
-        <button class="btn an-go" onclick="Oy.addModal()">+ Oyuncu ekle</button></div>`);
+        <div class="flex" style="justify-content:center"><button class="btn an-go" onclick="Oy.addModal()">+ Oyuncu ekle</button><button class="btn" onclick="Oy.codeModal()">Kod gir</button></div>
+        <p class="muted" style="margin:14px 0 0;font-size:13px">Listeniz başka bir cihazda mı? Orada Takip › “Kodu kopyala”, burada “Kod gir”.</p></div>`);
       return;
     }
     set(head(`${store.follows.length} oyuncu`) + loading());
