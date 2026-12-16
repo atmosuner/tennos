@@ -577,8 +577,11 @@
   .oy-ml-b{flex:1;min-width:0}
   .oy-ml-t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .oy-ml .tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .oy-ml .score{flex-shrink:0;white-space:nowrap}
-  @media (max-width:560px){ .oy-kpi .rating{font-size:19px} .oy-kpi{gap:8px} .oy-ml-t{font-size:14px} .oy-ml .score{font-size:14px} .oy-ml .tag{white-space:normal} }
+  .oy-ml-r{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+  .oy-ml-r .score{white-space:nowrap}
+  .oy-ml-r b{font-family:var(--font-mono);font-size:12.5px}
+  .oy-kpi .rating{font-size:22px;line-height:1.15}
+  @media (max-width:560px){ .oy-kpi .rating{font-size:19px} .oy-kpi{gap:8px} .oy-ml-t{font-size:14px} .oy-ml-r .score{font-size:14px} .oy-ml .tag{white-space:normal} }
   .oy-help{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);
     font-size:11px;font-weight:700;color:var(--dim);text-decoration:none;vertical-align:middle;margin-left:4px}
   .oy-help:hover{color:var(--accent-ink);border-color:var(--accent)}
@@ -684,7 +687,7 @@ syncPalBtns();
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-dayorder"></script>
 <script src="metrics.js?v=2026-12-16s"></script>
-<script src="oyuncum.js?v=2026-12-16z"></script>
+<script src="oyuncum.js?v=2026-12-16za"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
