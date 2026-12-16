@@ -643,11 +643,6 @@
   </div>
 </div>
 <script>
-// theme mode: 'light' | 'dark' | 'system' (follows the OS); the sidebar button sets light/dark
-window.themeMode=function(){try{return localStorage.getItem('tennos-theme')||'light';}catch(e){return 'light';}};
-window.setThemeMode=function(m){try{localStorage.setItem('tennos-theme',m);}catch(e){}
-  var t=m==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;document.documentElement.setAttribute('data-theme',t);syncThemeBtn();};
-try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(window.themeMode()==='system')window.setThemeMode('system');});}catch(e){}
 function toggleTheme(){var dark=document.documentElement.getAttribute('data-theme')==='dark';var n=dark?'light':'dark';document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('tennos-theme',n);}catch(e){}syncThemeBtn();}
 function syncThemeBtn(){var dark=document.documentElement.getAttribute('data-theme')==='dark';var lbl=document.getElementById('themeLbl');if(lbl)lbl.textContent=dark?'Açık tema':'Koyu tema';['themeIcon','themeIcon2'].forEach(function(id){var e=document.getElementById(id);if(e)e.textContent=dark?'☀':'☾';});}
 var PAL_ORDER=['ausopen','clay','grass','hard'];
@@ -675,7 +670,7 @@ syncPalBtns();
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-15-dayorder"></script>
 <script src="metrics.js?v=2026-12-16c"></script>
-<script src="oyuncum.js?v=2026-12-16q"></script>
+<script src="oyuncum.js?v=2026-12-16r"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====

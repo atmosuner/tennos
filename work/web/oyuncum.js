@@ -46,7 +46,6 @@
       f.role = 'mine'; S.mine = +id; save(); if (!quiet) rerender();
     },
     setRole(id, role) { const f = store.get(id); if (f) { f.role = role; save(); rerender(); } },
-    clear() { S.follows = []; S.mine = null; save(); rerender(); },
   };
 
   // ---------- small UI pieces in the classic style ----------
@@ -451,23 +450,8 @@
         <div class="col"><h2>Karşılaştır · ${Sx.length} / 2</h2><div class="card">${cmp}</div></div>
         <div class="col"><h2>Başka cihaza taşı</h2><div class="card"><p class="muted" style="margin:0 0 12px">Hesap gerekmez, sunucuya gönderilmez. Listeyi bir kodla başka cihaza aktarın.</p>
           <div class="flex"><button class="btn" onclick="Oy.copyCode()">Kodu kopyala</button><button class="btn" onclick="Oy.codeModal()">Kod gir</button></div></div></div>
-      </div>
-      ${settingsCard()}`);
+      </div>`);
     fillIkort();
-  }
-  // settings: theme (incl. following the system), clear the list; Benim oyuncum is set from the ⋯ menu
-  function settingsCard() {
-    const mode = window.themeMode ? window.themeMode() : 'light';
-    const F = store.follows;
-    return `<h2 style="margin-top:22px">Ayarlar</h2><div class="card" style="display:flex;flex-direction:column;gap:16px">
-      <div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><b>Tema</b><div class="an-groups" style="margin:0" role="radiogroup" aria-label="Tema">${[['light', 'Açık'], ['dark', 'Koyu'], ['system', 'Sistem']].map(([k, l]) => `<a href="javascript:Oy.setThemeMode('${k}')" role="radio" aria-checked="${mode === k}" class="${mode === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
-      <div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:10px"><span><b>Listeyi temizle</b><br><span class="tag">${F.length} oyuncu bu cihazdan silinir. Önce kodu kopyalayabilirsiniz.</span></span><button class="btn" onclick="Oy.clearAsk()">Temizle</button></div>
-      <p class="tag" style="margin:0">Hesap yok, çerez yok. Takip listesi yalnızca bu cihazda saklanır; ekranda yalnızca doğum yılı gösterilir.</p></div>`;
-  }
-  function setThemeMode(m) { if (window.setThemeMode) window.setThemeMode(m); draw(); }
-  function clearAsk() {
-    modal('Takip listesi temizlensin mi?', `<p>${store.follows.length} oyuncu ve “Benim oyuncum” seçimi bu cihazdan silinir. Geri almak için önce kodu kopyalayabilirsiniz.</p>
-      <div class="flex" style="justify-content:flex-end"><button class="btn" onclick="Oy.closeModal()">Vazgeç</button><button class="btn an-go" onclick="Oy.closeModal();Oy.store.clear()">Temizle</button></div>`);
   }
   function sel(id) { id = +id; const i = tk.sel.indexOf(id); if (i >= 0) tk.sel.splice(i, 1); else if (tk.sel.length < 2) tk.sel.push(id); draw(); }
   function filter(k) { tk.filter = k; draw(); }
@@ -508,6 +492,6 @@
     } catch (e) { document.getElementById('oyCodeErr').innerHTML = '<p class="l">Kod okunamadı. Tamamını kopyaladığınızdan emin olun.</p>'; }
   }
 
-  window.Oy = { store, tabs, oyuncum, sozluk, setThemeMode, clearAsk, profileExtra, takip, setPer, search, addAs, followFromPage, followBtn, toggleFollow, sel, filter, menu, addModal,
+  window.Oy = { store, tabs, oyuncum, sozluk, profileExtra, takip, setPer, search, addAs, followFromPage, followBtn, toggleFollow, sel, filter, menu, addModal,
     copyCode, codeModal, applyCode, closeModal, klasmanOf };
 })();
