@@ -142,6 +142,7 @@ calendar age (year − birth year), as min–max line, middle-half box and media
 player's own value as a dot (this year: so far). Ages up to max(own age, 12), and only ages
 with 5+ of the 20. Data: dbcore `age_bench?g=&y=` (y from the client, so D1 runs no MAX()
 scan), mirrored by serve.py `/api/age_bench`. Ratings are model Elo at the time, not aged.
+The legend is a bullet list ending with the gap to the median this year and last year.
 
 ## Compare — "Karşılaştırma analizi" (`cmpAnalysisHtml`)
 

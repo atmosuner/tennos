@@ -500,6 +500,8 @@
   .elo-sec h3{margin:0 0 4px;font-size:15px;font-family:var(--font-disp)}
   .elo-sec .sub{color:var(--dim);font-size:12.5px;margin:0 0 14px}
   .elo-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+  .eb-how{margin:4px 0 12px;padding-left:18px;color:var(--dim);font-size:12.5px;line-height:1.5}
+  .eb-how b{color:var(--txt)}
   .eb-row{display:grid;grid-template-columns:86px 1fr 92px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
   .eb-age{font-size:13px;font-weight:600}
   .eb-bar{position:relative;height:18px}
@@ -1332,10 +1334,16 @@ async function eloBench(pr,all){
   let B; try{ B=await api('/age_bench'+qs({g:pr.gender,y})); }catch(e){ return; }
   if(!B||!B.ages||!B.ages.length||!document.getElementById('eloBench')) return;
   const mine={}; for(const r of all){const a=+r.date.slice(6,10)-pr.birth_year; mine[a]=r.after;}
+  const M_int=v=>Math.round(v).toLocaleString('de-DE');
   const A=B.ages.filter(a=>a.age<=Math.max(myAge,12));
   const vals=A.flatMap(a=>[a.min,a.max]).concat(A.map(a=>mine[a.age]).filter(v=>v!=null));
   const lo=Math.floor(Math.min(...vals)/100)*100, hi=Math.ceil(Math.max(...vals)/100)*100, X=v=>((v-lo)/(hi-lo)*100).toFixed(1)+'%';
-  const who=esc(pr.name||'oyuncu'), gtxt=pr.gender==='Erkek'?'erkeğin':'kızın';
+  const who=esc(pr.name||'oyuncu'), gtxt=pr.gender==='Erkek'?'erkek':'kız';
+  // gap to the median: this year vs last year
+  const gap=a=>{const b=B.ages.find(x=>x.age===a);return b&&mine[a]!=null?Math.round(mine[a]-b.median):null;};
+  const g1=gap(myAge), g0=gap(myAge-1);
+  const gt=g=>g>=0?`${M_int(g)} puan önünde`:`${M_int(-g)} puan gerisinde`;
+  const gapTxt=g1==null?'':`${myAge} yaşında ortancanın <b>${gt(g1)}</b>${g0!=null?`; ${myAge-1} yaşında ${gt(g0)}`:''}.`;
   const row=a=>{const m=mine[a.age];
     return `<div class="eb-row"><div class="eb-age">${a.age} yaş${a.age===myAge?' <span class="muted">(bu yıl)</span>':''}</div>
       <div class="eb-bar" title="İlk 20 (${a.n} oyuncu): en düşük ${a.min}, ortanca ${a.median}, en yüksek ${a.max}">
@@ -1345,7 +1353,13 @@ async function eloBench(pr,all){
         ${m!=null?`<b class="eb-me" style="left:${X(m)}" title="${who}: ${Math.round(m)}"></b>`:''}</div>
       <div class="eb-v"><span class="muted">ortanca</span> ${a.median}${m!=null?`<br><b style="color:var(--accent)">●</b> <b>${Math.round(m)}</b>`:''}</div></div>`;};
   el.innerHTML=`<div class="elo-sec"><h3>En iyilerin yolu</h3>
-    <p class="sub">Bugün 14 yaşındaki (${B.cohort} doğumlu) en iyi ${B.n} ${gtxt} her yaştaki Elo'su (o yılın son maçından sonra; yaş = yıl − doğum yılı). Çizgi en düşükten en yükseğe, kutu ortadaki yarı, dikey çizgi ortanca; <b style="color:var(--accent)">●</b> ${who} (bu yıl: şimdiye kadar).</p>
+    <ul class="eb-how">
+      <li>Karşılaştırma: bugün 14 yaşındaki (${B.cohort} doğumlu) en iyi ${B.n} ${gtxt}.</li>
+      <li>Her satır bir yaş; değer o yılın son maçından sonraki Elo (yaş = yıl − doğum yılı).</li>
+      <li>Gri çizgi: en düşükten en yükseğe · kutu: ortadaki yarısı · dikey çizgi: ortanca.</li>
+      <li><b style="color:var(--accent)">●</b> ${who}; bu yılın değeri şimdiye kadarki.</li>
+      ${gapTxt?`<li>${gapTxt}</li>`:''}
+    </ul>
     ${A.map(row).join('')}
     <div class="eb-ax"><span>${lo}</span><span>${hi}</span></div></div>`;
 }
