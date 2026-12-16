@@ -109,6 +109,25 @@
     if (S.length === 2 && S.every(([a, b]) => Math.abs(a - b) >= (Math.max(a, b) <= 5 ? 2 : 3))) return 'dom';
     return '';
   }
+  // tie-breaks in a score (player's view): a set ending 7-6 or, in short sets to 4, 5-4 is a set
+  // tie-break; a deciding 3rd set of 10+ (2 clear) is a match tie-break, and so is a 7-point one
+  // (7-x, 2 clear) after two short sets. The score has no tie-break points, only who won it.
+  function tiebreaks(score) {
+    const S = setsOfScore(score), out = [];
+    const short = S.length >= 2 && S.slice(0, 2).every(([a, b]) => Math.max(a, b) <= 5);
+    S.forEach(([a, b], i) => {
+      const hi = Math.max(a, b), lo = Math.min(a, b);
+      if (i === 2 && hi - lo >= 2 && (hi >= 10 || (short && hi >= 7))) out.push({ kind: 'match', won: a > b });
+      else if ((hi === 7 && lo === 6) || (short && hi === 5 && lo === 4)) out.push({ kind: 'set', won: a > b });
+    });
+    return out;
+  }
+  // tie-break record over games G (from a day on): set and match tie-breaks, [won, lost]
+  function tbStats(G, fromDay) {
+    const r = { set: [0, 0], match: [0, 0] };
+    for (const g of G) if (fromDay == null || g.d > fromDay) for (const t of tiebreaks(g.score)) r[t.kind][t.won ? 0 : 1]++;
+    return r;
+  }
   const scoreTxt = s => String(s || '').replace(/(\d)-(\d)/g, '$1–$2');
   const STAGE = { 'Ana Tablo': 'Ana tablo', 'Eleme': 'Eleme', 'Haftasonu Grup': 'Grup', 'Final': 'Final', 'Teselli': 'Teselli' };
   const stageTR = s => STAGE[s] || s || '';
@@ -250,6 +269,7 @@
   root.KxM = {
     intTR, decTR, sgn, pctTR, pctAbl, MON, MON_LONG, dayOf, dayToDate, dshort, dlong, versionDay, titleTR, initials,
     conf, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
+    tiebreaks, tbStats,
     monthlySeries, sinceVisit, klasmanRank, simNew, simDetail, nameFixMap, setNameFix, niceTicks, polyline,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

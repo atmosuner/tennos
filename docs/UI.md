@@ -47,6 +47,10 @@ last visit).
     (Haftasonu / Kat. 2 / Kat. 1 / MTB-Süper-TŞ), all from `KxM.windowStats`. A match-shape table
     (close / mid / one-sided by score) was tried and removed: it mostly repeated the opponent bands
     on tiny samples and invited a "mental strength" reading. `KxM.closeness` stays, unused.
+  - **Tie-break line** under the tables (`KxM.tiebreaks`/`tbStats`): career set tie-breaks and
+    match tie-breaks, plus the last 12 months, G–M only. Set tie-break: a set ending 7-6, or 5-4
+    in short sets to 4. Match tie-break: a deciding 3rd set of 10+ (2 clear), or 7+ after two
+    short sets. Scores carry no tie-break points, so only the winner is known.
 - **Profile sections closed by default:** Sezonlar, Klasman Puan Dökümü and Maçlar are
   `<details>`. The profile has no Elo chart (the Elo raporu tab has "Reyting
   yolculuğu"); the old Elo + klasman Chart.js card was removed, so the klasman trend line is gone.
