@@ -891,7 +891,8 @@ class Handler(BaseHTTPRequestHandler):
         order = f"t.match_count DESC, {dord} DESC, t.tournament_id DESC" if q.get("sort") == "size" else f"{dord} DESC, t.tournament_id DESC"
         sql = f"""
             SELECT t.tournament_id, t.name, t.title, t.city, t.start_date, t.year, t.type_text, t.surface, t.court_type,
-                   t.source_tab, c.name AS club_name, t.match_count, t.player_count
+                   t.source_tab, c.name AS club_name, t.match_count, t.player_count,
+                   t.category, t.week, t.age_group
             FROM tournaments t LEFT JOIN clubs c ON c.club_id=t.club_id
             WHERE {' AND '.join(where)} AND (t.match_count>0 OR t.source_tab='guncel')
             ORDER BY {order} LIMIT ?

@@ -1,0 +1,768 @@
+{
+ "source": "TTF 2027 Yılı Taslak Performans Tenisi Faaliyet Takvimi (taslak; tarihler değişebilir)",
+ "ages": {
+  "12": [
+   {
+    "date": "18 Ocak haftası",
+    "start": "2027-01-18",
+    "end": "2027-01-24",
+    "name": "Kış Kupası-1",
+    "k": "kupa",
+    "series": "Kış",
+    "n": 1
+   },
+   {
+    "date": "18 Ocak haftası",
+    "start": "2027-01-18",
+    "end": "2027-01-24",
+    "name": "Milli Takım Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "1 Şubat haftası",
+    "start": "2027-02-01",
+    "end": "2027-02-07",
+    "name": "12 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "11-14 Şubat",
+    "start": "2027-02-11",
+    "end": "2027-02-14",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "1 Mart haftası",
+    "start": "2027-03-01",
+    "end": "2027-03-07",
+    "name": "Kış Kupası-2",
+    "k": "kupa",
+    "series": "Kış",
+    "n": 2
+   },
+   {
+    "date": "1 Mart haftası",
+    "start": "2027-03-01",
+    "end": "2027-03-07",
+    "name": "Development Championships",
+    "k": "dev"
+   },
+   {
+    "date": "8 Mart haftası",
+    "start": "2027-03-08",
+    "end": "2027-03-14",
+    "name": "Development Championships",
+    "k": "dev"
+   },
+   {
+    "date": "11-14 Mart",
+    "start": "2027-03-11",
+    "end": "2027-03-14",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "15 Mart haftası",
+    "start": "2027-03-15",
+    "end": "2027-03-21",
+    "name": "Tennis Europe U12 Cat. 1",
+    "k": "te"
+   },
+   {
+    "date": "12 Nisan haftası",
+    "start": "2027-04-12",
+    "end": "2027-04-18",
+    "name": "Tennis Europe U12 Cat. 1",
+    "k": "te"
+   },
+   {
+    "date": "15-18 Nisan",
+    "start": "2027-04-15",
+    "end": "2027-04-18",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "26 Nisan haftası",
+    "start": "2027-04-26",
+    "end": "2027-05-02",
+    "name": "Gelişim Ligi Takım Şampiyonası İl Birinciliği",
+    "k": "lig",
+    "level": "il"
+   },
+   {
+    "date": "13-16 Mayıs",
+    "start": "2027-05-13",
+    "end": "2027-05-16",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "17 Mayıs haftası",
+    "start": "2027-05-17",
+    "end": "2027-05-23",
+    "name": "Yaz Kupası-1",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 1
+   },
+   {
+    "date": "24 Mayıs haftası",
+    "start": "2027-05-24",
+    "end": "2027-05-30",
+    "name": "Açık Kort Türkiye Şampiyonası",
+    "k": "ts",
+    "court": "acik"
+   },
+   {
+    "date": "14 Haziran haftası",
+    "start": "2027-06-14",
+    "end": "2027-06-20",
+    "name": "Milli Takım Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "21 Haziran haftası",
+    "start": "2027-06-21",
+    "end": "2027-06-27",
+    "name": "Yaz Kupası-2",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 2
+   },
+   {
+    "date": "5 Temmuz haftası",
+    "start": "2027-07-05",
+    "end": "2027-07-11",
+    "name": "Gelişim Ligi Takım Şampiyonası Bölge Birinciliği",
+    "k": "lig",
+    "level": "bolge"
+   },
+   {
+    "date": "12 Temmuz haftası",
+    "start": "2027-07-12",
+    "end": "2027-07-18",
+    "name": "SEM Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "19 Temmuz haftası",
+    "start": "2027-07-19",
+    "end": "2027-07-25",
+    "name": "12 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "2 Ağustos haftası",
+    "start": "2027-08-02",
+    "end": "2027-08-08",
+    "name": "Yaz Kupası-3",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 3
+   },
+   {
+    "date": "9 Ağustos haftası",
+    "start": "2027-08-09",
+    "end": "2027-08-15",
+    "name": "Gelişim Ligi Türkiye Şampiyonası",
+    "k": "lig",
+    "level": "tr"
+   },
+   {
+    "date": "23 Ağustos haftası",
+    "start": "2027-08-23",
+    "end": "2027-08-29",
+    "name": "İş Bankası Gelişim Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "30 Ağustos haftası",
+    "start": "2027-08-30",
+    "end": "2027-09-05",
+    "name": "12 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "20 Eylül haftası",
+    "start": "2027-09-20",
+    "end": "2027-09-26",
+    "name": "Sonbahar Kupası-1",
+    "k": "kupa",
+    "series": "Sonbahar",
+    "n": 1
+   },
+   {
+    "date": "4 Ekim haftası",
+    "start": "2027-10-04",
+    "end": "2027-10-10",
+    "name": "12 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "25 Ekim haftası",
+    "start": "2027-10-25",
+    "end": "2027-10-31",
+    "name": "Sonbahar Kupası-2",
+    "k": "kupa",
+    "series": "Sonbahar",
+    "n": 2
+   },
+   {
+    "date": "1 Kasım haftası",
+    "start": "2027-11-01",
+    "end": "2027-11-07",
+    "name": "Tennis Europe U12 Cat. 1",
+    "k": "te"
+   },
+   {
+    "date": "22 Kasım haftası",
+    "start": "2027-11-22",
+    "end": "2027-11-28",
+    "name": "Tennis Europe U12 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "25-28 Kasım",
+    "start": "2027-11-25",
+    "end": "2027-11-28",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "6 Aralık haftası",
+    "start": "2027-12-06",
+    "end": "2027-12-12",
+    "name": "Kapalı Kort Türkiye Şampiyonası",
+    "k": "ts",
+    "court": "kapali"
+   }
+  ],
+  "14": [
+   {
+    "date": "25 Ocak haftası",
+    "start": "2027-01-25",
+    "end": "2027-01-31",
+    "name": "Kış Kupası-1",
+    "k": "kupa",
+    "series": "Kış",
+    "n": 1
+   },
+   {
+    "date": "25 Ocak haftası",
+    "start": "2027-01-25",
+    "end": "2027-01-31",
+    "name": "Milli Takım Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "1 Şubat haftası",
+    "start": "2027-02-01",
+    "end": "2027-02-07",
+    "name": "14 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "15 Şubat haftası",
+    "start": "2027-02-15",
+    "end": "2027-02-21",
+    "name": "Tennis Europe U14 Cat. 2",
+    "k": "te"
+   },
+   {
+    "date": "18-21 Şubat",
+    "start": "2027-02-18",
+    "end": "2027-02-21",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "22 Şubat haftası",
+    "start": "2027-02-22",
+    "end": "2027-02-28",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "1 Mart haftası",
+    "start": "2027-03-01",
+    "end": "2027-03-07",
+    "name": "Kış Kupası-2",
+    "k": "kupa",
+    "series": "Kış",
+    "n": 2
+   },
+   {
+    "date": "1 Mart haftası",
+    "start": "2027-03-01",
+    "end": "2027-03-07",
+    "name": "Development Championships",
+    "k": "dev"
+   },
+   {
+    "date": "8 Mart haftası",
+    "start": "2027-03-08",
+    "end": "2027-03-14",
+    "name": "Development Championships",
+    "k": "dev"
+   },
+   {
+    "date": "12 Nisan haftası",
+    "start": "2027-04-12",
+    "end": "2027-04-18",
+    "name": "Gelişim Ligi Takım Şampiyonası İl Birinciliği",
+    "k": "lig",
+    "level": "il"
+   },
+   {
+    "date": "19 Nisan haftası",
+    "start": "2027-04-19",
+    "end": "2027-04-25",
+    "name": "Tennis Europe U14 Cat. 2",
+    "k": "te"
+   },
+   {
+    "date": "22-25 Nisan",
+    "start": "2027-04-22",
+    "end": "2027-04-25",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "10 Mayıs haftası",
+    "start": "2027-05-10",
+    "end": "2027-05-16",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "17 Mayıs haftası",
+    "start": "2027-05-17",
+    "end": "2027-05-23",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "17 Mayıs haftası",
+    "start": "2027-05-17",
+    "end": "2027-05-23",
+    "name": "Yaz Kupası-1",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 1
+   },
+   {
+    "date": "24 Mayıs haftası",
+    "start": "2027-05-24",
+    "end": "2027-05-30",
+    "name": "Açık Kort Türkiye Şampiyonası",
+    "k": "ts",
+    "court": "acik"
+   },
+   {
+    "date": "21 Haziran haftası",
+    "start": "2027-06-21",
+    "end": "2027-06-27",
+    "name": "Tennis Europe U14 Cat. 2",
+    "k": "te"
+   },
+   {
+    "date": "24-27 Haziran",
+    "start": "2027-06-24",
+    "end": "2027-06-27",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "28 Haziran haftası",
+    "start": "2027-06-28",
+    "end": "2027-07-04",
+    "name": "Tennis Europe U14 Cat. 2",
+    "k": "te"
+   },
+   {
+    "date": "28 Haziran haftası",
+    "start": "2027-06-28",
+    "end": "2027-07-04",
+    "name": "Yaz Kupası-2",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 2
+   },
+   {
+    "date": "5 Temmuz haftası",
+    "start": "2027-07-05",
+    "end": "2027-07-11",
+    "name": "Gelişim Ligi Takım Şampiyonası Bölge Birinciliği",
+    "k": "lig",
+    "level": "bolge"
+   },
+   {
+    "date": "12 Temmuz haftası",
+    "start": "2027-07-12",
+    "end": "2027-07-18",
+    "name": "SEM Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "12 Temmuz haftası",
+    "start": "2027-07-12",
+    "end": "2027-07-18",
+    "name": "Milli Takım Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "19 Temmuz haftası",
+    "start": "2027-07-19",
+    "end": "2027-07-25",
+    "name": "Yaz Kupası-3",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 3
+   },
+   {
+    "date": "2 Ağustos haftası",
+    "start": "2027-08-02",
+    "end": "2027-08-08",
+    "name": "14 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "9 Ağustos haftası",
+    "start": "2027-08-09",
+    "end": "2027-08-15",
+    "name": "Gelişim Ligi Türkiye Şampiyonası",
+    "k": "lig",
+    "level": "tr"
+   },
+   {
+    "date": "23 Ağustos haftası",
+    "start": "2027-08-23",
+    "end": "2027-08-29",
+    "name": "İş Bankası Gelişim Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "30 Ağustos haftası",
+    "start": "2027-08-30",
+    "end": "2027-09-05",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "2-5 Eylül",
+    "start": "2027-09-02",
+    "end": "2027-09-05",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "6 Eylül haftası",
+    "start": "2027-09-06",
+    "end": "2027-09-12",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "9-12 Eylül",
+    "start": "2027-09-09",
+    "end": "2027-09-12",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "13 Eylül haftası",
+    "start": "2027-09-13",
+    "end": "2027-09-19",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "16-19 Eylül",
+    "start": "2027-09-16",
+    "end": "2027-09-19",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "20 Eylül haftası",
+    "start": "2027-09-20",
+    "end": "2027-09-26",
+    "name": "14 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "27 Eylül haftası",
+    "start": "2027-09-27",
+    "end": "2027-10-03",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "4 Ekim haftası",
+    "start": "2027-10-04",
+    "end": "2027-10-10",
+    "name": "Tennis Europe U14 Cat. 2",
+    "k": "te"
+   },
+   {
+    "date": "11 Ekim haftası",
+    "start": "2027-10-11",
+    "end": "2027-10-17",
+    "name": "14 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "18 Ekim haftası",
+    "start": "2027-10-18",
+    "end": "2027-10-24",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "25 Ekim haftası",
+    "start": "2027-10-25",
+    "end": "2027-10-31",
+    "name": "Sonbahar Kupası-1",
+    "k": "kupa",
+    "series": "Sonbahar",
+    "n": 1
+   },
+   {
+    "date": "15 Kasım haftası",
+    "start": "2027-11-15",
+    "end": "2027-11-21",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "22 Kasım haftası",
+    "start": "2027-11-22",
+    "end": "2027-11-28",
+    "name": "Tennis Europe U14 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "25-28 Kasım",
+    "start": "2027-11-25",
+    "end": "2027-11-28",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "6 Aralık haftası",
+    "start": "2027-12-06",
+    "end": "2027-12-12",
+    "name": "Kapalı Kort Türkiye Şampiyonası",
+    "k": "ts",
+    "court": "kapali"
+   }
+  ],
+  "16": [
+   {
+    "date": "18 Ocak haftası",
+    "start": "2027-01-18",
+    "end": "2027-01-24",
+    "name": "Kış Kupası-1",
+    "k": "kupa",
+    "series": "Kış",
+    "n": 1
+   },
+   {
+    "date": "25 Ocak haftası",
+    "start": "2027-01-25",
+    "end": "2027-01-31",
+    "name": "Milli Takım Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "1 Şubat haftası",
+    "start": "2027-02-01",
+    "end": "2027-02-07",
+    "name": "16 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "11-14 Şubat",
+    "start": "2027-02-11",
+    "end": "2027-02-14",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "1 Mart haftası",
+    "start": "2027-03-01",
+    "end": "2027-03-07",
+    "name": "Tennis Europe U16 Cat. 2",
+    "k": "te"
+   },
+   {
+    "date": "4-7 Mart",
+    "start": "2027-03-04",
+    "end": "2027-03-07",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "11-14 Mart",
+    "start": "2027-03-11",
+    "end": "2027-03-14",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "10 Mayıs haftası",
+    "start": "2027-05-10",
+    "end": "2027-05-16",
+    "name": "16 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "24 Mayıs haftası",
+    "start": "2027-05-24",
+    "end": "2027-05-30",
+    "name": "Açık Kort Türkiye Şampiyonası",
+    "k": "ts",
+    "court": "acik"
+   },
+   {
+    "date": "31 Mayıs haftası",
+    "start": "2027-05-31",
+    "end": "2027-06-06",
+    "name": "Yaz Kupası-1",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 1
+   },
+   {
+    "date": "21 Haziran haftası",
+    "start": "2027-06-21",
+    "end": "2027-06-27",
+    "name": "Yaz Kupası-2",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 2
+   },
+   {
+    "date": "21 Haziran haftası",
+    "start": "2027-06-21",
+    "end": "2027-06-27",
+    "name": "Milli Takım Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "5 Temmuz haftası",
+    "start": "2027-07-05",
+    "end": "2027-07-11",
+    "name": "Tennis Europe U16 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "8-11 Temmuz",
+    "start": "2027-07-08",
+    "end": "2027-07-11",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "12 Temmuz haftası",
+    "start": "2027-07-12",
+    "end": "2027-07-18",
+    "name": "Yaz Kupası-3",
+    "k": "kupa",
+    "series": "Yaz",
+    "n": 3
+   },
+   {
+    "date": "22-25 Temmuz",
+    "start": "2027-07-22",
+    "end": "2027-07-25",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "2 Ağustos haftası",
+    "start": "2027-08-02",
+    "end": "2027-08-08",
+    "name": "Tennis Europe U16 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "5-8 Ağustos",
+    "start": "2027-08-05",
+    "end": "2027-08-08",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "16 Ağustos haftası",
+    "start": "2027-08-16",
+    "end": "2027-08-22",
+    "name": "Tennis Europe U16 Cat. 3",
+    "k": "te"
+   },
+   {
+    "date": "19-22 Ağustos",
+    "start": "2027-08-19",
+    "end": "2027-08-22",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "30 Ağustos haftası",
+    "start": "2027-08-30",
+    "end": "2027-09-05",
+    "name": "16 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "6 Eylül haftası",
+    "start": "2027-09-06",
+    "end": "2027-09-12",
+    "name": "Sonbahar Kupası-1",
+    "k": "kupa",
+    "series": "Sonbahar",
+    "n": 1
+   },
+   {
+    "date": "20 Eylül haftası",
+    "start": "2027-09-20",
+    "end": "2027-09-26",
+    "name": "SEM Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "27 Eylül haftası",
+    "start": "2027-09-27",
+    "end": "2027-10-03",
+    "name": "16 Yaş Gelişim Turnuvası",
+    "k": "gel"
+   },
+   {
+    "date": "11 Ekim haftası",
+    "start": "2027-10-11",
+    "end": "2027-10-17",
+    "name": "Sonbahar Kupası-2",
+    "k": "kupa",
+    "series": "Sonbahar",
+    "n": 2
+   },
+   {
+    "date": "25-28 Kasım",
+    "start": "2027-11-25",
+    "end": "2027-11-28",
+    "name": "Hafta Sonu Turnuvası",
+    "k": "hs"
+   },
+   {
+    "date": "6 Aralık haftası",
+    "start": "2027-12-06",
+    "end": "2027-12-12",
+    "name": "Kapalı Kort Türkiye Şampiyonası",
+    "k": "ts",
+    "court": "kapali"
+   }
+  ]
+ }
+}
