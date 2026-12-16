@@ -16,6 +16,55 @@ field_strength, cat_stats, elo_report, ikort. It opens the DB read-only on port 
 `send_file` sets MIME types from a small map (`.html/.js/.css/.svg/.png/.json`); anything
 else is served as octet-stream.
 
+## Oyuncum and Takip (`oyuncum.js`)
+
+Two screens in the classic look (same cards, tables, palettes and nav), logic ported from the
+Kortex redesign branch. Numbers come from `metrics.js` (`KxM`: confidence levels, 3/6/12-month
+windows, opponent bands ±80 on match-day Elo, upsets ≥50, age drift 120 Elo/year, form, since
+last visit).
+
+- **Follow list** (`localStorage['kx-store-v1']`, this device only): `{follows:[{id,name,by,club,
+  role:'mine'|'team'|'other'}], mine}`. Added from Takip › "+ Oyuncu ekle", from the
+  "☆ Takip et" button on a player profile, or from the first-visit search on Oyuncum. A `KX1.`
+  base64 code moves the list to another device (no server).
+- **Player screen = two tabs** (`Oy.tabs`): **Profil** `#/player/{id}` (the classic profile) and
+  **Elo raporu** `#/player/{id}/elo` (the report drawn in the page; `?elo=1` and the old
+  `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and
+  stays highlighted on my player's tabs; with nothing chosen it shows the first-visit search.
+  Özet (`#/`) is first in the menu and stays the home page.
+- **Profile extras** (`Oy.profileExtra`, into `#oyExtra` above Son Form Bandı):
+  - **Son turnuva:** the last tournament's matches with the pre-match win probability (`expected`
+    from `/elo_report`), Elo change (before its first to after its last match), upsets, wins vs
+    expected. One `/tournament/{tid}` call (`fieldInfo`) adds a sentence: field size and the
+    player's Elo rank in their event (each entrant's Elo going into their first completed match),
+    field median, the chance of winning every eleme match when the player came through eleme,
+    and the last match. No per-visit tracking.
+    On desktop (>980px) an "Önceki turnuvalar" list (date, G–M, Elo from matches) fills the card
+    next to the taller Gelişim card: 3–9 tournaments, more when the last one had few matches.
+  - **Gelişim 3/6/12 ay:** Elo change vs the age expectation, expected vs actual wins, opponent
+    bands (±80), **by tournament level** (Haftasonu / Kat. 2 / Kat. 1 / MTB-Süper-TŞ: G–M and Elo
+    from matches) and **by match shape** (uzayan: 3 sets, a match tie-break or a set decided by
+    one game; net: straight sets, each by ≥3 games), all from `KxM.windowStats`.
+- **Profile sections closed by default:** Sezonlar, Klasman Puan Dökümü and Maçlar are
+  `<details>`. The profile has no Elo chart (the Elo raporu tab has "Reyting
+  yolculuğu"); the old Elo + klasman Chart.js card was removed, so the klasman trend line is gone.
+- **Sezonlar** (was Yıllık G/M): one row per year, newest first: turnuva count, G–M of completed
+  matches, win-% bar, age groups, Elo after the year's last match and its change from the
+  previous year-end (first year: from the Elo before the first match; age drift included).
+  The current year shows today's rating (`adj_rating`, the profile number, age growth since the
+  last match included), so the Fark column sums to today's rating minus the start.
+  Turnuva and Kategori are hidden below 600px.
+- **Maçlar | Rakipler** (one card; replaces "En Çok Karşılaşılan"): Rakipler lists opponents met
+  twice or more (else the most frequent, max 20) with matches, G–M and last meeting, built from
+  `recentMatches`. Tapping a row switches to Maçlar filtered to that opponent (chip with
+  Karşılaştır and ✕); ⇄ opens the compare screen.
+- **Takip** (`#/takip`): table (cards below 980px) sorted by Elo, roles, 3-month change,
+  klasman, last match; pick two to compare (head-to-head and common opponents); ⋯ menu to change
+  the role or unfollow (with undo).
+- **Klasman:** 12/14 yaş list first, else `KLASMAN_GENEL` (8–10 yaş). The rank, and the points of
+  players on no list in our data, come from the player's İ-KORT profile (`/ikort/{id}/klasman`,
+  cached a day).
+
 ## Lists
 
 **Rankings (`/rankings`).** Driven from `players` LEFT JOIN `player_ratings`, so unrated
@@ -53,7 +102,7 @@ with İkisi/Elo/Klasman toggles. Players with no list history get a "Klasman bir
 line: the döküm rows ikort marks as counted (their sum = Genel Klasman Puanı, checked 25/25),
 cumulated by date. It is not the real value of past weeks.
 
-**Elo raporu.** Click the Elo box, or open `#/player/{id}?elo=1`. Details in `ELO_MODEL.md`.
+**Elo raporu.** The "Elo raporu" tab of the player screen (`#/player/{id}/elo`; `?elo=1` redirects). Details in `ELO_MODEL.md`.
 
 ## Compare — "Karşılaştırma analizi" (`cmpAnalysisHtml`)
 
