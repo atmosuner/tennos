@@ -2325,9 +2325,9 @@ function tourTabs(on){
   return `<nav class="pf-tabs" aria-label="Turnuvalar">${[['list','Turnuvalar','#/tournaments'],['c27','2027 takvimi','#/tournaments/2027']]
     .map(([k,l,h])=>`<a href="${h}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${l}</a>`).join('')}</nav>`;
 }
-const CAL_KIND={kupa:'Kupa',hs:'Hafta sonu',ts:'Türkiye Şampiyonası',lig:'Gelişim Ligi · kulüp takımı',gel:'Gelişim turnuvası',te:'Tennis Europe',dev:'Development',kamp:'Kamp'};
-// tournaments that give klasman puanı (Gelişim Ligi: club team, only if picked for it); the rest (Tennis Europe, camps…) do not
-const CAL_KLS=new Set(['kupa','hs','ts','lig']);
+const CAL_KIND={kupa:'Kupa',hs:'Hafta sonu',ts:'Türkiye Şampiyonası',lig:'Gelişim Ligi',gel:'Gelişim turnuvası',te:'Tennis Europe',dev:'Development',kamp:'Kamp'};
+// İ-KORT tournaments that give klasman puanı; the rest (Tennis Europe, camps, team league…) are not on İ-KORT
+const CAL_KLS=new Set(['kupa','hs','ts']);
 const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 let _cal27=null;
 async function calendar27(params){
@@ -2377,7 +2377,7 @@ async function calendar27(params){
   }
   const vq=view==='takvim'?'takvim':'';
   const legend=k=>{const ks=Object.keys(CAL_KIND).filter(x=>CAL_KLS.has(x)===k&&LA.some(e=>e.k===x)); if(!ks.length) return '';
-    return `<div class="c27-leg"><b>${k?'Klasman puanı veren':'Klasman dışı'}:</b>${ks.map(x=>`<span>${sq({k:x})}${CAL_KIND[x]} ${LA.filter(e=>e.k===x).length}</span>`).join('')}${k?'':'<span><u class="c27-c-hol"></u>Resmi tatil</span>'}</div>`;};
+    return `<div class="c27-leg"><b>${k?'İ-KORT · klasman puanı':'Klasman dışı (İ-KORT\'ta yok)'}:</b>${ks.map(x=>`<span>${sq({k:x})}${CAL_KIND[x]} ${LA.filter(e=>e.k===x).length}</span>`).join('')}${k?'':'<span><u class="c27-c-hol"></u>Resmi tatil</span>'}</div>`;};
   const btn=(on,h,l)=>`<a class="btn${on?' c27-on':''}" ${on?'aria-current="true"':''} href="#/tournaments/2027${qs(h)}">${l}</a>`;
   $('#c27').outerHTML=`<div id="c27">
     <p class="muted" style="margin:0 0 12px">TTF taslak takvimi; tarihler ve yerler değişebilir.</p>

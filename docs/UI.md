@@ -194,8 +194,9 @@ gel / te / dev / kamp), transcribed from the federation's spreadsheets (not in t
 The age comes from `?age=`, else Benim oyuncum's 2027 age (≤12 → 12, ≤14 → 14, else 16).
 Two views: Liste (by month, then week Monday–Sunday, kind tags) and Takvim (`?view=takvim`:
 twelve month grids, event days marked with a dot per kind, the month's events listed below).
-Kupa, Hafta sonu, Türkiye Şampiyonası and Gelişim Ligi (`CAL_KLS`) give klasman puanı
-(Gelişim Ligi is played as a club team, only by players picked for it): filled tags, squares and dots, and a filled day in Takvim. The rest (Gelişim turnuvası, Tennis Europe, Development, camps) are outlined. Filter `?f=klasman|diger`
+Kupa, Hafta sonu and Türkiye Şampiyonası (`CAL_KLS`) are İ-KORT tournaments with klasman
+puanı: filled tags, squares and dots, and a filled day in Takvim. The rest (Gelişim Ligi,
+Gelişim turnuvası, Tennis Europe, Development, camps) are outlined. Filter `?f=klasman|diger`
 (Tümü / Klasman / Klasman dışı); the legend lists the two groups separately.
 Official holidays 2027 (`holidays` in the same JSON; religious ones per the Diyanet calendar)
 show as struck-through, hatched days in Takvim and as a muted "Resmi tatil" line in Liste.
