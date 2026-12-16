@@ -1,22 +1,22 @@
 {
- "source": "TTF 2027 Yılı Taslak Performans Tenisi Faaliyet Takvimi (taslak; tarihler değişebilir)",
+ "source": "TTF 2027 Yılı Taslak Performans Tenisi Faaliyet Takvimi (taslak; tarihler değişebilir). Federasyon PDF'i ile karşılaştırıldı.",
  "ages": {
   "12": [
    {
     "date": "18 Ocak haftası",
     "start": "2027-01-18",
     "end": "2027-01-24",
+    "name": "Milli Takım Kampı",
+    "k": "kamp"
+   },
+   {
+    "date": "25 Ocak haftası",
+    "start": "2027-01-25",
+    "end": "2027-01-31",
     "name": "Kış Kupası-1",
     "k": "kupa",
     "series": "Kış",
     "n": 1
-   },
-   {
-    "date": "18 Ocak haftası",
-    "start": "2027-01-18",
-    "end": "2027-01-24",
-    "name": "Milli Takım Kampı",
-    "k": "kamp"
    },
    {
     "date": "1 Şubat haftası",
@@ -561,9 +561,9 @@
   ],
   "16": [
    {
-    "date": "18 Ocak haftası",
-    "start": "2027-01-18",
-    "end": "2027-01-24",
+    "date": "25 Ocak haftası",
+    "start": "2027-01-25",
+    "end": "2027-01-31",
     "name": "Kış Kupası-1",
     "k": "kupa",
     "series": "Kış",
