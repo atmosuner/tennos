@@ -81,5 +81,31 @@ class PairRoutesEndToEnd(unittest.TestCase):
             conn.close()
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class AgeBenchEndToEnd(unittest.TestCase):
+    """Elo raporu benchmark: serve.py /api/age_bench vs dbcore.js `age_bench`."""
+
+    def test_same(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "t.db"
+            make_db(db, seed=7)
+            conn = sqlite3.connect(db)
+            h = serve.Handler.__new__(serve.Handler)
+            try:
+                for y in ("2026", "2027"):
+                    q = {"g": "Erkek", "y": y}
+                    py = h.api_age_bench(conn, q)
+                    with self.subTest(y=y):
+                        assert_close(self, py, dbcore_call(db, ["age_bench"], q))
+                q = {"g": "Erkek", "y": "2026"}
+                r = h.api_age_bench(conn, q)
+                self.assertEqual(r["cohort"], 2012)
+                self.assertTrue(r["ages"])  # synthetic matches in 2024–2025: ages 12–13
+                for a in r["ages"]:
+                    self.assertTrue(a["min"] <= a["p25"] <= a["median"] <= a["p75"] <= a["max"])
+            finally:
+                conn.close()
+
+
 if __name__ == "__main__":
     unittest.main()

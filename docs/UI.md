@@ -3,7 +3,7 @@
 Vanilla JS single-page app with hash routing. `const api=p=>window.dbApi(p)` is hardcoded:
 - **Non-match routes** run on the core sql.js DB.
 - **`DB_CORE_ROUTES`** (player, elo_report, h2h, common, tournament, club_opponents,
-  club_vs_club, matchup) go to the worker's `/db/{route}?…&v=<data version>`, which runs
+  club_vs_club, matchup, age_bench) go to the worker's `/db/{route}?…&v=<data version>`, which runs
   `dbcore.js` on D1. On failure, or with `localStorage.kxLocalDb='1'`, the same `dbcore.js`
   runs on the detail DB in the browser.
 
@@ -135,6 +135,13 @@ line: the döküm rows ikort marks as counted (their sum = Genel Klasman Puanı,
 cumulated by date. It is not the real value of past weeks.
 
 **Elo raporu.** The "Elo raporu" tab of the player screen (`#/player/{id}/elo`; `?elo=1` redirects). Details in `ELO_MODEL.md`.
+Under "Reyting yolculuğu", **En iyilerin yolu** (`eloBench`, players aged 8–14 with a birth
+year and gender): today's 20 best 14-year-olds of the player's gender (birth year = this year
+− 14, ranked, by `adj_rating`) and their Elo after the last match of each calendar year, per
+calendar age (year − birth year), as min–max line, middle-half box and median tick, with the
+player's own value as a dot (this year: so far). Ages up to max(own age, 12), and only ages
+with 5+ of the 20. Data: dbcore `age_bench?g=&y=` (y from the client, so D1 runs no MAX()
+scan), mirrored by serve.py `/api/age_bench`. Ratings are model Elo at the time, not aged.
 
 ## Compare — "Karşılaştırma analizi" (`cmpAnalysisHtml`)
 

@@ -15,6 +15,7 @@ Endpoints:
                                          days before ikort's start date)
     GET /api/cat_stats?ag=12&g=Erkek       Elo spread of a category's ranked players (profile gauge)
     GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
+    GET /api/age_bench?g=Erkek&y=2026      Elo raporu: today's 20 best 14-year-olds' Elo at calendar ages 8–14
 Everything else is served from work/web/ (index.html is the SPA).
 """
 
@@ -458,6 +459,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_club_vs_club(conn, q))
             elif path == "/api/matchup":
                 self.send_json(self.api_matchup(conn, q))
+            elif path == "/api/age_bench":
+                self.send_json(self.api_age_bench(conn, q))
             elif path == "/api/field_strength":
                 self.send_json(self.api_field_strength(conn, q))
             elif path == "/api/cat_stats":
@@ -1239,6 +1242,34 @@ class Handler(BaseHTTPRequestHandler):
         med = v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
         return {"n": n, "min": js_round(v[0]), "median": js_round(med),
                 "top10": js_round(v[max(0, n - 10)]), "max": js_round(v[-1])}
+
+    def api_age_bench(self, conn, q):
+        """= dbcore age_bench: today's 20 best players aged 14 (birth year y-14, gender g, ranked,
+        by adj_rating) and their Elo (last rating_after) at each calendar age 8-14."""
+        from datetime import date as _date
+        y = int(q.get("y") or _date.today().year)
+        g = q.get("g") or ""
+        by = y - 14
+        ids = [r[0] for r in conn.execute(
+            """SELECT player_id FROM player_ratings WHERE gender=? AND birth_year=? AND age_group_rank IS NOT NULL
+               ORDER BY coalesce(adj_rating,rating) DESC, player_id LIMIT 20""", (g, by))]
+        last: dict = {}
+        if ids:
+            for pid, md, ra in conn.execute(
+                    "SELECT player_id,match_date,rating_after FROM player_rating_history WHERE player_id IN (SELECT value FROM json_each(?)) ORDER BY rowid",
+                    (json.dumps(ids),)):
+                last.setdefault(pid, {})[int(str(md)[6:10]) - by] = ra
+        ages = []
+        for a in range(8, 15):
+            v = sorted(last[i][a] for i in ids if a in last.get(i, {}))
+            n = len(v)
+            if n < 5:
+                continue
+            qt = lambda f: v[math.floor((n - 1) * f)]
+            med = v[n >> 1] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+            ages.append({"age": a, "n": n, "min": js_round(v[0]), "p25": js_round(qt(.25)), "median": js_round(med),
+                         "p75": js_round(qt(.75)), "max": js_round(v[-1])})
+        return {"cohort": by, "gender": g, "n": len(ids), "ages": ages}
 
     def api_field_strength(self, conn, q):
         """/api/field_strength?ag=12&g=Erkek — Analiz 'saha gücü' baseline: for each singles
