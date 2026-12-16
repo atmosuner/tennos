@@ -115,6 +115,15 @@ falling back to `(FERDI)`.
 loaded with `referrerpolicy=no-referrer` because ikort returns 403 for foreign referers.
 Clicking opens a full-size overlay.
 
+**Profile look (unslop pass, 2026-12-16).** Labels are sentence case (no uppercase tracked
+labels; scoped with `.pf-cards`, `.oy-field`, `#oyExtra th`, `#matches-card th`). The meta line
+under the name is plain text joined by `·` (`.pf-meta`), not pills. Accent colour is kept for
+the Elo figure; the stat-card and "Son turnuva" counts use the text colour, signed changes stay
+win/loss. Form band is 28 px with softened win/loss tones. Gelişim win-rate bars are green at
+≥ %50, muted below. Elo values on the profile have no thousands separator (2065, not 2.065).
+Klasman "zirve" is `max(history peak, live İ-KORT puan)`, since the live puan can be newer
+than the weekly history. The dark Elo/Klasman card stays (desktop only).
+
 **Stat cards:**
 - Rank (age group + gender), with a gauge of the category's Elo spread (`/cat_stats`: min ·
   median · 10th-best · max).
