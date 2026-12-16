@@ -219,7 +219,7 @@ function makeDbCore(db) {
         const v=ids.map(i=>last[i]&&last[i][a]).filter(x=>x!=null).sort((p,q)=>p-q), n=v.length;
         if(n<5) continue;
         const qt=f=>v[Math.floor((n-1)*f)];
-        ages.push({age:a,n,min:R(v[0]),p25:R(qt(.25)),median:R(n%2?v[n>>1]:(v[n/2-1]+v[n/2])/2),p75:R(qt(.75)),max:R(v[n-1]),vals:v.map(R)});
+        ages.push({age:a,n,min:R(v[0]),p25:R(qt(.25)),median:R(n%2?v[n>>1]:(v[n/2-1]+v[n/2])/2),p75:R(qt(.75)),max:R(v[n-1])});
       }
       return {cohort:by,gender:g,n:ids.length,ages};
     },

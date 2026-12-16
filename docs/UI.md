@@ -143,8 +143,7 @@ half, dashed line = their median, the player's own line and dots with values (th
 far). Drawn at the box's width so labels stay readable on phones. Ages up to max(own age, 12), and only ages
 with 5+ of the 20. Data: dbcore `age_bench?g=&y=` (y from the client, so D1 runs no MAX()
 scan), mirrored by serve.py `/api/age_bench`. Ratings are model Elo at the time, not aged.
-The legend is a bullet list ending with the gap to the median this year and last year. Under the chart, "En iyi 20 arasında kaçıncı olurdu?": per age, the player's Elo placed
-among the 20 values (`age_bench` returns them sorted as `vals`).
+The legend is a bullet list ending with the gap to the median this year and last year.
 
 ## Compare — "Karşılaştırma analizi" (`cmpAnalysisHtml`)
 
