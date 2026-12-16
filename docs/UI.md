@@ -24,7 +24,7 @@ windows, opponent bands ±80 on match-day Elo, upsets ≥50, age drift 120 Elo/y
 last visit).
 
 - **Follow list** (`localStorage['kx-store-v1']`, this device only): `{follows:[{id,name,by,club,
-  role:'mine'|'team'|'other'}], mine, visits}`. Added from Takip › "+ Oyuncu ekle", from the
+  role:'mine'|'team'|'other'}], mine}`. Added from Takip › "+ Oyuncu ekle", from the
   "☆ Takip et" button on a player profile, or from the first-visit search on Oyuncum. A `KX1.`
   base64 code moves the list to another device (no server).
 - **Player screen = two tabs** (`Oy.tabs`): **Profil** `#/player/{id}` (the classic profile) and
@@ -32,9 +32,9 @@ last visit).
   `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and
   stays highlighted on my player's tabs; with nothing chosen it shows the first-visit search.
   Özet (`#/`) is first in the menu and stays the home page.
-- **Profile extras** (`Oy.profileExtra`, into `#oyExtra` above Son Form Bandı): "Son ziyaretinden
-  beri" (matches, Elo change and upsets since the data day of the previous visit, else the last
-  tournament) and "Gelişim" 3/6/12 ay (Elo change vs the age expectation, expected vs actual
+- **Profile extras** (`Oy.profileExtra`, into `#oyExtra` above Son Form Bandı): "Son turnuva" (the
+  last tournament's matches, Elo change from before its first to after its last match, upsets;
+  no per-visit tracking) and "Gelişim" 3/6/12 ay (Elo change vs the age expectation, expected vs actual
   wins, results by opponent level).
 - **Profile sections closed by default:** Sezonlar, Klasman Puan Dökümü, Maçlar and En Çok
   Karşılaşılan are `<details>`. The profile has no Elo chart (the Elo raporu tab has "Reyting

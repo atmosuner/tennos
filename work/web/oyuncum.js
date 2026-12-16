@@ -15,7 +15,7 @@
   const KEY = 'kx-store-v1';
   let storageOk = true;
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { storageOk = false; return {}; } }
-  let S = Object.assign({ follows: [], mine: null, snaps: {}, visits: {}, settings: {} }, load());
+  let S = Object.assign({ follows: [], mine: null, snaps: {}, settings: {} }, load());
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; return true; }
     catch (e) { storageOk = false; toast('Takip listesi bu cihazda saklanamadı (tarayıcı depolaması kapalı).'); return false; }
@@ -46,8 +46,6 @@
       f.role = 'mine'; S.mine = +id; save(); if (!quiet) rerender();
     },
     setRole(id, role) { const f = store.get(id); if (f) { f.role = role; save(); rerender(); } },
-    visit: id => S.visits[id] || null,
-    putVisit(id, v) { S.visits[id] = v; save(); },
   };
 
   // ---------- small UI pieces in the classic style ----------
@@ -141,16 +139,6 @@
       el.removeAttribute('data-oysira'); el.textContent = k && k.sira ? `İ-KORT sırası #${M.intTR(k.sira)}` : 'İ-KORT sırası alınamadı';
     }));
   }
-  // "Son ziyaretinden beri": data day of the previous visit (rolls forward on a new data day)
-  function visitWindow(id, d) {
-    const v = store.visit(id);
-    let prev = v ? v.prev : null, snap = v ? v.snapPrev : null;
-    if (!v || v.cur !== d.today) {
-      prev = v ? v.cur : null; snap = v ? v.snapCur : null;
-      if (store.ok) store.putVisit(id, { prev, cur: d.today, snapPrev: snap, snapCur: { pct: d.r.adj_pct, adj: d.adj } });
-    }
-    return { prev, snap };
-  }
 
   // ---------- match line (classic .matchline) ----------
   function matchLine(g) {
@@ -177,7 +165,7 @@
   }
 
   // ---------- Profil extras: what the classic profile lacked ----------
-  // "Son ziyaretinden beri" (matches since the data day of the previous visit) and
+  // "Son turnuva" (the last tournament's matches) and
   // "Gelişim" (3/6/12 months vs the age expectation, expected vs actual, opponent levels).
   let per = 3, curId = null;
   // menu "Oyuncum": my player's profile, or the first-visit search
@@ -193,20 +181,16 @@
     try { d = await player(id); } catch (e) { return; }
     if (!live(s) || !document.getElementById('oyExtra')) return;
     if (!d.G.length) { el.innerHTML = ''; return; }
-    const rd = d.r.rating_rd, pct = d.r.adj_pct;
+    const rd = d.r.rating_rd;
     const W = M.windowStats(d.G, per, d.today, d.adj);
-    const vw = visitWindow(id, d);
-    const lastT = d.G[d.G.length - 1].tid;
-    const since = vw.prev != null ? M.sinceVisit(d.G, vw.prev, d.adj) : null;
-    const shown = since && since.n ? since.games : d.G.filter(g => g.tid === lastT);
+    const last = d.G[d.G.length - 1];
+    const shown = d.G.filter(g => g.tid === last.tid);
     const sw = shown.filter(g => g.won).length;
-    const dg = since && since.n ? since : { n: shown.length, w: sw, l: shown.length - sw, elo: shown.length ? d.adj - shown[0].rb : 0, upsets: shown.filter(g => g.upset).length };
+    const dg = { n: shown.length, w: sw, l: shown.length - sw, elo: last.ra - shown[0].rb, upsets: shown.filter(g => g.upset).length };
     const recent = shown.slice().reverse();
     const b = W.bands, dr = M.drift(per);
     const note = W.delta == null ? 'Bu dönemde maç yok.' : `Yaş artışı ${per} ayda ~${dr} Elo getirir; ${M.sgn(W.delta)} ${W.delta > dr * 1.5 ? 'bunun belirgin şekilde üstünde.' : W.delta >= dr * .5 ? 'yaş artışına yakın.' : 'yaş artışının altında; rakip seviyesi ve maç sayısıyla birlikte okuyun.'}`;
-    const sinceTitle = since && since.n ? `Son ziyaretinden beri <span class="muted" style="font-size:13px;font-weight:400">${M.dlong(vw.prev)} sonrası</span>`
-      : since ? `Son ziyaretinden beri yeni maç yok <span class="muted" style="font-size:13px;font-weight:400">son turnuva gösteriliyor</span>`
-      : `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">ziyaretten sonraki maçlar bir dahaki açılışta burada</span>`;
+    const sinceTitle = `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">${esc(last.tname || '')} · ${M.dshort(shown[0].date)}${shown[0].date !== last.date ? '–' + M.dshort(last.date) : ''}</span>`;
     el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
       <div class="card" style="flex:3 1 420px;min-width:0;padding:20px 22px">
         <h2 style="margin:0 0 12px">${sinceTitle}</h2>
@@ -214,7 +198,6 @@
           <div><div class="rating">${dg.n}</div><div class="tag">maç · ${dg.w}G ${dg.l}M</div></div>
           <div><div class="rating ${dg.elo >= 0 ? 'w' : 'l'}">${M.sgn(dg.elo)}</div><div class="tag">Elo</div></div>
           <div><div class="rating">${dg.upsets}</div><div class="tag">sürpriz galibiyet</div></div>
-          ${vw.snap && vw.snap.pct != null && pct != null ? `<div class="tag" style="flex:1 1 180px">Yaşına göre seviye ${M.pctTR(vw.snap.pct)} → ${M.pctTR(pct)}</div>` : ''}
         </div>
         <div style="margin-top:10px">${recent.slice(0, 8).map(matchLine).join('')}</div>
         ${recent.length > 8 ? `<p class="tag" style="margin:6px 0 0">+${recent.length - 8} maç daha · aşağıdaki Maçlar bölümünde</p>` : ''}
