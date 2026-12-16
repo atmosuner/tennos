@@ -190,6 +190,15 @@
     const dg = { n: shown.length, w: sw, l: shown.length - sw, elo: last.ra - shown[0].rb, upsets: shown.filter(g => g.upset).length };
     const recent = shown.slice().reverse();
     const texp = shown.reduce((a, g) => a + (g.exp || 0), 0);
+    // desktop: earlier tournaments fill the card next to the taller Gelişim card
+    const lim = Math.max(3, 9 - Math.min(recent.length, 8)), byT = new Map();
+    for (let i = d.G.length - 1; i >= 0; i--) {       // newest first; a tournament may interleave with another
+      const g = d.G[i]; if (g.tid === last.tid) continue;
+      let t = byT.get(g.tid);
+      if (!t) { if (byT.size >= lim) continue; t = { tid: g.tid, name: g.tname || '', date: g.date, w: 0, l: 0, de: 0 }; byT.set(g.tid, t); }
+      t[g.won ? 'w' : 'l']++; t.de += g.ra - g.rb; t.date = g.date;
+    }
+    const prevT = [...byT.values()];
     const b = W.bands, dr = M.drift(per);
     // by tournament level and by score shape (metrics.js windowStats)
     const TIER = [['Haftasonu', 'Haftasonu'], ['Kat.2', 'Kategori 2'], ['Kat.1', 'Kategori 1'], ['Süper/MTB/TŞ', 'MTB / Süper / TŞ'], ['Diğer', 'Diğer']];
@@ -212,6 +221,11 @@
         <div id="oyField" class="tag" style="margin-top:10px;line-height:1.5"></div>
         <div style="margin-top:6px">${recent.slice(0, 8).map(g => matchLine(g, true)).join('')}</div>
         <p class="tag" style="margin:6px 0 0">%: maç öncesi kazanma olasılığı (maç günündeki Elo'lara göre).${recent.length > 8 ? ` +${recent.length - 8} maç daha · aşağıdaki Maçlar bölümünde.` : ''}</p>
+        ${prevT.length ? `<div class="oy-dk"><div class="tag" style="margin:16px 0 4px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">Önceki turnuvalar</div>
+          ${prevT.map(t => `<div class="matchline" style="padding:7px 0;gap:10px"><span class="tag" style="width:52px;flex-shrink:0">${M.dshort(t.date)}</span>
+            <a href="#/tournament/${t.tid}" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</a>
+            <span class="score" style="flex-shrink:0">${t.w}G ${t.l}M</span>
+            <span style="flex-shrink:0;width:44px;text-align:right;font-family:var(--font-mono);font-weight:700" class="${t.de >= 0 ? 'w' : 'l'}">${M.sgn(t.de)}</span></div>`).join('')}</div>` : ''}
         ${recent.length > 8 ? `<p class="tag" style="margin:6px 0 0">+${recent.length - 8} maç daha · aşağıdaki Maçlar bölümünde</p>` : ''}
       </div>
       <div class="card" style="flex:2 1 300px;min-width:0;padding:20px 22px">

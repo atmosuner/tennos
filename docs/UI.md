@@ -39,6 +39,8 @@ last visit).
     player's Elo rank in their event (each entrant's Elo going into their first completed match),
     field median, the chance of winning every eleme match when the player came through eleme,
     and the last match. No per-visit tracking.
+    On desktop (>980px) an "Önceki turnuvalar" list (date, G–M, Elo from matches) fills the card
+    next to the taller Gelişim card: 3–9 tournaments, more when the last one had few matches.
   - **Gelişim 3/6/12 ay:** Elo change vs the age expectation, expected vs actual wins, opponent
     bands (±80), **by tournament level** (Haftasonu / Kat. 2 / Kat. 1 / MTB-Süper-TŞ: G–M and Elo
     from matches) and **by match shape** (uzayan: 3 sets, a match tie-break or a set decided by
@@ -100,7 +102,7 @@ with İkisi/Elo/Klasman toggles. Players with no list history get a "Klasman bir
 line: the döküm rows ikort marks as counted (their sum = Genel Klasman Puanı, checked 25/25),
 cumulated by date. It is not the real value of past weeks.
 
-**Elo raporu.** Click the Elo box, or open `#/player/{id}?elo=1`. Details in `ELO_MODEL.md`.
+**Elo raporu.** The "Elo raporu" tab of the player screen (`#/player/{id}/elo`; `?elo=1` redirects). Details in `ELO_MODEL.md`.
 
 ## Compare — "Karşılaştırma analizi" (`cmpAnalysisHtml`)
 
