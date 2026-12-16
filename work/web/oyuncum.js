@@ -388,7 +388,8 @@
   const head = sub => `<div style="font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:4px">TAKİP LİSTESİ</div>
     <div class="flex" style="justify-content:space-between;align-items:flex-end"><div><h1>Takip</h1><p class="sub" style="margin:0">${sub}</p></div>
     <button class="btn an-go" onclick="Oy.addModal()">+ Oyuncu ekle</button></div>`;
-  async function takip() {
+  async function takip(q) {
+    if (q && q.k) setTimeout(() => linkAsk(q.k), 0);
     const s = ++seq;
     if (!store.follows.length) {
       set(head('Liste yalnızca bu cihazda saklanır.') + `<div class="card" style="margin-top:22px;text-align:center;padding:36px"><b>Henüz kimseyi takip etmiyorsunuz</b>
@@ -448,8 +449,8 @@
       <p class="tag" style="margin-top:8px">${bys.length === 1 && ok.length > 1 ? `Hepsi ${bys[0]} doğumlu: yaşına göre seviye doğrudan karşılaştırılabilir.` : ok.length > 1 ? 'Doğum yılları farklı: yaşına göre seviye her oyuncunun kendi yaş havuzunda hesaplanır.' : ''} Elo'ya göre sıralı; değişim son 3 ay.</p>
       <div class="row" style="margin-top:8px">
         <div class="col"><h2>Karşılaştır · ${Sx.length} / 2</h2><div class="card">${cmp}</div></div>
-        <div class="col"><h2>Başka cihaza taşı</h2><div class="card"><p class="muted" style="margin:0 0 12px">Hesap gerekmez, sunucuya gönderilmez. Listeyi bir kodla başka cihaza aktarın.</p>
-          <div class="flex"><button class="btn" onclick="Oy.copyCode()">Kodu kopyala</button><button class="btn" onclick="Oy.codeModal()">Kod gir</button></div></div></div>
+        <div class="col"><h2>Başka cihaza taşı</h2><div class="card"><p class="muted" style="margin:0 0 12px">Hesap gerekmez, sunucuya gönderilmez. Listeyi bir link ya da kısa bir kodla başka cihaza aktarın.</p>
+          <div class="flex"><button class="btn an-go" onclick="Oy.shareLink()">Link paylaş</button><button class="btn" onclick="Oy.copyCode()">Kodu kopyala</button><button class="btn" onclick="Oy.codeModal()">Kod gir</button></div></div></div>
       </div>`);
     fillIkort();
   }
@@ -469,29 +470,61 @@
     modal('Oyuncu ekle', `<div class="picker"><input placeholder="Oyuncu ara (en az 2 harf)…" autocomplete="off" oninput="Oy.search(this.value,'oyAddR')" aria-label="Oyuncu ara"></div>
       <div id="oyAddR" style="margin-top:12px;max-height:55vh;overflow:auto"></div>`);
   }
-  // move the list to another device: base64 of the follow list (no server involved)
-  function code() { return 'KX1.' + btoa(unescape(encodeURIComponent(JSON.stringify(store.follows.map(f => [f.id, f.name, f.by || 0, f.role === 'mine' ? 1 : f.role === 'team' ? 2 : 0]))))); }
+  // move the list to another device: a short code or a link (KxM.packFollows; no server involved)
+  const code = () => M.packFollows(store.follows);
+  const shareUrl = () => location.origin + location.pathname + '#/takip?k=' + code();
   async function copyCode() {
     const c = code();
     try { await navigator.clipboard.writeText(c); toast('Kod kopyalandı. Diğer cihazda Takip › Kod gir.'); }
     catch (e) { modal('Takip kodu', `<p class="muted">Kopyalayıp diğer cihazda “Kod gir”e yapıştırın.</p><textarea class="oy-code" readonly onclick="this.select()">${esc(c)}</textarea>`); }
   }
+  async function shareLink() {
+    const u = shareUrl();
+    if (navigator.share) { try { await navigator.share({ title: 'Kortex takip listesi', url: u }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(u); toast('Link kopyalandı. Diğer cihazda açınca liste eklenir.'); }
+    catch (e) { modal('Takip linki', `<p class="muted">Linki diğer cihazda açın.</p><textarea class="oy-code" readonly onclick="this.select()">${esc(u)}</textarea>`); }
+  }
   function codeModal() {
-    modal('Kod gir', `<p class="muted">Diğer cihazdaki “Kodu kopyala” ile aldığınız kodu yapıştırın. Mevcut listeye eklenir.</p>
-      <textarea id="oyCode" class="oy-code" placeholder="KX1.…"></textarea><div id="oyCodeErr"></div>
+    modal('Kod gir', `<p class="muted">Diğer cihazdaki “Kodu kopyala” ile aldığınız kodu (ya da linki) yapıştırın. Mevcut listeye eklenir.</p>
+      <textarea id="oyCode" class="oy-code" placeholder="K2-…"></textarea><div id="oyCodeErr"></div>
       <button class="btn an-go" style="margin-top:10px" onclick="Oy.applyCode()">Ekle</button>`);
   }
-  function applyCode() {
-    const v = ((document.getElementById('oyCode') || {}).value || '').trim();
-    try {
-      if (!/^KX1\./.test(v)) throw 0;
-      const F = JSON.parse(decodeURIComponent(escape(atob(v.slice(4)))));
-      let n = 0;
-      for (const [id, name, by, r] of F) if (!store.isFollowed(id)) { store.follow({ id, name, by: by || null, role: r === 1 && !store.mine ? 'mine' : r ? 'team' : 'other' }, true); n++; }
-      closeModal(); toast(`${n} oyuncu eklendi`); rerender();
-    } catch (e) { document.getElementById('oyCodeErr').innerHTML = '<p class="l">Kod okunamadı. Tamamını kopyaladığınızdan emin olun.</p>'; }
+  // fetch names for code entries, add the new ones; returns how many were added
+  async function importFollows(E) {
+    const add = E.filter(e => !store.isFollowed(e.id));
+    const R = await Promise.all(add.map(e => player(e.id).then(d => ({ e, d })).catch(() => ({ e, d: null }))));
+    let n = 0;
+    for (const { e, d } of R) {
+      if (!d && !e.name) continue;
+      store.follow({ id: e.id, name: d ? d.name : e.name, by: d ? d.by : e.by, club: d ? d.club : '', role: e.r === 'mine' && !store.mine ? 'mine' : e.r === 'other' ? 'other' : 'team' }, true);
+      n++;
+    }
+    return n;
+  }
+  const codeErr = m => { const el = document.getElementById('oyCodeErr'); if (el) el.innerHTML = `<p class="l">${m}</p>`; };
+  async function applyCode() {
+    let E = null;
+    try { E = M.unpackFollows((document.getElementById('oyCode') || {}).value); } catch (e) { E = null; }
+    if (!E) { codeErr('Kod okunamadı. Tamamını kopyaladığınızdan emin olun.'); return; }
+    codeErr('<span class="muted">Ekleniyor…</span>');
+    const n = await importFollows(E);
+    closeModal(); toast(n ? `${n} oyuncu eklendi` : 'Bu oyuncular zaten listede'); rerender();
+  }
+  // opened from a share link: #/takip?k=K2-… → ask, then add
+  async function linkAsk(k) {
+    history.replaceState(null, '', '#/takip');
+    let E = null;
+    try { E = M.unpackFollows(k); } catch (e) { E = null; }
+    if (!E) { toast('Linkteki liste okunamadı.'); return; }
+    const add = E.filter(e => !store.isFollowed(e.id));
+    if (!add.length) { toast('Linkteki oyuncular zaten listede'); return; }
+    modal('Takip listesi eklensin mi?', `<p class="muted">Linkte ${add.length} yeni oyuncu var. Mevcut listeye eklenir.</p><div id="oyLinkN" class="tag" style="margin-bottom:12px">…</div>
+      <div class="flex" style="justify-content:flex-end"><button class="btn" onclick="Oy.closeModal()">Vazgeç</button><button class="btn an-go" id="oyLinkGo">Ekle</button></div>`);
+    document.getElementById('oyLinkGo').onclick = async () => { const n = await importFollows(E); closeModal(); toast(`${n} oyuncu eklendi`); rerender(); };
+    const names = await Promise.all(add.map(e => player(e.id).then(d => d.name).catch(() => null)));
+    const el = document.getElementById('oyLinkN'); if (el) el.textContent = names.filter(Boolean).join(', ');
   }
 
   window.Oy = { store, tabs, oyuncum, sozluk, profileExtra, takip, setPer, search, addAs, followFromPage, followBtn, toggleFollow, sel, filter, menu, addModal,
-    copyCode, codeModal, applyCode, closeModal, klasmanOf };
+    copyCode, shareLink, codeModal, applyCode, closeModal, klasmanOf };
 })();

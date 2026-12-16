@@ -25,8 +25,11 @@ last visit).
 
 - **Follow list** (`localStorage['kx-store-v1']`, this device only): `{follows:[{id,name,by,club,
   role:'mine'|'team'|'other'}], mine}`. Added from Takip › "+ Oyuncu ekle", from the
-  "☆ Takip et" button on a player profile, or from the first-visit search on Oyuncum. A `KX1.`
-  base64 code moves the list to another device (no server).
+  "☆ Takip et" button on a player profile, or from the first-visit search on Oyuncum. A short code
+  moves the list to another device (no server): `KxM.packFollows` gives `K2-` + player ids in
+  base 36 with a role suffix (`B` benim, `T` takım), e.g. `K2-3u0pB-3jiwT-3kuy`; names are fetched on
+  import. "Link paylaş" shares `#/takip?k=<code>` (Web Share, else clipboard); opening it asks
+  before adding. "Kod gir" also accepts the link and the older `KX1.` base64 codes.
 - **Player screen = two tabs** (`Oy.tabs`): **Profil** `#/player/{id}` (the classic profile) and
   **Elo raporu** `#/player/{id}/elo` (the report drawn in the page; `?elo=1` and the old
   `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and

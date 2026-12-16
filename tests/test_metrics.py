@@ -3,6 +3,7 @@ levels, opponent bands, upsets, close/dominant scores, period windows, Turkish n
 Also checks that oyuncum.js is wired into index.html."""
 from __future__ import annotations
 
+import base64
 import json
 import unittest
 from pathlib import Path
@@ -135,6 +136,31 @@ class Definitions(unittest.TestCase):
         s = km(f"(()=>{{const s=M.sinceVisit(M.buildGames({json.dumps(rows)},[]),{TODAY - 6},1900);delete s.games;return s}})()")
         self.assertEqual(s["n"], 3)                       # 13, 14, 15 Dec only exist up to 12 -> days 10..12
         self.assertEqual(s["elo"], 1900 - (1800 + 10))
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class FollowCode(unittest.TestCase):
+    """Takip move code: short K2 form round-trips, links and the older KX1 form are read."""
+
+    F = "[{id:178873,role:'mine'},{id:165272,role:'team'},{id:167002,role:'other'}]"
+
+    def test_round_trip(self):
+        c = km(f"M.packFollows({self.F})")
+        self.assertEqual(c, "K2-3u0pB-3jiwT-3kuy")
+        want = [{"id": 178873, "r": "mine"}, {"id": 165272, "r": "team"}, {"id": 167002, "r": "other"}]
+        self.assertEqual(km(f"M.unpackFollows({json.dumps(c)})"), want)
+        self.assertEqual(km(f"M.unpackFollows('https://x.io/tennos/#/takip?k={c}')"), want)
+        self.assertEqual(km(f"M.unpackFollows(' {c} \\n')"), want)
+
+    def test_rejects(self):
+        for bad in ("", "abc", "K2-", "K2-!!", "K2-3u0pX"):
+            self.assertIsNone(km(f"M.unpackFollows({json.dumps(bad)})"), bad)
+
+    def test_old_kx1(self):
+        old = "KX1." + base64.b64encode(json.dumps([[178873, "Cihangir Üner", 2015, 1], [165272, "A", 0, 2]]).encode()).decode()
+        self.assertEqual(km(f"M.unpackFollows({json.dumps(old)})"),
+                         [{"id": 178873, "name": "Cihangir Üner", "by": 2015, "r": "mine"},
+                          {"id": 165272, "name": "A", "by": None, "r": "team"}])
 
 
 @unittest.skipUnless(NODE, "node not installed")
