@@ -1032,9 +1032,17 @@ class Handler(BaseHTTPRequestHandler):
             # Skip HTML tags (attrs may contain numbers) to reach the visible text value
             m = _re.search(label + r'(?:[^<\d]|<[^>]*>)*?(\d+)', html, _re.I)
             return int(m.group(1)) if m else None
+        # profile photo, as in the worker: <img src="/public/profile/..." class="playerp_img">;
+        # the placeholder empty_pp.png means none
+        ph = _re.search(r'<img[^>]*src="([^"]+)"[^>]*class="playerp_img', html, _re.I)
+        photo = None
+        if ph and "empty_pp" not in ph.group(1):
+            from urllib.parse import urljoin
+            photo = urljoin("https://ikort.com.tr", ph.group(1))
         return {
             "playerId": pid,
             "ikortUrl": url,
+            "photo": photo,
             "klasmanPuan": extract(r"Genel Klasman Puan"),
             "klasmanSira": extract(r"Genel Klasman S[ıi]ra"),
         }
