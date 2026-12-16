@@ -206,7 +206,6 @@
       return `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo} <span class="muted">(${w + lo})</span></td><td class="score ${de >= 0 ? 'w' : 'l'}" style="text-align:right">${M.sgn(de)}</td></tr>`; }).join('');
     const cn = W.close[0] + W.close[1], dn = W.domw + W.doml;
     const shapeRow = (l, w, lo, n) => `<tr><td>${l}</td><td class="score" style="text-align:right">${w}–${lo} <span class="muted">(${n})</span></td><td class="score" style="text-align:right">${n >= 5 ? '%' + Math.round(100 * w / n) : '—'}</td></tr>`;
-    const sub = t => `<div class="tag" style="margin:14px 0 6px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">${t}</div>`;
     const note = W.delta == null ? 'Bu dönemde maç yok.' : `Yaş artışı ${per} ayda ~${dr} Elo getirir; ${M.sgn(W.delta)} ${W.delta > dr * 1.5 ? 'bunun belirgin şekilde üstünde.' : W.delta >= dr * .5 ? 'yaş artışına yakın.' : 'yaş artışının altında; rakip seviyesi ve maç sayısıyla birlikte okuyun.'}`;
     const sinceTitle = `Son turnuva <span class="muted" style="font-size:13px;font-weight:400">${esc(last.tname || '')} · ${M.dshort(shown[0].date)}${shown[0].date !== last.date ? '–' + M.dshort(last.date) : ''}</span>`;
     el.innerHTML = `<div class="row" style="margin-bottom:14px;gap:14px">
@@ -233,11 +232,10 @@
           <div class="an-groups" style="margin:0">${[3, 6, 12].map(m => `<a class="${m === per ? 'on' : ''}" href="javascript:Oy.setPer(${m})">${m} ay</a>`).join('')}</div></div>
         <div class="flex" style="align-items:baseline;gap:10px"><span class="rating ${W.delta == null ? '' : W.delta >= 0 ? 'w' : 'l'}" style="font-size:28px">${M.sgn(W.delta)}</span><span class="tag">Elo · ${W.n} maç · ${W.w}G ${W.l}M</span> ${confChip(M.conf(W.n, rd))}</div>
         <div class="matchline"><span>Beklenen vs gerçek</span><b style="margin-left:auto">${W.n >= 5 ? M.sgn(W.xa, 1) + ' galibiyet' : 'Yetersiz veri'}</b></div>
-        <div class="tag" style="margin:10px 0 6px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">Rakip seviyesine göre (maç başı Elo, ±80)</div>
-        <table style="font-size:13px;width:100%;display:table"><tbody>${bandRow('Kendinden güçlü', b.g[0], b.g[1])}${bandRow('Denk', b.d[0], b.d[1])}${bandRow('Zayıf', b.z[0], b.z[1])}</tbody></table>
-        ${tierRows ? `${sub('Turnuva kademesine göre')}<table style="font-size:13px;width:100%;display:table"><thead><tr><th>Kademe</th><th style="text-align:right">G–M</th><th style="text-align:right">Elo</th></tr></thead><tbody>${tierRows}</tbody></table>` : ''}
-        ${cn + dn ? `${sub('Maç tipine göre')}<table style="font-size:13px;width:100%;display:table"><tbody>${shapeRow('Uzayan', W.close[0], W.close[1], cn)}${shapeRow('Net', W.domw, W.doml, dn)}</tbody></table>
-        <p class="tag" style="margin:6px 0 0">Uzayan: 3. set, maç tie-break'i ya da tek oyun farkla biten set. Net: iki sette de en az 3 oyun fark. Skor özelliğidir.</p>` : ''}
+        <table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Rakip</th><th style="text-align:right">G–M</th><th>Kazanma</th></tr></thead><tbody>${bandRow('Kendinden güçlü', b.g[0], b.g[1])}${bandRow('Denk', b.d[0], b.d[1])}${bandRow('Zayıf', b.z[0], b.z[1])}</tbody></table>
+        ${tierRows ? `<table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Kademe</th><th style="text-align:right">G–M</th><th style="text-align:right">Elo</th></tr></thead><tbody>${tierRows}</tbody></table>` : ''}
+        ${cn + dn ? `<table style="font-size:13px;width:100%;display:table;margin-top:12px"><thead><tr><th>Maç tipi</th><th style="text-align:right">G–M</th><th style="text-align:right">Kazanma</th></tr></thead><tbody>${shapeRow('Uzayan', W.close[0], W.close[1], cn)}${shapeRow('Net', W.domw, W.doml, dn)}</tbody></table>` : ''}
+        <p class="tag" style="margin:8px 0 0">Rakip: maç başındaki Elo farkına göre (denk ±80). Elo: maç sonuçlarından.${cn + dn ? ' Uzayan: 3. set, maç tie-break\'i ya da tek oyun farkla biten set. Net: iki sette de en az 3 oyun fark.' : ''}</p>
         <div class="ca-note" style="margin-top:12px"><p>${note}</p></div>
       </div></div>`;
     fieldInfo(s, id, last.tid, shown);
