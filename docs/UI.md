@@ -36,9 +36,13 @@ last visit).
   beri" (matches, Elo change and upsets since the data day of the previous visit, else the last
   tournament) and "Gelişim" 3/6/12 ay (Elo change vs the age expectation, expected vs actual
   wins, results by opponent level).
-- **Profile sections closed by default:** Elo ve Klasman Puanı, Yıllık G/M, Klasman Puan Dökümü,
-  Maçlar and En Çok Karşılaşılan are `<details>`. The Elo/klasman chart is drawn on first open
-  (Chart.js needs a visible canvas).
+- **Profile sections closed by default:** Sezonlar, Klasman Puan Dökümü, Maçlar and En Çok
+  Karşılaşılan are `<details>`. The profile has no Elo chart (the Elo raporu tab has "Reyting
+  yolculuğu"); the old Elo + klasman Chart.js card was removed, so the klasman trend line is gone.
+- **Sezonlar** (was Yıllık G/M): one row per year, newest first: turnuva count, G–M of completed
+  matches, win-% bar, age groups, Elo after the year's last match and its change from the
+  previous year-end (first year: from the Elo before the first match; age drift included).
+  Turnuva and Kategori are hidden below 600px.
 - **Takip** (`#/takip`): table (cards below 980px) sorted by Elo, roles, 3-month change,
   klasman, last match; pick two to compare (head-to-head and common opponents); ⋯ menu to change
   the role or unfollow (with undo).

@@ -565,6 +565,7 @@
   .oy-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;display:flex;gap:14px;align-items:center;background:var(--txt);color:var(--bg);padding:11px 16px;border-radius:12px;box-shadow:var(--shadow-pop);font-size:14px;max-width:calc(100vw - 24px)}
   .oy-toast button{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
   .oy-m{display:none}
+  @media (max-width:600px){ .sz-hm{display:none} }
   .pf-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px;overflow-x:auto}
   .pf-tabs a{padding:10px 14px;font-weight:700;font-size:14.5px;color:var(--dim);border-bottom:2.5px solid transparent;margin-bottom:-1px;white-space:nowrap}
   .pf-tabs a:hover{color:var(--txt)}
@@ -1537,19 +1538,24 @@ async function player(id){
     return `<span title="${title}" style="border-radius:5px;background:${bg};opacity:${opacity};display:block;cursor:default"></span>`;
   }).join('');
 
-  // --- Chart 2: Yıllık G/M ---
+  // --- Sezonlar: one row per year (matches, win %, age groups, year-end Elo and change) ---
   const byYear={};
-  allMatches.filter(m=>m.resultType==='completed').forEach(m=>{const y=(m.date||'').split('.')[2];if(!y)return;(byYear[y]=byYear[y]||{w:0,l:0})[m.won?'w':'l']++;});
+  allMatches.filter(m=>m.resultType==='completed').forEach(m=>{const y=(m.date||'').split('.')[2];if(!y)return;
+    const v=byYear[y]=byYear[y]||{w:0,l:0,t:new Set(),ag:new Set()}; v[m.won?'w':'l']++; if(m.tournamentId)v.t.add(m.tournamentId); if(m.ageGroup)v.ag.add(m.ageGroup);});
+  const eloYear={}; let eloFirst=null;
+  for(const h of (d.ratingHistory||[])){const y=(h.match_date||'').split('.')[2]; if(!y) continue; if(eloFirst==null)eloFirst={y,v:h.rating_before}; eloYear[y]=h.rating_after;}
   const yearEntries=Object.entries(byYear).sort(([a],[b])=>a-b);
-  const yearBars=yearEntries.map(([y,v])=>{const tot=v.w+v.l;const wpct=v.w/tot*100;const lpct=v.l/tot*100;const pct=Math.round(wpct);
-    return `<div style="display:flex;align-items:center;gap:10px;flex:1">
-      <span style="width:36px;text-align:right;color:var(--dim);font-size:12px;flex-shrink:0">${y}</span>
-      <div style="flex:1;height:22px;border-radius:6px;overflow:hidden;display:flex">
-        <div style="width:${wpct}%;background:var(--win);opacity:.85"></div>
-        <div style="width:${lpct}%;background:var(--loss);opacity:.85"></div>
-      </div>
-      <span style="width:84px;font-size:12px;color:var(--dim);flex-shrink:0">${v.w}G ${v.l}M · %${pct}</span>
-    </div>`;}).join('');
+  let prevElo=null;
+  const yearRows=yearEntries.map(([y,v])=>{const tot=v.w+v.l, wpct=v.w/tot*100, end=eloYear[y];
+    const start=prevElo!=null?prevElo:(eloFirst&&eloFirst.y===y?eloFirst.v:null), dl=end!=null&&start!=null?end-start:null;
+    if(end!=null) prevElo=end;
+    return `<tr><td><b>${y}</b></td><td class="num sz-hm">${v.t.size}</td><td class="num">${v.w}–${v.l}</td>
+      <td style="min-width:110px;width:40%"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:8px;border-radius:4px;overflow:hidden;background:var(--loss);opacity:.85"><div style="width:${wpct}%;height:100%;background:var(--win)"></div></div><span style="width:34px;text-align:right;font-size:12.5px">%${Math.round(wpct)}</span></div></td>
+      <td class="muted sz-hm" style="font-size:12.5px">${[...v.ag].sort((a,b)=>a-b).map(a=>a+' yaş').join(', ')}</td>
+      <td class="num"><b class="rating" style="font-size:15px">${end!=null?Math.round(end).toLocaleString('tr-TR'):'—'}</b></td>
+      <td class="num ${dl==null?'':dl>=0?'w':'l'}">${dl==null?'—':(dl>=0?'+':'−')+Math.abs(Math.round(dl))}</td></tr>`;}).reverse().join('');
+  const yearBars=yearRows?`<div style="overflow-x:auto"><table class="an-mini" style="font-size:13.5px"><thead><tr><th>Yıl</th><th class="num sz-hm">Turnuva</th><th class="num">G–M</th><th>Galibiyet</th><th class="sz-hm">Kategori</th><th class="num">Elo</th><th class="num">Fark</th></tr></thead><tbody>${yearRows}</tbody></table></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Elo: yılın son maçından sonraki reyting. Fark: bir önceki yılın sonuna göre (ilk yılda ilk maçtan önceki Elo'ya göre), yaş gelişimi dahil. W.O. ve yarıda kalan maçlar sayılmaz.</p>`:'';
 
   function renderMatches(filter,year,ag,type){
     const isHw=m=>(m.event||'').includes('Haftasonu')||(m.tournamentName||'').includes('Haftasonu');
@@ -1638,87 +1644,6 @@ async function player(id){
     const rh=d.ratingHistory||[];
     return {adj:true,pts:rh.map(h=>{const x=pfDay(h.match_date);return x==null?null:{x,before:h.rating_before,y:h.rating_after};}).filter(Boolean)};
   }
-  // Counted döküm rows (ikort marks them; their sum = Genel Klasman Puanı) cumulated by
-  // date, for players without klasman list history (only KLASMAN_GENEL rows, < 4 weeks).
-  let kpCumNote=false;
-  async function profileKlasmanBuildup(kh){
-    if(!kh.length||kh.length>=4||!kh.every(k=>k.type==='KLASMAN_GENEL')) return null;
-    const key='kpcum:'+id; let rows=null;
-    try{const c=JSON.parse(localStorage.getItem(key)||'null'); if(c&&Date.now()-c.ts<864e5) rows=c.rows;}catch(e){}
-    if(!rows){
-      try{
-        const local=location.hostname==='localhost'||location.hostname==='127.0.0.1';
-        const j=await fetch(local?`/api/ikort/${id}/klasman`:`${AI_PROXY_URL}/ikort/${id}/klasman`).then(r=>r.json());
-        if(j.error) return null;
-        let sec=''; rows=[];
-        for(const r of j.rows||[]){
-          if(r.type==='header'){sec=r.cells[0]||'';continue;}
-          if(!r.counted) continue;
-          const c=r.cells, m=(c.join(' ').match(/(\d{2})[-./](\d{2})[-./](\d{4})/));
-          const v=parseInt(/Çift/i.test(sec)?c[6]:c[5],10);
-          if(m&&v>0) rows.push([Date.UTC(+m[3],+m[2]-1,+m[1])/864e5,v]);
-        }
-        try{localStorage.setItem(key,JSON.stringify({ts:Date.now(),rows}));}catch(e){}
-      }catch(e){return null;}
-    }
-    if(!rows.length) return null;
-    rows.sort((a,b)=>a[0]-b[0]); let t=0; const pts=[];
-    for(const [x,v] of rows){t+=v; if(pts.length&&pts[pts.length-1].x===x) pts[pts.length-1].y=t; else pts.push({x,y:t});}
-    const today=Math.floor(Date.now()/864e5); if(pts[pts.length-1].x<today) pts.push({x:today,y:t});
-    kpCumNote=true; const n=document.getElementById('kpCumNote'); if(n) n.style.display='';
-    return pts;
-  }
-  // --- Elo + klasman puanı in one chart (Chart.js, two y axes, toggle) ---
-  async function drawProfileChart(){
-    const wrap=$('#pcWrap');
-    const rh=d.ratingHistory||[], kh=d.klasmanHistory||[];
-    if(!rh.length&&!kh.length){wrap.innerHTML='<p class="muted">veri yok</p>';return;}
-    if(!window.Chart){
-      await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});
-    }
-    const old=window.Chart.getChart('profileChart'); if(old) old.destroy();
-    const es=eloSeries(), hasAge=es.adj, eloPts=es.pts.map(p=>({x:p.x,y:Math.round(p.y)}));
-    // klasman list week -> Monday of that ISO week
-    const isoMon=(y,w)=>{const j4=Date.UTC(y,0,4)/864e5, dow=(new Date(j4*864e5).getUTCDay()+6)%7;return j4-dow+(w-1)*7;};
-    const byType={};
-    kh.forEach(k=>{if(k.puan!=null)(byType[k.type]=byType[k.type]||[]).push({x:isoMon(k.year,k.week),y:k.puan});});
-    const cs=getComputedStyle(document.documentElement);
-    const eloCol=cs.getPropertyValue('--score-ink').trim()||'#1f8a3b';
-    const kpPal={'KLASMAN_12':'#3b82f6','KLASMAN_14':'#f97316','KLASMAN_GENEL':'#16a34a'};
-    const datasets=[];
-    if(eloPts.length) datasets.push({label:hasAge?'Elo':'Güç',data:eloPts,yAxisID:'y',borderColor:eloCol,backgroundColor:eloCol+'18',borderWidth:2.2,pointRadius:0,fill:true,tension:.25,kind:'elo'});
-    // No list history (player plays up, so İ-KORT's category list skips them): draw how
-    // today's klasman puanı built up = the döküm rows İ-KORT marks as counted, summed by
-    // date. Ends exactly at today's value; not the real weekly value of past weeks.
-    const kpCum=await profileKlasmanBuildup(kh);
-    if(kpCum&&kpCum.length) datasets.push({label:'Klasman birikimi',data:kpCum,yAxisID:'y2',borderColor:'#16a34a',backgroundColor:'#16a34a14',
-      borderWidth:1.6,borderDash:[2,3],stepped:'after',pointRadius:3,fill:false,kind:'kp'});
-    Object.entries(byType).sort(([a],[b])=>a<b?-1:1).forEach(([t,pts])=>datasets.push({
-      label:'Klasman '+(t==='KLASMAN_GENEL'?'(genel)':t.replace('KLASMAN_','')+' yaş'),data:pts.sort((p,q)=>p.x-q.x),yAxisID:'y2',
-      borderColor:kpPal[t]||'#888',borderWidth:1.8,borderDash:[5,3],pointRadius:t==='KLASMAN_GENEL'||pts.length<3?4:0,fill:false,tension:.25,spanGaps:true,kind:'kp'}));
-    const xsAll=datasets.flatMap(ds=>ds.data.map(p=>p.x)), xmin=Math.min(...xsAll), xmax=Math.max(...xsAll);
-    const yearTicks=[];for(let y=new Date(xmin*864e5).getUTCFullYear();Date.UTC(y,0,1)/864e5<=xmax;y++)if(Date.UTC(y,0,1)/864e5>=xmin)yearTicks.push(Date.UTC(y,0,1)/864e5);
-    const isDark=document.documentElement.getAttribute('data-theme')==='dark', gc=isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)';
-    const fmtDay=v=>new Date(v*864e5).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-    new window.Chart($('#profileChart'),{type:'line',data:{datasets},options:{
-      responsive:true,maintainAspectRatio:false,parsing:true,interaction:{mode:'nearest',intersect:false,axis:'x'},
-      plugins:{legend:{display:datasets.length>1,labels:{color:'var(--dim)',font:{size:11},boxWidth:14}},
-        tooltip:chartTip({callbacks:{title:ctx=>fmtDay(ctx[0].parsed.x),label:ctx=>`${ctx.dataset.label}: ${Math.round(ctx.parsed.y)}`}})},
-      scales:{
-        x:{type:'linear',min:xmin,max:xmax,grid:{color:gc},afterBuildTicks:ax=>{ax.ticks=yearTicks.map(value=>({value}));},
-          ticks:{color:'var(--dim)',font:{size:11},maxRotation:0,callback:v=>new Date(v*864e5).getUTCFullYear()}},
-        y:{position:'left',display:!!eloPts.length,grid:{color:gc},ticks:{color:eloCol,font:{size:11}},title:{display:true,text:hasAge?'Elo':'Güç',color:eloCol,font:{size:11}}},
-        y2:{position:'right',display:!!kh.length,grid:{drawOnChartArea:false},ticks:{color:'#3b82f6',font:{size:11}},title:{display:true,text:'Klasman',color:'#3b82f6',font:{size:11}}}},
-      animation:{duration:500}}});
-  }
-  function setProfileChartMode(m){
-    const ch=window.Chart&&window.Chart.getChart('profileChart'); if(!ch) return;
-    ch.data.datasets.forEach(ds=>{ds.hidden=m==='elo'?ds.kind!=='elo':m==='kp'?ds.kind!=='kp':false;});
-    ch.options.scales.y.display=m!=='kp'&&ch.data.datasets.some(ds=>ds.kind==='elo');
-    ch.options.scales.y2.display=m!=='elo'&&ch.data.datasets.some(ds=>ds.kind==='kp');
-    ch.options.scales.y2.grid.drawOnChartArea=m==='kp';
-    ch.update();
-  }
 
   app().innerHTML=`${Oy.tabs(id,'profil')}
     <div class="profile-head">
@@ -1780,25 +1705,12 @@ async function player(id){
       ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:3px;height:44px;overflow:hidden">${formBand}</div>`:'<p class="muted">veri yok</p>'}
     </div>
     <div class="card" style="padding:0;margin-bottom:14px">
-      <details id="pcDet">
-        <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;padding:16px 22px">
-          <h2 style="margin:0">Elo ve Klasman Puanı</h2>
-          <span class="toggle-arrow">▾</span>
-        </summary>
-      <div style="padding:0 22px 20px">
-      ${d.klasmanHistory&&d.klasmanHistory.length?`<div style="display:flex;margin-bottom:14px"><div class="elo-tg" id="pcTg" style="margin-left:auto">${[['both','İkisi'],['elo','Elo'],['kp','Klasman']].map(([k,t])=>`<button data-m="${k}" class="${k==='both'?'on':''}">${t}</button>`).join('')}</div></div>`:''}
-      <div id="pcWrap" style="position:relative;width:100%;height:280px"><canvas id="profileChart"></canvas></div>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">Elo soldaki eksende (profildeki sayı), İ-KORT klasman puanı sağdaki eksende.<span id="kpCumNote" style="display:none"> Klasman birikimi (noktalı yeşil basamak): İ-KORT bu oyuncuyu yaş grubu listesinde yayınlamadığı için haftalık geçmiş yok; çizgi, bugünkü puana sayılan döküm satırlarının tarih sırasıyla toplamıdır. Bugünkü değerde biter, geçmiş haftaların gerçek puanını göstermez.</span></p>
-      </div>
-      </details>
-    </div>
-    <div class="card" style="padding:0;margin-bottom:14px">
       <details>
         <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;padding:16px 22px">
-          <h2 style="margin:0">Yıllık G/M</h2>
+          <h2 style="margin:0">Sezonlar</h2>
           <span class="toggle-arrow">▾</span>
         </summary>
-        <div style="padding:0 22px 20px;display:flex;flex-direction:column;gap:6px">${yearBars||'<p class="muted">veri yok</p>'}</div>
+        <div style="padding:0 22px 20px">${yearBars||'<p class="muted">veri yok</p>'}</div>
       </details>
     </div>
     <div id="matches-card" class="card" style="padding:0;margin-top:0">
@@ -1845,11 +1757,6 @@ async function player(id){
       <div class="rk-ends"><span>${c.min}</span><span>${c.max}</span></div>
       <div class="rk-leg"><span><i class="rk-k"></i>ortanca ${c.median}</span><span><i class="rk-k rk-top"></i>ilk 10 ${c.top10}</span><span><b class="rk-k rk-mek"></b>${Math.round(me)}</span></div>`;
   }).catch(()=>{});
-  const pcDet=document.getElementById('pcDet');
-  if(pcDet) pcDet.addEventListener('toggle',()=>{if(pcDet.open&&!pcDet.dataset.drawn){pcDet.dataset.drawn='1';drawProfileChart();}});
-  const pcTg=document.getElementById('pcTg');
-  if(pcTg) pcTg.onclick=e=>{const m=e.target.dataset&&e.target.dataset.m;if(!m)return;
-    pcTg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));setProfileChartMode(m);};
 
   // ikort klasman fetch
   const peakKlasmanPuan=d.klasmanHistory&&d.klasmanHistory.length
