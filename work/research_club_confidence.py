@@ -116,6 +116,27 @@ def main():
             if pid is not None and len(opts)==1 and norm(d.get("clubName"))!="FERDI":
                 c=next(iter(opts))
                 if d.get("clubId") in (None,c):roster[int(pid)]=c
+        # Current directory roster is the primary source. Raw match tags are
+        # corroboration only: ambiguous/unknown are not counted as disagreement.
+        entries=load(a.root,"club_abbrev_map.json","map")
+        candidates=C.defaultdict(set);statuses=C.defaultdict(set)
+        for e in entries:
+            k=norm(e["abbrev"]);statuses[k].add(e.get("status"))
+            if e.get("clubId") is not None:candidates[k].add(int(e["clubId"]))
+            for v in e.get("matches") or []:
+                if v.get("clubId") is not None:candidates[k].add(int(v["clubId"]))
+        unique={k:next(iter(v)) for k,v in candidates.items() if k!="FERDI" and len(v)==1 and statuses[k]=={"unique"} and next(iter(v)) in clubs}
+        latest={}
+        with sqlite3.connect(db) as con:
+            for pid,md,tag in con.execute("""SELECT mp.player_id,m.match_date,mp.club_abbrev
+              FROM matches m JOIN match_players mp ON mp.match_id=m.match_id
+              WHERE m.result_type IN ('completed','retirement') AND mp.player_id IN (m.winner_id,m.loser_id)"""):
+                if pid not in roster:continue
+                day=mod.day_ordinal(md)
+                if not day or day>cutoff:continue
+                old=latest.get(pid)
+                if old is None or day>old[0]:latest[pid]=(day,{norm(tag)})
+                elif day==old[0]:old[1].add(norm(tag))
         hist=C.defaultdict(list);rated_hist=C.defaultdict(list);per=C.defaultdict(list);anchor={};F=np.zeros((2*len(meta),13));growth_at=np.zeros(2*len(meta))
         for i,m in enumerate(meta):
             day=m[3]
@@ -248,6 +269,24 @@ def main():
             stability=max(same_roster)-min(same_roster)
             recent_shift=[abs(r["mean_percentile"]-main["mean_percentile"]) for r in rows_c if r["mode"] in ("equal180","equal90")]
             gr=grade(len(ps),ess,cov,high-low,stability)
+            comparable=agree=0
+            for p in ps:
+                d,tags=latest.get(p,(0,set()))
+                if len(tags)!=1:continue
+                tag=next(iter(tags));cid=unique.get(tag)
+                if cid is not None or tag=="FERDI":
+                    comparable+=1;agree+=int(cid==c)
+            # No individual names, dates or rows; small cell suppression.
+            # Potential peer group is not evidence of actual training partners.
+            potential=[];potential_weighted=[]
+            for p in ps:
+                age_p=mod.age_at(known[p],cutoff);gender_p=raw[p]["gender"]
+                peers=[q for q in ps if q!=p and raw[q]["gender"]==gender_p
+                       and abs(mod.age_at(known[q],cutoff)-age_p)<=1
+                       and scores_peer[q][0]>=75]
+                potential.append(len(peers));potential_weighted.append(sum(learned[q] for q in peers))
+            main["median_potential_strong_same_gender_age_peers"]=float(np.median(potential))
+            main["median_potential_strong_peer_evidence_mass"]=float(np.median(potential_weighted))
             confidence.append({"club_id":c,"club_name":clubs[c][0],"eligible_players":len(ps),
               "observed_active365":nactive,"active_roster_coverage":cov,"evidence_mass":mass,"effective_n":ess,
               "mean_weight":float(w.mean()),"conditional_mean_low95":low,"conditional_mean_high95":high,
@@ -257,7 +296,9 @@ def main():
               "median_current_rd":float(np.median(xx[:,11])),
               "grade_provisional":gr,"grade_stricter":grade(len(ps),ess,cov,max(0,high-low)*1.25,stability*1.25),
               "grade_looser":grade(len(ps),ess,cov,(high-low)*.8,stability*.8),
-              "affiliation_evidence":"directory_unique_name_not_verified_membership"})
+              "affiliation_evidence":"directory_unique_name_not_verified_membership",
+              "raw_tag_comparable_players":comparable if comparable>=5 else None,
+              "raw_tag_agreement_rate":agree/comparable if comparable>=10 else None})
             # Age/gender/experience segment metrics use the same national peer
             # reference and weighting; no player rows.
             for dim,fn in (("age",lambda p:"7-8" if mod.age_at(known[p],cutoff)<9 else "9-10" if mod.age_at(known[p],cutoff)<11 else "11-12" if mod.age_at(known[p],cutoff)<13 else "13-14"),
@@ -335,6 +376,16 @@ def main():
         def csv(name,rows):ex.write_csv(a.out/name,rows or [{"status":"insufficient_sample"}])
         csv("activity_evidence_validation.csv",validation);csv("activity_evidence_segments.csv",segments)
         csv("club_strength_confidence.csv",confidence);csv("club_strength_segments_adaptive.csv",segment_rows)
+        # Descriptive holdout calibration by predicted evidence-variance quintile.
+        # Cutpoints fixed on training windows, not holdout.
+        cuts=np.quantile(preds[selected][split==0],[.2,.4,.6,.8])
+        cal=[]
+        bins=np.searchsorted(cuts,preds[selected],side="right")
+        for sp,label in enumerate(("train","validation","holdout")):
+            for k in range(5):
+                ix=(split==sp)&(bins==k)
+                if ix.sum()>=100:cal.append({"period":label,"variance_band":k+1,**metrics(Y[ix],preds[selected][ix])})
+        csv("player_evidence_calibration.csv",cal)
         csv("club_strength_v2_sensitivity.csv",clubrows);csv("club_activity_profile.csv",activity_rows)
         csv("club_development_activity_sensitivity.csv",devrows)
         summary={"as_of":dt.date.fromordinal(cutoff).isoformat(),"rated_matches":len(meta),
@@ -344,7 +395,7 @@ def main():
           "method":{"activity":"Completed matches in trailing 30/90/180/365 days; disjoint preceding 90/180 days; log recent90 vs prior90; half-life180 opponent-capped and diversity.",
            "evidence":"Predict squared standardized frozen five-match win residual on nonoverlapping returning-player windows <=90 days. Quasi-log score, chronological train and validation; no club input.",
            "adaptive_elo":"Frozen experience_90_10_30 replay; parity checked against prior holdout; no tuning.",
-           "confidence":"Provisional categorical grade from observed active-roster coverage, Kish effective n, unshrunk conditional bootstrap width and same-roster method spread; recent activity and evidence mass reported separately.",
+           "confidence":"Provisional categorical grade from observed active-roster coverage, Kish effective n, unshrunk conditional bootstrap width and same-roster method spread; recent activity, evidence mass, and raw tag corroboration reported separately.",
            "club":"Hold peer pool fixed, compare 365/180/90 eligibility, RD today weights, learned residual variance weights, decay count weights. Shrink by evidence mass; report Kish ESS separately.",
            "development":"Separate chronological ridge baseline with anchor-only activity and retrospective realized activity sensitivity."},
           "limitations":["Historical holdout reused; no prospective confirmation. Returning-player windows exclude players who never return.",
