@@ -119,13 +119,30 @@ Clicking opens a full-size overlay.
 İ-KORT profile → `wtn` (float, null when absent). Shown live under Klasman puanı in the score
 card as İ-KORT gives it (40 → 1, lower is better). It is not stored or scraped; no history yet.
 
-**Reyting güveni (Elo confidence index).** Under the Elo in the profile score card and the
+**Score card rings.** Top right of the profile Elo card, two 44 px rings (`scoreRings` /
+`ringSvg` in index.html): "yaşıtları" = `adj_pct` in `--score-ink` (strength context, same colour
+as the Elo) and "güven" = the confidence score in neutral grey with the level under it, the arc
+dashed while the rating is provisional. They are stacked on desktop (230 px card) and side by
+side on mobile. They replace the two text lines under the Elo. The full sentences are in the
+focusable tooltips. The different colours are deliberate: percentile is strength, confidence
+is reliability.
+
+**Reyting güveni (Elo confidence index).** The ring above in the profile score card, and in the
 Elo raporu header: "Reyting güveni 82/100 · Yüksek[ · geçici]" (`eloConfHtml` in index.html,
 `KxM.eloConf` in metrics.js; model `ELO_CONFIDENCE.md`). The tooltip, focusable with
 `tabindex=0`, holds the definition, the level sentence and, as a diagnostic, the production
 "RD ±n". The visible ±RD next to the Elo was removed (one uncertainty number on the page). Not
 in rankings and never used for sorting. The Oyuncum "güven" chips (`metrics.js conf`) and
 Analiz confidence are separate concepts and unchanged.
+
+**Deneyim (player experience).** A pill among the profile meta pills ("Deneyim: Yerleşen") and
+a line under "n reytingli maç" in the Elo raporu header (`expPill` / `expLine` in index.html,
+`KxM.experience` / `KxM.completedCount` in metrics.js, rules `PLAYER_EXPERIENCE.md`). It counts
+completed matches only: the profile from `/player` `recentMatches` (`resultType`), the report
+from its rated rows minus retirements, so both show the same level with no extra query. The
+tooltip says it is observed match history in Kortex, not the player's whole tennis experience
+or level, and separate from the Elo and the confidence line. Not in rankings, compare or
+filters.
 
 **Profile look (unslop pass, 2026-12-16).** Labels are sentence case (no uppercase tracked
 labels; scoped with `.pf-cards`, `.oy-field`, `#oyExtra th`, `#matches-card th`). The meta under
