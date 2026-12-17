@@ -148,6 +148,14 @@ is deterministic: sorting is total and `match_id` is deterministic. `adj_rating`
 `adj_pct` depend on the build day (aging to "today" and the 365-day activity windows).
 Backtest scripts are not in the repo; their results are recorded only in this file.
 
+**Rating confidence.** `player_ratings.elo_conf` (0–100) comes from a *shadow* RD replayed
+next to the production RD (start 200, cap 250, growth 6.0²/day). It is display-only: the
+production RD, the ratings and every probability are unchanged (regression: 0 differing rows).
+Research, backtest and decisions: `ELO_CONFIDENCE.md`. The backtest found the production RD
+well calibrated as a rating-error SD between 60 and 80, with real error above its cap of 100.
+It also found newcomers under-rated by +27 … +44 Elo over their first 15 matches. That is a
+candidate for a start-offset backtest, not changed.
+
 ## Analiz win probability (`matchup_model` ↔ `matchupModel`)
 
 **Base probability.** The Elo probability, with ratings aged forward to today (or to `asof`)

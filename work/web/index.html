@@ -780,7 +780,7 @@ syncPalBtns();
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-16a"></script>
-<script src="metrics.js?v=2026-12-16s"></script>
+<script src="metrics.js?v=2026-12-17c"></script>
 <script src="oyuncum.js?v=2026-12-16zc"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
@@ -789,7 +789,7 @@ syncPalBtns();
   let DB=null, SQL=null, detailPromise=null;
   // Cache-bust on schema change: bump DB_SCHEMA_VER whenever the web DB columns/tables
   // change, so returning visitors re-download instead of running new SQL on an old DB.
-  const DB_SCHEMA_VER='2026-12-11-slimdetail';
+  const DB_SCHEMA_VER='2026-12-17-eloconf';
   // build_web_db.py strips non-PK indexes from both shipped .db files to cut download
   // size (~35% smaller); rebuild them here so query performance matches the source DB.
   // Keep these lists in sync with build_web_db.py's index drop.
@@ -1066,6 +1066,16 @@ const $=s=>document.querySelector(s), app=()=>$('#app');
   document.addEventListener('touchstart',e=>{ const el=target(e.target); if(!el){hide();return;} show(el); clearTimeout(tm); tm=setTimeout(hide,3000); },{passive:true});
   addEventListener('scroll',hide,true); addEventListener('hashchange',hide);
 })();
+// Elo confidence index line (KxM.eloConf, work/elo_confidence.py). The production RD stays
+// as a diagnostic inside the tooltip, so the page shows one uncertainty number, not two.
+function eloConfHtml(r,style){
+  if(!r||!('elo_conf' in r)) return '';
+  const ld=KxM.dayOf(r.last_match_date), idle=ld==null?null:Math.max(0,Math.floor(Date.now()/864e5)-ld);
+  const c=KxM.eloConf(r.elo_conf,r.matches,idle);
+  const tip=`Reyting güveni, Kortex'in bu oyuncu için hesapladığı Elo değerinin bugünkü seviyesini ne kadar iyi temsil ettiğini gösterir; tenis seviyesini veya bir maçı kazanma ihtimalini göstermez. ${c.text}${r.rating_rd!=null?` Teknik: RD ±${Math.round(r.rating_rd)}.`:''}`;
+  const v=c.score==null?'—':`<b style="font-weight:600;color:inherit">${c.score}</b>/100 <span style="white-space:nowrap">· ${c.label}${c.provisional?' · geçici':''}</span>`;
+  return `<div class="elo-conf" tabindex="0" title="${esc(tip)}" style="${style||''}">Reyting güveni ${v}</div>`;
+}
 // Chart.js tooltips in the same look as .tt (colors read from the current theme).
 function chartTip(extra){
   const cs=getComputedStyle(document.documentElement), v=n=>cs.getPropertyValue(n).trim();
@@ -1482,9 +1492,11 @@ function drawEloReport(){
       <div style="flex-shrink:0;text-align:right">
         ${pr.adj_rating!=null?`<div class="elo-kick" style="letter-spacing:.12em">Elo</div>
         <div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(pr.adj_rating)}</div>
-        <div class="muted" style="font-size:12px;margin-top:4px">${all.length} reytingli maç</div>`
+        <div class="muted" style="font-size:12px;margin-top:4px">${all.length} reytingli maç</div>
+        ${eloConfHtml(pr,'font-size:12px;margin-top:2px;color:var(--dim)')}`
         :`<div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(end)}</div>
-        <div class="muted" style="font-size:12px;margin-top:4px">${pr.rating_rd!=null?'±'+Math.round(pr.rating_rd)+' belirsizlik · ':''}zirve ${Math.round(pr.peak_rating)} · ${all.length} reytingli maç</div>`}</div>
+        <div class="muted" style="font-size:12px;margin-top:4px">zirve ${Math.round(pr.peak_rating)} · ${all.length} reytingli maç</div>
+        ${eloConfHtml(pr,'font-size:12px;margin-top:2px;color:var(--dim)')}`}</div>
     </div>
     <div class="elo-kpis">
       ${kpi(c3==null?'—':eloSg(c3),'Son 3 ay',c12==null?'':`12 ayda ${eloSg(c12)}`,c3==null?'':eloCls(c3))}
@@ -1833,11 +1845,13 @@ async function player(id){
           ${r&&r.adj_rating!=null?`
           <div style="font-size:12px;font-weight:500;color:#9aa0aa" title="Gerçek seviye: kazanma ihtimalleri bu sayıyla hesaplanır">Elo reyting</div>
           <div class="bigrating">${Math.round(r.adj_rating)}</div>
-          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${r.adj_pct!=null?`yaşıtlarının (±6 ay) %${r.adj_pct}'inden iyi`:''}${r.rating_rd!=null?`${r.adj_pct!=null?' · ':''}±${Math.round(r.rating_rd)}`:''}</div>
+          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${r.adj_pct!=null?`yaşıtlarının (±6 ay) %${r.adj_pct}'inden iyi`:''}</div>
+          ${eloConfHtml(r,'font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:4px')}
 `:`
           <div style="font-size:12px;font-weight:500;color:#9aa0aa">Elo reyting</div>
-          <div class="bigrating">${r?Math.round(r.rating):'—'}${r&&r.rating_rd!=null?`<span style="font-size:.38em;font-weight:600;color:#9aa0aa;margin-left:6px" title="Belirsizlik: az maç veya uzun ara varsa büyür">±${Math.round(r.rating_rd)}</span>`:''}</div>
-          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">zirve ${r?Math.round(r.peak_rating):'—'} · taban ${tabanRating??'—'}</div>`}
+          <div class="bigrating">${r?Math.round(r.rating):'—'}</div>
+          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">zirve ${r?Math.round(r.peak_rating):'—'} · taban ${tabanRating??'—'}</div>
+          ${eloConfHtml(r,'font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:4px')}`}
         </div>
         <div id="ikort-score" class="ps-sect" style="border-top:1px solid var(--score-line)">
           <div style="font-size:12px;font-weight:500;color:#9aa0aa">Klasman puanı</div>

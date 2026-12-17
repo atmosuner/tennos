@@ -110,8 +110,8 @@ def build(src: Path, out: Path, full_src: Path = FULL_SRC_DEFAULT) -> None:
     print(f"d1 snapshot -> {out} ({out.stat().st_size / 1e6:.1f} MB, version {meta['version']})", file=sys.stderr)
 
 
-def row_hashes(conn, table, key, cols):
-    sel = ",".join(cols)
+def row_hashes(conn, table, key, cols, sel=None):
+    sel = ",".join(sel or cols)
     out = {}
     for r in conn.execute(f'SELECT {sel} FROM "{table}"'):
         k = tuple(r[cols.index(c)] for c in key)
@@ -147,12 +147,19 @@ def diff(prev: Path, new: Path, w) -> dict:
                 n += len(rows)
             stats[t] = {"players": len(changed), "rows": n}
             continue
-        cols = cols_of(b, t)
-        if cols != cols_of(a, t):
+        cols, cols_a = cols_of(b, t), cols_of(a, t)
+        # New columns appended at the end (e.g. player_ratings.elo_conf): ALTER TABLE ADD COLUMN
+        # and treat them as NULL in the previous snapshot, so only rows with a value are
+        # updated instead of a full reload. Any other column change still needs a full sync.
+        if cols[:len(cols_a)] != cols_a:
             raise SystemExit(f"{t}: columns changed — run a full sync")
-        ha, hb = row_hashes(a, t, key, cols), row_hashes(b, t, key, cols)
+        decl = {r[1]: r[2] for r in b.execute(f'PRAGMA table_info("{t}")')}
+        for c in cols[len(cols_a):]:
+            w.write(f'ALTER TABLE "{t}" ADD COLUMN {c} {decl[c]};\n')
+        sel_a = cols_a + [f"NULL AS {c}" for c in cols[len(cols_a):]]
+        ha, hb = row_hashes(a, t, key, cols, sel_a), row_hashes(b, t, key, cols)
         where = lambda k: " AND ".join(f"{c}={lit(v)}" if v is not None else f"{c} IS NULL" for c, v in zip(key, k))
-        fetch = lambda conn, k: conn.execute(f'SELECT {",".join(cols)} FROM "{t}" WHERE ' + where(k)).fetchone()
+        fetch = lambda conn, k: conn.execute(f'SELECT {",".join(sel_a if conn is a else cols)} FROM "{t}" WHERE ' + where(k)).fetchone()
         new_k = [k for k in hb if k not in ha]
         del_k = [k for k in ha if k not in hb]
         chg_k = [k for k in hb if k in ha and ha[k] != hb[k]]

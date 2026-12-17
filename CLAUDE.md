@@ -18,6 +18,8 @@ match-level data. **Python standard library only**; JS has no build step.
 | Scrapers, pipeline order, daily refresh, manual consolation matches, club resolution, birth-date scrape | `docs/PIPELINE.md` |
 | Tables, match_id, sets_json, web/D1 DBs, schema contract | `docs/DATA_MODEL.md` |
 | Elo, ranks, Analiz model, Elo raporu, every backtest decision | `docs/ELO_MODEL.md` |
+| Elo confidence index (Reyting güveni): research, model, backtest | `docs/ELO_CONFIDENCE.md` |
+| Confidence vs tournament opportunity / expected activity (negative result, watch list) | `docs/ELO_CONFIDENCE_ACTIVITY.md` |
 | Screens (rankings, profile, Oyuncum/Takip, Sözlük, compare, Analiz, tournament), theming, tooltips | `docs/UI.md` |
 | Groq features, prompt/model governance | `docs/AI_ANALYSIS.md` |
 | CI, Pages/worker/D1 deploy, **backups and restore**, monitoring, "when you change X" | `docs/DEPLOYMENT.md` |
@@ -33,6 +35,7 @@ python3 work/serve.py                             # local API + SPA on :8001
 python3 work/check_outputs.py --counts outputs/tennos.db
 python3 work/release_backup.py list               # dated data backups (restore: docs/DEPLOYMENT.md)
 python3 work/backtest.py --grid KAPPA=1.2,1.4     # Elo constant backtest on a temp DB copy
+python3 work/backtest_confidence.py               # Elo confidence index backtest (temp DB copy)
 python3 work/identity_check.py --show 20          # identity anomaly report
 python3 work/health_check.py live                 # site / worker / D1 freshness
 npx wrangler deploy                               # worker (CI does it on push of worker/dbcore/wrangler.toml)
@@ -46,8 +49,8 @@ npx wrangler deploy                               # worker (CI does it on push o
    those guards (`check_outputs.py`, `release_backup.py`, the upload conditions). Take a local
    copy before risky manual work.
 2. **Birth dates: formula only.** Only `build_ratings.py` and `scrape_birth_dates.py` read
-   `outputs/birth_dates.json` (`backtest.py` passes it to build_ratings and prints log-loss
-   only). Show birth *year* only. Never commit or upload the plain file;
+   `outputs/birth_dates.json` (`backtest.py` / `backtest_confidence.py` pass it to build_ratings
+   and print aggregate metrics only). Show birth *year* only. Never commit or upload the plain file;
    the release copy is encrypted (`docs/SECURITY.md`; one known back-calculation gap,
    accepted).
 3. **Elo constants and algorithm are backtest-chosen owner decisions.** Don't change them
@@ -76,6 +79,7 @@ npx wrangler deploy                               # worker (CI does it on push o
 | shape of a web DB (column/table/index) | bump `DB_SCHEMA_VER` in index.html |
 | D1 tables/keys | expect a full D1 load (a whole free-plan day of writes) |
 | an Elo / matchup constant | backtest, update mirrors + `docs/ELO_MODEL.md` |
+| `work/elo_confidence.py` (confidence constants/levels) | `work/backtest_confidence.py`; mirror `ELO_CONF` in metrics.js (`tests/test_elo_confidence.py`); bump `metrics.js?v=`; `docs/ELO_CONFIDENCE.md` |
 | a route touching matches/klasman_puan/rating history | put it in dbcore.js + `DB_CORE_ROUTES`, mirror in serve.py |
 | a new tournament with consolation only in PDF/XLS (build_db warns) | transcribe into `work/data/manual_matches.json` |
 | home page stats / insights / facets | `build_web_db.compute_*` (precomputed for the browser) and serve.py `/api/stats`, `/api/home` (computed live) |

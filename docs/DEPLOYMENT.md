@@ -87,7 +87,7 @@ and redeploy.
 | `work/web/dbcore.js` | worker deploy (CI does it); bump `dbcore.js?v=` in index.html |
 | `work/web/aiprompt.js` (profile AI prompt) | worker deploy (CI does it); bump `aiprompt.js?v=` in index.html |
 | web DB shape (column/table/index) | bump `DB_SCHEMA_VER` in index.html |
-| D1 table shape or keys | expect a full D1 load (millions of rows = a free-plan day) |
+| D1 table shape or keys | expect a full D1 load (millions of rows = a free-plan day); a column appended at the end of a table is diffed in place (`ALTER TABLE ADD COLUMN` + one UPDATE per non-NULL row) |
 | `cloudflare-worker.js` / `wrangler.toml` | worker deploy (CI does it) |
 | data only | nothing — the daily refresh handles it |
 

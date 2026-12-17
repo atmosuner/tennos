@@ -46,7 +46,8 @@ number is 2^k−1 and the match has been played (`finalsOf` / `mu_finals`). Cups
 
 player_id, name, birth_year, age_group (current category), gender, club_id, club_name, rating,
 peak_rating, matches, wins, losses, first/last_match_date, overall/gender/age_group_rank, rating_rd,
-adj_rating (displayed Elo), adj_pct, adj_n, ag_wins, ag_losses. Semantics: `ELO_MODEL.md`.
+adj_rating (displayed Elo), adj_pct, adj_n, ag_wins, ag_losses, elo_conf (Elo confidence index
+0–100 as of the build day, `ELO_CONFIDENCE.md`). Semantics: `ELO_MODEL.md`.
 
 ### player_rating_history
 
@@ -95,7 +96,9 @@ one row per player per rated match, in rating order (rowid).
   bump `DB_SCHEMA_VER` in index.html. Otherwise returning visitors run new SQL on a cached old
   DB and get `no such column`.
 - **Schema changes to D1:** the diff keys change, which triggers a full load (millions of
-  rows, a whole free-plan day). Plan it.
+  rows, a whole free-plan day). Plan it. Exception: a column *appended* to a table is added
+  by `sync_d1.py diff` with `ALTER TABLE … ADD COLUMN`; only rows with a non-NULL value are
+  updated (e.g. `player_ratings.elo_conf`, ~25k rows).
 - **Shared code:** a new route that touches matches, klasman_puan or player_rating_history
   belongs in `dbcore.js` + `DB_CORE_ROUTES`. Anything else throws "no such table" on the core
   DB.
