@@ -293,6 +293,12 @@
   .profile-score{flex:none;width:230px;background:var(--score-bg);border-radius:var(--radius);
     display:flex;flex-direction:column;position:relative;overflow:hidden}
   .ps-sect{padding:20px 24px}
+  .ps-elo{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .ps-rings{display:flex;flex-direction:column;align-items:center;gap:8px;flex:none}
+  .ps-ring{display:flex;flex-direction:column;align-items:center;font-family:var(--font-mono);color:#9aa0aa;outline-offset:2px}
+  .ps-ring svg{display:block}
+  .ps-ring .rl{font-size:10.5px;margin-top:2px}
+  .ps-ring .rl2{font-size:10px;opacity:.8;white-space:nowrap}
   .bigrating{font-family:var(--font-mono);font-size:50px;font-weight:700;color:var(--score-ink);line-height:.9;
     letter-spacing:-.03em;font-variant-numeric:tabular-nums;position:relative}
   .row{display:flex;gap:28px;flex-wrap:wrap}
@@ -479,6 +485,7 @@
     .vs{gap:12px;padding:18px} .vs .c{font-size:34px} .vs .n{font-size:17px}
     .cmp{gap:6px 12px} .cmp .va,.cmp .vb{font-size:17px}
     .profile-score{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line)}
+    .ps-rings{flex-direction:row;gap:14px;align-items:flex-start}
     .kl-club,.kl-type{display:none!important}
     .ml-stage,.ml-viewer,.ml-vs,.ml-h2h,.hide-mobile{display:none!important}
     .rk-cmp,.rk-wl,.rk-club,.rk-dob,.rk-pct{display:none!important}
@@ -780,7 +787,7 @@ syncPalBtns();
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
 <script src="dbcore.js?v=2026-12-16a"></script>
-<script src="metrics.js?v=2026-12-17c"></script>
+<script src="metrics.js?v=2026-12-17d"></script>
 <script src="oyuncum.js?v=2026-12-16zc"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
@@ -1068,13 +1075,50 @@ const $=s=>document.querySelector(s), app=()=>$('#app');
 })();
 // Elo confidence index line (KxM.eloConf, work/elo_confidence.py). The production RD stays
 // as a diagnostic inside the tooltip, so the page shows one uncertainty number, not two.
-function eloConfHtml(r,style){
-  if(!r||!('elo_conf' in r)) return '';
+function eloConfOf(r){
+  if(!r||!('elo_conf' in r)) return null;
   const ld=KxM.dayOf(r.last_match_date), idle=ld==null?null:Math.max(0,Math.floor(Date.now()/864e5)-ld);
   const c=KxM.eloConf(r.elo_conf,r.matches,idle);
-  const tip=`Reyting güveni, Kortex'in bu oyuncu için hesapladığı Elo değerinin bugünkü seviyesini ne kadar iyi temsil ettiğini gösterir; tenis seviyesini veya bir maçı kazanma ihtimalini göstermez. ${c.text}${r.rating_rd!=null?` Teknik: RD ±${Math.round(r.rating_rd)}.`:''}`;
+  c.tip=`Reyting güveni, Kortex'in bu oyuncu için hesapladığı Elo değerinin bugünkü seviyesini ne kadar iyi temsil ettiğini gösterir; tenis seviyesini veya bir maçı kazanma ihtimalini göstermez. ${c.text}${r.rating_rd!=null?` Teknik: RD ±${Math.round(r.rating_rd)}.`:''}`;
+  return c;
+}
+function eloConfHtml(r,style){
+  const c=eloConfOf(r); if(!c) return '';
+  const tip=c.tip;
   const v=c.score==null?'—':`<b style="font-weight:600;color:inherit">${c.score}</b>/100 <span style="white-space:nowrap">· ${c.label}${c.provisional?' · geçici':''}</span>`;
   return `<div class="elo-conf" tabindex="0" title="${esc(tip)}" style="${style||''}">Reyting güveni ${v}</div>`;
+}
+// Profile score card rings (top right of the Elo): "yaşıtları" = age-peer percentile in the
+// Elo's colour (strength context); "güven" = confidence index in neutral grey (reliability,
+// not strength), dashed while the rating is provisional. Full sentences live in the tooltips.
+function ringSvg(v,color,dashed){
+  v=Math.max(0,Math.min(100,v));
+  let da=`${v} 100`;
+  if(dashed){const a=[];for(let x=0;x<v;x+=4)a.push(Math.min(2,v-x),2);a.push(100);da=a.join(' ');}
+  return `<svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+    <circle cx="22" cy="22" r="18" fill="none" stroke="#9aa0aa" stroke-opacity=".22" stroke-width="4"/>
+    ${v>0?`<circle cx="22" cy="22" r="18" fill="none" stroke="${color}" stroke-width="4" pathLength="100" stroke-dasharray="${da}" stroke-linecap="${dashed?'butt':'round'}" transform="rotate(-90 22 22)"/>`:''}
+    <text x="22" y="26.5" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="600" fill="${color}">${Math.round(v)}</text></svg>`;
+}
+function scoreRings(r){
+  const out=[];
+  if(r&&r.adj_pct!=null) out.push(`<div class="ps-ring" tabindex="0" title="${esc(`Yaşıtlarına göre: Elo'su ±6 ay yaşıtlarının %${r.adj_pct}'inden yüksek. Güç bağlamıdır; reyting güveninden ayrıdır.`)}">${ringSvg(r.adj_pct,'var(--score-ink)')}<div class="rl">yaşıtları</div></div>`);
+  const c=eloConfOf(r);
+  if(c&&c.score!=null) out.push(`<div class="ps-ring" tabindex="0" title="${esc(c.tip)}">${ringSvg(c.score,'#9aa0aa',c.provisional)}<div class="rl">güven</div><div class="rl2">${c.label}${c.provisional?' · geçici':''}</div></div>`);
+  return out.length?`<div class="ps-rings">${out.join('')}</div>`:'';
+}
+// Player experience (KxM.experience, work/player_experience.py): observed completed matches
+// only. Kept apart from the Elo (strength) and the confidence line (rating reliability).
+function expTip(e){
+  return `Deneyim, Kortex'te kayıtlı ${e.n} tamamlanmış maça göre: oyuncunun Kortex'te gözlenen maç geçmişidir; tüm tenis deneyimini veya seviyesini göstermez. Hükmen, bye ve yarıda kalan maçlar sayılmaz; maç oynamadan geçen süre deneyimi düşürmez. Elo (oyun gücü) ve reyting güveninden ayrıdır.`;
+}
+function expPill(n){
+  const e=KxM.experience(n); if(e.n==null) return '';
+  return `<span class="pill" tabindex="0" title="${esc(expTip(e))}">Deneyim: ${e.label}</span>`;
+}
+function expLine(n,style){
+  const e=KxM.experience(n); if(e.n==null) return '';
+  return `<div tabindex="0" title="${esc(expTip(e))}" style="${style||''}">Deneyim: ${e.label}</div>`;
 }
 // Chart.js tooltips in the same look as .tt (colors read from the current theme).
 function chartTip(extra){
@@ -1493,9 +1537,11 @@ function drawEloReport(){
         ${pr.adj_rating!=null?`<div class="elo-kick" style="letter-spacing:.12em">Elo</div>
         <div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(pr.adj_rating)}</div>
         <div class="muted" style="font-size:12px;margin-top:4px">${all.length} reytingli maç</div>
+        ${expLine(all.filter(r=>!r.retired).length,'font-size:12px;margin-top:2px;color:var(--dim)')}
         ${eloConfHtml(pr,'font-size:12px;margin-top:2px;color:var(--dim)')}`
         :`<div style="font-family:var(--font-mono);font-size:40px;font-weight:800;line-height:1;color:var(--accent-ink)">${Math.round(end)}</div>
         <div class="muted" style="font-size:12px;margin-top:4px">zirve ${Math.round(pr.peak_rating)} · ${all.length} reytingli maç</div>
+        ${expLine(all.filter(r=>!r.retired).length,'font-size:12px;margin-top:2px;color:var(--dim)')}
         ${eloConfHtml(pr,'font-size:12px;margin-top:2px;color:var(--dim)')}`}</div>
     </div>
     <div class="elo-kpis">
@@ -1836,6 +1882,7 @@ async function player(id){
         <div class="flex">${ageP(r&&r.age_group)}
           ${b&&b.birth_year?`<span class="pill">${b.birth_year} doğ.</span>`:''}
           ${b&&b.gender?`<span class="pill">${esc(b.gender)}</span>`:''}
+          ${expPill(KxM.completedCount(allMatches))}
           ${r&&r.club_name?`<span class="pill">${esc(r.club_name)}</span>`:''}
           ${b&&b.city?`<span class="pill">${esc(b.city)}</span>`:''}</div>
         </div></div>
@@ -1843,15 +1890,16 @@ async function player(id){
       <div class="profile-score">
         <div class="ps-sect">
           ${r&&r.adj_rating!=null?`
+          <div class="ps-elo"><div>
           <div style="font-size:12px;font-weight:500;color:#9aa0aa" title="Gerçek seviye: kazanma ihtimalleri bu sayıyla hesaplanır">Elo reyting</div>
           <div class="bigrating">${Math.round(r.adj_rating)}</div>
-          <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${r.adj_pct!=null?`yaşıtlarının (±6 ay) %${r.adj_pct}'inden iyi`:''}</div>
-          ${eloConfHtml(r,'font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:4px')}
+          </div>${scoreRings(r)}</div>
 `:`
+          <div class="ps-elo"><div>
           <div style="font-size:12px;font-weight:500;color:#9aa0aa">Elo reyting</div>
           <div class="bigrating">${r?Math.round(r.rating):'—'}</div>
           <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">zirve ${r?Math.round(r.peak_rating):'—'} · taban ${tabanRating??'—'}</div>
-          ${eloConfHtml(r,'font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:4px')}`}
+          </div>${scoreRings(r)}</div>`}
         </div>
         <div id="ikort-score" class="ps-sect" style="border-top:1px solid var(--score-line)">
           <div style="font-size:12px;font-weight:500;color:#9aa0aa">Klasman puanı</div>

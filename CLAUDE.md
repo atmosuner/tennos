@@ -20,6 +20,7 @@ match-level data. **Python standard library only**; JS has no build step.
 | Elo, ranks, Analiz model, Elo raporu, every backtest decision | `docs/ELO_MODEL.md` |
 | Elo confidence index (Reyting güveni): research, model, backtest | `docs/ELO_CONFIDENCE.md` |
 | Confidence vs tournament opportunity / expected activity (negative result, watch list) | `docs/ELO_CONFIDENCE_ACTIVITY.md` |
+| Player experience levels (Başlangıç … Çok deneyimli), completed-match count | `docs/PLAYER_EXPERIENCE.md` |
 | Screens (rankings, profile, Oyuncum/Takip, Sözlük, compare, Analiz, tournament), theming, tooltips | `docs/UI.md` |
 | Groq features, prompt/model governance | `docs/AI_ANALYSIS.md` |
 | CI, Pages/worker/D1 deploy, **backups and restore**, monitoring, "when you change X" | `docs/DEPLOYMENT.md` |
@@ -80,6 +81,7 @@ npx wrangler deploy                               # worker (CI does it on push o
 | D1 tables/keys | expect a full D1 load (a whole free-plan day of writes) |
 | an Elo / matchup constant | backtest, update mirrors + `docs/ELO_MODEL.md` |
 | `work/elo_confidence.py` (confidence constants/levels) | `work/backtest_confidence.py`; mirror `ELO_CONF` in metrics.js (`tests/test_elo_confidence.py`); bump `metrics.js?v=`; `docs/ELO_CONFIDENCE.md` |
+| `work/player_experience.py` (experience thresholds/labels) | mirror `EXPERIENCE` in metrics.js (`tests/test_player_experience.py`); bump `metrics.js?v=`; `docs/PLAYER_EXPERIENCE.md` |
 | a route touching matches/klasman_puan/rating history | put it in dbcore.js + `DB_CORE_ROUTES`, mirror in serve.py |
 | a new tournament with consolation only in PDF/XLS (build_db warns) | transcribe into `work/data/manual_matches.json` |
 | home page stats / insights / facets | `build_web_db.compute_*` (precomputed for the browser) and serve.py `/api/stats`, `/api/home` (computed live) |

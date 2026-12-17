@@ -86,6 +86,39 @@
     return { key: 'yuksek', label: 'Yüksek güven', color: '#17704A' };
   }
 
+  // ---------- Player experience (pxp-1) ----------
+  // Mirror of work/player_experience.py (tests/test_player_experience.py). Experience = observed
+  // completed matches in Kortex: not strength (Elo), not rating reliability (ELO_CONF).
+  // Only result_type 'completed' counts (no walkover/bye/retirement/placeholder); no time
+  // component, so inactivity never lowers it.
+  const EXPERIENCE={VERSION:'pxp-1',COUNTED:['completed'],
+    LEVELS:[[50,'highly_experienced','Çok deneyimli'],[30,'experienced','Deneyimli'],[20,'established','Yerleşen'],
+      [10,'intermediate','Orta deneyimli'],[5,'developing','Gelişen'],[0,'beginner','Başlangıç']],
+    UNAVAILABLE:['unavailable','Bilinmiyor'],
+    BANDS:[0,1,5,10,20,30,50,75,100,150,250],
+    BAND_LABELS:['0','1-4','5-9','10-19','20-29','30-49','50-74','75-99','100-149','150-249','250+']};
+  const expCount = n => (typeof n === 'number' && Number.isInteger(n) && n >= 0) ? n : null;
+  // ms: match objects ({resultType} from /player, or {result_type}) or plain result_type strings
+  function completedCount(ms) {
+    let c = 0;
+    for (const m of ms || []) {
+      const t = m != null && typeof m === 'object' ? (m.resultType ?? m.result_type) : m;
+      if (EXPERIENCE.COUNTED.includes(t)) c++;
+    }
+    return c;
+  }
+  function experience(n) {
+    const v = expCount(n), E = EXPERIENCE;
+    const lv = v == null ? null : E.LEVELS.find(l => v >= l[0]);
+    return lv ? { n: v, level: lv[1], label: lv[2], version: E.VERSION }
+      : { n: null, level: E.UNAVAILABLE[0], label: E.UNAVAILABLE[1], version: E.VERSION };
+  }
+  function experienceBand(n) {
+    const v = expCount(n); if (v == null) return null;
+    let i = 0; while (i + 1 < EXPERIENCE.BANDS.length && v >= EXPERIENCE.BANDS[i + 1]) i++;
+    return EXPERIENCE.BAND_LABELS[i];
+  }
+
   // ---------- Elo confidence index (eci-1) ----------
   // Score 0–100 is computed by build_ratings.py (work/elo_confidence.py, shadow RD) and
   // stored as player_ratings.elo_conf as of the build day. Levels, provisional and reason
@@ -327,7 +360,7 @@
 
   root.KxM = {
     intTR, decTR, sgn, pctTR, pctAbl, MON, MON_LONG, dayOf, dayToDate, dshort, dlong, versionDay, titleTR, initials,
-    conf, ELO_CONF, eloConf, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
+    conf, ELO_CONF, eloConf, EXPERIENCE, experience, experienceBand, completedCount, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
     tiebreaks, tbStats,
     monthlySeries, sinceVisit, klasmanRank, simNew, simDetail, nameFixMap, setNameFix, niceTicks, polyline,
     packFollows, unpackFollows,
