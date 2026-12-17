@@ -280,8 +280,9 @@ def windows(meta,F,t,per,params,birth,db,out):
     ex.write_csv(out/"future_performance_windows.csv",rows)
     # Compare uncertainty proxies using Gaussian quasi-likelihood for z^2.
     # Model predicts residual dispersion, not direct Elo standard deviation.
-    # Common context terms control for forecast variance and age category.
-    ctx=np.column_stack([np.log1p(arr[:,5]),X[:,13],np.log1p(np.maximum(0,X[:,5])),(X[:,5]<0).astype(float)])
+    # Common context terms use only the known anchor matchup, age category and inactivity. Future outcomes and opponents are used only to form the retrospective target.
+    anchor_p=1/(1+10**(-(X[:,12]-X[:,11])/190))
+    ctx=np.column_stack([anchor_p*(1-anchor_p),X[:,13],np.log1p(np.maximum(0,X[:,5])),(X[:,5]<0).astype(float)])
     features={
         "context_only":[],
         "rated_count":[0],
@@ -292,7 +293,7 @@ def windows(meta,F,t,per,params,birth,db,out):
         "opponent_capped_decay":[7],
         "simpson_effective_opponents":[8],
         "reliability_weighted_information":[9],
-        "production_style_rd":[10],
+        "global_model_rd":[10],
         "count_plus_diversity_recency":[1,2,4,6,7],
         "rd_plus_effective_information":[10,1,6,7,9],
     }
