@@ -848,5 +848,18 @@
    "name": "2. dönem 2. yazılı"
   }
  ],
- "exams_source": "MEB okul geneli ortak yazılı sınav takvimi 2026-2027"
+ "exams_source": "MEB okul geneli ortak yazılı sınav takvimi 2026-2027",
+ "breaks": [
+  {
+   "start": "2027-01-25",
+   "end": "2027-02-05",
+   "name": "Yarıyıl tatili"
+  },
+  {
+   "start": "2027-03-08",
+   "end": "2027-03-12",
+   "name": "2. dönem ara tatili"
+  }
+ ],
+ "breaks_source": "MEB 2026-2027 eğitim öğretim yılı çalışma takvimi (13.06.2026): yarıyıl tatili 25 Ocak–5 Şubat 2027, 2. dönem ara tatili 8–12 Mart 2027"
 }

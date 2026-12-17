@@ -256,6 +256,12 @@ School exam weeks (`exams` in the same JSON, MEB okul geneli ortak yazılı 2026
 weekdays in the month grid, a "Sınav haftası" row under the month, "okulda sınav haftası"
 under the week date in the list view, and a legend entry. Holidays win over the exam mark.
 
+School breaks (`breaks` in the same JSON, MEB 2026-2027 çalışma takvimi: yarıyıl tatili 25 Ocak–5
+Şubat, 2. dönem ara tatili 8–12 Mart) are marked in green: a bottom bar like the exam mark, on the days in the month grid (a break wins if both fall on a day),
+widened to the weekends around them, which are free too. The month list gets an "Okul tatili"
+row, and the list view says "okul tatilde" under weeks with school days off. A legend entry is
+added. Summer and the 2027-28 November break are not marked yet: MEB has not published 2027-28.
+
 ## Tournament detail
 
 Per event: `championId/Name` and `finalistId/Name` (`DATA_MODEL.md`). Each match carries
