@@ -35,7 +35,7 @@ last visit).
   `/ozet` address redirect). The menu's "Oyuncum" (`#/oyuncum`) opens my player's profile and
   stays highlighted on my player's tabs; with nothing chosen it shows the first-visit search.
   Özet (`#/`) is first in the menu and stays the home page.
-- **Profile extras** (`Oy.profileExtra`, into `#oyExtra`, right below Son Form Bandı):
+- **Profile extras** (`Oy.profileExtra`, into `#oyExtra`, right below Son form bandı):
   - **Son turnuva:** the last tournament's matches with the pre-match win probability (`expected`
     from `/elo_report`), Elo change (before its first to after its last match), upsets, wins vs
     expected. One `/tournament/{tid}` call (`fieldInfo`) adds a sentence: field size and the
@@ -135,7 +135,7 @@ than the weekly history. The dark Elo/Klasman card stays (desktop only).
   turnuva" card, which repeated the Son turnuva section.
 
 **Matches and form band.** Matches are listed newest first, with same-day matches in playing
-order (`ELO_MODEL.md`). The "Son Form Bandı" shows the latest 30 matches in chronological
+order (`ELO_MODEL.md`). The "Son form bandı" shows the latest 30 matches in chronological
 order.
 
 **Chart.** One Chart.js chart: Elo (`rating_after`, left axis) and klasman puanı (right axis),
