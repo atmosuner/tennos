@@ -297,6 +297,12 @@
   .ps-rings{display:flex;flex-direction:column;align-items:center;gap:8px;flex:none}
   .ps-ring{display:flex;flex-direction:column;align-items:center;font-family:var(--font-mono);color:#9aa0aa;outline-offset:2px}
   .ps-ring svg{display:block}
+  .profile-score .rk-bar{background:rgba(154,160,170,.25)}
+  .kl-wrap{position:relative;margin-top:10px}
+  .kl-spark{display:block;width:100%;height:40px;overflow:visible}
+  .kl-pk{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--score-ink);box-shadow:0 0 0 1.5px var(--score-bg)}
+  .profile-score .rk-me{border-color:var(--score-bg)}
+  .profile-score .rk-ends{color:#9aa0aa}
   .ps-ring .rl{font-size:10.5px;margin-top:2px}
   .ps-ring .rl2{font-size:10px;opacity:.8;white-space:nowrap}
   .bigrating{font-family:var(--font-mono);font-size:50px;font-weight:700;color:var(--score-ink);line-height:.9;
@@ -486,6 +492,8 @@
     .cmp{gap:6px 12px} .cmp .va,.cmp .vb{font-size:17px}
     .profile-score{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line)}
     .ps-rings{flex-direction:row;gap:14px;align-items:flex-start}
+    .profile-score .rk-me{border-color:var(--panel)}
+    .kl-pk{box-shadow:0 0 0 1.5px var(--panel)}
     .kl-club,.kl-type{display:none!important}
     .ml-stage,.ml-viewer,.ml-vs,.ml-h2h,.hide-mobile{display:none!important}
     .rk-cmp,.rk-wl,.rk-club,.rk-dob,.rk-pct{display:none!important}
@@ -1985,6 +1993,39 @@ async function player(id){
       <div class="rk-leg"><span><i class="rk-k"></i>ortanca ${c.median}</span><span><i class="rk-k rk-top"></i>ilk 10 ${c.top10}</span><span><b class="rk-k rk-mek"></b>${Math.round(me)}</span></div>`;
   }).catch(()=>{});
 
+  // Klasman puanı mini chart: the current category's weekly points (type of the newest row,
+  // e.g. KLASMAN_12) over the last 52 weeks as a step line, the peak marked. The peak is the
+  // best of that category (points of another age category are not comparable); live = today's
+  // İ-KORT value, added as the newest point. null when there are fewer than 2 points.
+  function klasmanSpark(hist,live){
+    if(!hist||!hist.length) return null;
+    const type=hist[hist.length-1].type, wk=h=>h.year*53+h.week;
+    const all=hist.filter(h=>h.type===type&&h.puan!=null).map(h=>({k:wk(h),y:h.year,w:h.week,p:h.puan}));
+    if(!all.length) return null;
+    const last=all[all.length-1];
+    if(live!=null&&live!==last.p) all.push({k:last.k+1,y:null,w:null,p:live});
+    const pts=all.filter(x=>x.k>=all[all.length-1].k-52);
+    const peak=Math.max(...all.map(x=>x.p)), first=all.find(x=>x.p===peak), now=all[all.length-1].p;
+    const monOf=x=>{if(x.y==null)return 'bu hafta';const j4=Date.UTC(x.y,0,4),dw=new Date(j4).getUTCDay()||7;
+      const t=new Date(j4+((x.w-1)*7-(dw-1))*864e5);return `${KxM.MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;};
+    const peakTxt=now===peak?'şu an zirvede':`zirve ${peak} · ${monOf(first)}`;
+    if(pts.length<2) return {html:'',peakTxt};
+    const W=180,H=40,k0=pts[0].k,k1=pts[pts.length-1].k,hi=Math.max(1,...pts.map(x=>x.p));
+    const X=k=>(k1===k0?0:(k-k0)/(k1-k0)*(W-6))+3, Y=p=>H-4-p/hi*(H-10);
+    let dPath=`M${X(pts[0].k).toFixed(1)},${Y(pts[0].p).toFixed(1)}`;
+    for(let i=1;i<pts.length;i++) dPath+=`H${X(pts[i].k).toFixed(1)}V${Y(pts[i].p).toFixed(1)}`;
+    const area=`${dPath}V${H}H${X(k0).toFixed(1)}Z`;
+    const pk=pts.find(x=>x.p===peak);
+    // peak dot as HTML over the stretched svg, so it stays round at any width
+    const dot=pk?`<i class="kl-pk" style="left:${(X(pk.k)/W*100).toFixed(2)}%;top:${Y(pk.p).toFixed(1)}px" title="zirve ${peak}"></i>`:'';
+    const html=`<div class="kl-wrap"><svg class="kl-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Klasman puanı, son 52 hafta; ${peakTxt}">
+      <path d="${area}" fill="var(--score-ink)" fill-opacity=".12"/>
+      <path d="${dPath}" fill="none" stroke="var(--score-ink)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>${dot}</div>
+      <div class="rk-ends"><span>${monOf(pts[0])}</span><span>${pts[pts.length-1].y==null?'bu hafta':monOf(pts[pts.length-1])}</span></div>`;
+    return {html,peakTxt};
+  }
+  // WTN 40 (start) → 1 (best) as 0–100 % along the bar, best on the right
+  const wtnPos=w=>Math.max(0,Math.min(100,(40-w)/39*100)).toFixed(1);
   // ikort klasman fetch
   const peakKlasmanPuan=d.klasmanHistory&&d.klasmanHistory.length
     ?Math.max(...d.klasmanHistory.map(r=>r.puan||0)):null;
@@ -1994,7 +2035,7 @@ async function player(id){
     const url=local?`/api/ikort/${id}`:`${AI_PROXY_URL}/ikort/${id}`;
     const ikortUrl=`https://ikort.com.tr/oyuncu-profil/${id}`;
     const lbl=`<div style="font-size:12px;font-weight:500;color:#9aa0aa">Klasman puanı</div>`;
-    const link=`<a href="${ikortUrl}" target="_blank" rel="noopener" style="color:var(--accent-ink);font-family:var(--font-mono);font-size:12px">İ-KORT ↗</a>`;
+    const link=`<a href="${ikortUrl}" target="_blank" rel="noopener" style="color:var(--accent-ink);font-family:var(--font-mono);font-size:12px;white-space:nowrap">İ-KORT ↗</a>`;
     const peakStr=peakKlasmanPuan!=null?`zirve ${peakKlasmanPuan} · `:'';
     try{
       const ikd=await fetch(url).then(r=>r.json());
@@ -2004,12 +2045,15 @@ async function player(id){
       if(we&&ikd.wtn!=null){we.style.display='';
         we.innerHTML=`<div style="font-size:12px;font-weight:500;color:#9aa0aa" title="World Tennis Number: 40 başlangıç, 1 en iyi; düştükçe seviye yükselir. İ-KORT profilinden.">WTN</div>`+
           `<div class="bigrating" style="margin-top:4px;font-size:34px">${ikd.wtn.toFixed(2).replace('.',',')}</div>`+
-          `<div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">40 başlangıç · 1 en iyi</div>`;}
+          `<div class="rk-bar" title="WTN ${ikd.wtn.toFixed(2).replace('.',',')}: 40 başlangıç, 1 en iyi; sağa gittikçe seviye yükselir"><span class="rk-fill" style="width:${wtnPos(ikd.wtn)}%"></span><b class="rk-me" style="left:${wtnPos(ikd.wtn)}%"></b></div>`+
+          `<div class="rk-ends"><span>40 başlangıç</span><span>1 en iyi</span></div>`;}
       if(ikd.error||ikd.klasmanPuan==null){el.innerHTML=lbl+`<div style="margin-top:6px">${peakStr}${link}</div>`;return;}
       const pk=peakKlasmanPuan!=null?Math.max(peakKlasmanPuan,ikd.klasmanPuan):null;
+      const sp=klasmanSpark(d.klasmanHistory,ikd.klasmanPuan);
       el.innerHTML=lbl+
         `<div class="bigrating" style="margin-top:4px">${ikd.klasmanPuan}</div>`+
-        `<div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${pk!=null?`zirve ${pk} · `:''}${link}</div>`;
+        (sp?sp.html:'')+
+        `<div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">${sp?sp.peakTxt+' · ':pk!=null?`zirve ${pk} · `:''}${link}</div>`;
     }catch(e){
       el.innerHTML=lbl+`<div style="margin-top:6px">${peakStr}${link}</div>`;
     }
