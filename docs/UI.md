@@ -117,7 +117,17 @@ Clicking opens a full-size overlay.
 
 **WTN.** The same `/ikort/{id}` call (worker and `serve.py`) parses "WTN Puanı" from the
 İ-KORT profile → `wtn` (float, null when absent). Shown live under Klasman puanı in the score
-card as İ-KORT gives it (40 → 1, lower is better). It is not stored or scraped; no history yet.
+card as İ-KORT gives it (40 → 1, lower is better). It is not stored or scraped; no history yet. Under the number a bar
+runs from 40 (başlangıç, left) to 1 (en iyi, right) with the player's marker (`wtnPos`,
+`.rk-bar` style).
+
+**Klasman puanı mini chart.** Under the live klasman number, `klasmanSpark` draws the current
+category's weekly points from `klasmanHistory`. The category is the type of the newest row,
+e.g. `KLASMAN_12`; other age categories are not comparable. It covers the last 52 weeks as a
+step line in `--score-ink`, and the live İ-KORT value is the newest point. The peak is marked
+with a dot. The text under it is "şu an zirvede" or "zirve N · Ay YYYY" (first week the peak
+was reached). The peak is now the best of the current category, not of all categories. No
+extra query.
 
 **Score card rings.** Top right of the profile Elo card, two 44 px rings (`scoreRings` /
 `ringSvg` in index.html): "yaşıtları" = `adj_pct` in `--score-ink` (strength context, same colour
