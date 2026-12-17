@@ -830,5 +830,23 @@
    "name": "Cumhuriyet Bayramı"
   }
  ],
- "holidays_source": "Resmi tatiller; dini bayramlar Diyanet takvimine göre"
+ "holidays_source": "Resmi tatiller; dini bayramlar Diyanet takvimine göre",
+ "exams": [
+  {
+   "start": "2027-01-04",
+   "end": "2027-01-15",
+   "name": "1. dönem 2. yazılı"
+  },
+  {
+   "start": "2027-03-29",
+   "end": "2027-04-09",
+   "name": "2. dönem 1. yazılı"
+  },
+  {
+   "start": "2027-06-07",
+   "end": "2027-06-18",
+   "name": "2. dönem 2. yazılı"
+  }
+ ],
+ "exams_source": "MEB okul geneli ortak yazılı sınav takvimi 2026-2027"
 }
