@@ -212,6 +212,11 @@ entry) shows only that kind (`?k=`); clicking it again shows all.
 Official holidays 2027 (`holidays` in the same JSON; religious ones per the Diyanet calendar)
 show as struck-through, hatched days in Takvim and as a muted "Resmi tatil" line in Liste.
 
+School exam weeks (`exams` in the same JSON, MEB okul geneli ortak yazılı 2026-2027: 4–15 Ocak,
+29 Mart–9 Nisan, 7–18 Haziran) are marked, not blocked: a slate underline (`--c27-ex`) on
+weekdays in the month grid, a "Sınav haftası" row under the month, "okulda sınav haftası"
+under the week date in the list view, and a legend entry. Holidays win over the exam mark.
+
 ## Tournament detail
 
 Per event: `championId/Name` and `finalistId/Name` (`DATA_MODEL.md`). Each match carries
