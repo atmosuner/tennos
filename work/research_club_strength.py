@@ -147,28 +147,24 @@ def main():
             expanded[cid].add(pid);source["fallback_cached_profile"]+=1;continue
         source["unresolved"]+=1
     con.close()
-    exact=base.load_birth_dates(a.birth_dates)
-    if not exact:raise RuntimeError("Exact dates unavailable")
-    # Primary age reference only exact dates or directory-known birth year,
-    # not future-inferred birth years. Exact dates must agree with directory.
+    # Full birth dates are used exclusively by the canonical Elo replay.
+    # Club analysis uses birth year only, in line with docs/SECURITY.md.
     known={}
     for p in active:
         y=players.get(p,{}).get("birth_year")
-        if p in exact and (y is None or y==exact[p].year):known[p]=(exact[p],"exact")
-        elif y and 1900<=y<=dt.date.fromordinal(cutoff).year:known[p]=(int(y),"year")
-    del exact
+        if y and 1900<=y<=dt.date.fromordinal(cutoff).year:known[p]=int(y)
     # Match-level gender from latest dated match is fallback only.
     raw={}
     eligibility=C.Counter()
     for pid in active:
         if pid not in anchor or pid not in known:eligibility["unknown_birth"]+=1;continue
         j,day=anchor[pid]
-        b,bsource=known[pid];age=base.age_at(b,day);age_now=base.age_at(b,cutoff)
+        b=known[pid];age=base.age_at(b,day);age_now=base.age_at(b,cutoff)
         gender=players.get(pid,{}).get("gender") or meta[j//2][6]
         if gender not in ("Erkek","Kadın"):eligibility["unknown_gender"]+=1;continue
         if not 7<=age<15 or not 7<=age_now<15:
             eligibility["outside_junior_age_range"]+=1;continue
-        raw[pid]={"age":age,"age_now":age_now,"gender":gender,"birth_source":bsource,
+        raw[pid]={"age":age,"age_now":age_now,"gender":gender,
                   "anchor":j,"idle":cutoff-day,"completed":completed[pid],
                   "recent365":recent365[pid],"recent180":recent180[pid]}
         eligibility["junior_known_age_gender"]+=1
@@ -185,19 +181,18 @@ def main():
             del t,probs
             scenarios=[("main",5,365,False,primary),("min10",10,365,False,primary),
                        ("min20",20,365,False,primary),("recent180",5,180,False,primary),
-                       ("exact_only",5,365,True,primary),("expanded_roster",5,365,False,expanded)]
+                       ("wider_age_window",5,365,True,primary),("expanded_roster",5,365,False,expanded)]
             if model=="production":scenarios=scenarios[:1]
-            for scenario,min_matches,days,exact_only,roster in scenarios:
+            for scenario,min_matches,days,wider_window,roster in scenarios:
                 pop={p:v for p,v in model_pop.items() if v["completed"]>=min_matches and
-                     (days==365 or v["recent180"]>0) and (not exact_only or v["birth_source"]=="exact")}
-                scores=peer_scores(pop)
+                     (days==365 or v["recent180"]>0)}
+                scores=peer_scores(pop,halfwidth=1.0 if wider_window else .5)
                 if not scores:raise RuntimeError("Insufficient peer pool")
                 ref=float(np.mean([v[0] for v in scores.values()]))
                 elite=float(np.mean([v[0]>=90 for v in scores.values()]))
                 population_stats.append({"model":model,"scenario":scenario,"peer_players":len(pop),"scored_players":len(scores),
                                          "peer_mean_percentile":ref,"peer_elite_rate":elite,
-                                         "expanded_age_window_players":sum(v[3]>.5 for v in scores.values()),
-                                         "exact_date_scored_players":sum(pop[p]["birth_source"]=="exact" for p in scores)})
+                                         "expanded_age_window_players":sum(v[3]>.5 for v in scores.values())})
                 for cid,ps in roster.items():
                     if len(ps)<5:continue
                     s=summarize(ps,pop,scores,ref,elite,20,int(cid)+20261217)
@@ -257,17 +252,17 @@ def main():
        "elo_diagnostics":model_probs,"global_parameters":GLOBAL,
        "method":{"primary":"Directory full name uniquely resolved to club ID; excludes independent/unresolved from club rosters, not peer pool.",
        "activity":"At least one completed match in last 365 days at snapshot's latest completed date.",
-       "age":"Exact or directory birth year, ages 7 to <15 both at last rated match and snapshot date.",
+       "age":"Directory birth year only (July 1 approximation), ages 7 to <15 both at last rated match and snapshot date. Exact dates used only inside Elo replay.",
        "rating":"Last dated rated match post-update Elo, no future age-drift extrapolation.",
        "peer_reference":"Same gender, +/-0.5 years around age at last rating, min 50 other eligible players; fallback +/-1 year.",
        "main_experience":"At least five completed career matches. Each player receives equal weight.",
        "strength":"Mean peer percentile shrunk toward observed global mean with 20 pseudo-players (heuristic).",
        "depth":"Count and proportion of observed players >=75th and >=90th age/gender peer percentile; lower quartile and potential peer depth separately.",
        "publication":"At least 5 eligible players per club/segment for aggregates; rank at >=10; suppress counts <5.",
-       "sensitivity":"10/20 career matches, 180-day activity, exact birth only, expanded roster, production replay; no optimization on holdout."},
+       "sensitivity":"10/20 career matches, 180-day activity, wider age window, expanded roster, production replay; no optimization on holdout."},
        "limitations":["Snapshot directory may be stale; not historical membership or verified training attendance.",
        "Peer population represents observed TTF competition only; no comparison to all tennis players.",
-       "Current last-match ratings have unequal freshness; percentile normalizes age, not all selection or activity effects.",
+       "Current last-match ratings have unequal freshness; birth-year approximation can blur age peers; percentile does not remove all selection or activity effects.",
        "Bootstrap intervals condition on fixed ratings and reference pool; ignore rating estimation and network dependence; exploratory, not formal rank significance.",
        "Shrinkage prior strength and ranking threshold are provisional design choices; sensitivity reported.",
        "Small club counts are suppressed; depth counts are observed sample counts not complete roster estimates.",
