@@ -1,0 +1,76 @@
+name: Club intelligence - i-kort abbreviation resolution
+
+on:
+  push:
+    branches: ['research/club-intelligence']
+    paths:
+      - 'work/research_club_resolution.py'
+      - '.github/workflows/club-resolution-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/research/club-intelligence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize private research paths
+        run: |
+          echo "RESEARCH_DIR=$RUNNER_TEMP/club-resolution-private" >> "$GITHUB_ENV"
+          echo "RESULT_DIR=$RUNNER_TEMP/club-resolution-results" >> "$GITHUB_ENV"
+      - name: Validate research code
+        run: |
+          python3 -m py_compile work/research_club_resolution.py work/research_elo_exact.py
+          python3 -m unittest discover -s tests -v
+      - name: Download release and extract only necessary assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RESEARCH_DIR" "$RESULT_DIR"
+          gh release download outputs-data --repo "$GITHUB_REPOSITORY" --pattern outputs.tar.gz --dir "$RESEARCH_DIR"
+          python3 - <<'PY'
+          import os, pathlib, tarfile, shutil
+          root = pathlib.Path(os.environ["RESEARCH_DIR"])
+          allow = {"outputs/tennos.db", "outputs/club_abbrev_map.json", "outputs/player_club_overrides.json", "outputs/players.json"}
+          found = set()
+          with tarfile.open(root / "outputs.tar.gz", "r|gz") as archive:
+              for member in archive:
+                  name = member.name.removeprefix("./")
+                  if name in allow and member.isfile():
+                      path = root / pathlib.Path(name).name
+                      with archive.extractfile(member) as src, path.open("wb") as dst:
+                          shutil.copyfileobj(src, dst)
+                      found.add(name)
+          if "outputs/tennos.db" not in found:
+              raise SystemExit("Required database missing")
+          print("Database and optional provenance assets available:", len(found))
+          PY
+      - name: Measure snapshot club identity resolution
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 work/research_club_resolution.py --root "$RESEARCH_DIR" --out "$RESULT_DIR"
+      - name: Remove private research inputs
+        if: always()
+        run: |
+          if [ -n "${RESEARCH_DIR:-}" ]; then rm -rf -- "$RESEARCH_DIR"; fi
+      - name: Publish aggregate audit only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: club-resolution-aggregate
+          path: |
+            ${{ runner.temp }}/club-resolution-results/club_resolution_summary.json
+            ${{ runner.temp }}/club-resolution-results/club_resolution_by_tag.csv
+            ${{ runner.temp }}/club-resolution-results/club_candidate_directory.csv
+            ${{ runner.temp }}/club-resolution-results/club_snapshot_roster.csv
+          retention-days: 14
+          if-no-files-found: error
