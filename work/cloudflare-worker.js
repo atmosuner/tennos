@@ -384,6 +384,11 @@ export default {
         }
       }
 
+      // WTN (World Tennis Number, 40 → 1, lower is better): <div>WTN Puanı</div><div>30.95</div>
+      const wtnOf = html => {
+        const m = html.match(/WTN Puan[\u0131i]\s*<\/div>\s*<div[^>]*>\s*(\d{1,2}(?:[.,]\d+)?)\s*</i);
+        return m ? +m[1].replace(",", ".") : null;
+      };
       // GET /ikort/{id} — genelbilgi: klasman puan + sıra
       try {
         const resp = await fetch(`${ikortBase}?page=genelbilgi`, { headers: hdrs });
@@ -400,6 +405,7 @@ export default {
           photo,
           klasmanPuan: extract(html, "Genel Klasman Puan"),
           klasmanSira: extract(html, "Genel Klasman S[\\u0131i]ra"),
+          wtn: wtnOf(html),
         }, 200);
       } catch (e) {
         return json({ error: { message: e.message } }, 502);

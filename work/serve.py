@@ -1048,6 +1048,9 @@ class Handler(BaseHTTPRequestHandler):
             "photo": photo,
             "klasmanPuan": extract(r"Genel Klasman Puan"),
             "klasmanSira": extract(r"Genel Klasman S[ıi]ra"),
+            # WTN (World Tennis Number, 40 → 1, lower is better), as in the worker
+            "wtn": (lambda m: float(m.group(1).replace(",", ".")) if m else None)(
+                _re.search(r"WTN Puan[ıi]\s*</div>\s*<div[^>]*>\s*(\d{1,2}(?:[.,]\d+)?)\s*<", html, _re.I)),
         }
 
     def api_ikort_klasman(self, pid):
