@@ -538,6 +538,13 @@
   .c27-xw{display:block;font-family:var(--font-body,inherit);font-size:11.5px;color:var(--c27-ex);margin-top:2px}
   .c27-xk{border:1px solid var(--c27-ex);color:var(--c27-ex)}
   .c27-ex{color:var(--c27-ex);font-size:12.5px;padding:1px 0}
+  .c27{--c27-br:#3d8a5a}
+  [data-theme="dark"] .c27{--c27-br:#6cc08b}
+  .c27-day.br,.c27-day.br.ex{box-shadow:inset 0 -3px 0 var(--c27-br)}  /* a break wins over an exam mark */
+  .c27-c-br{background:none;border:0;border-bottom:3px solid var(--c27-br);border-radius:0!important;height:6px!important}
+  .c27-bw{display:block;font-family:var(--font-body,inherit);font-size:11.5px;color:var(--c27-br);margin-top:2px}
+  .c27-bk{border:1px solid var(--c27-br);color:var(--c27-br)}
+  .c27-br{color:var(--c27-br);font-size:12.5px;padding:1px 0}
   .c27-wk{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
   .c27-d{font-family:var(--font-mono);font-size:12.5px;color:var(--txt2);padding-top:2px}
   .c27-n{font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:1px 0}
@@ -2517,16 +2524,22 @@ async function calendar27(params){
   // MEB okul ortak yazılı sınav haftaları: marked, not blocked like holidays
   const EX=_cal27.exams||[], exIn=(a,b)=>EX.filter(x=>x.start<=b&&x.end>=a);
   for(const x of EX) for(let w=monOf(x.start);w<=x.end;w=plus(w,7)) if(!W[w]) W[w]=[];
+  // MEB okul tatilleri (yarıyıl, ara tatil): Mon–Fri in the JSON; the weekends around them are
+  // free too, so a Monday start / Friday end is widened to Sat / Sun for the marks
+  const BR=(_cal27.breaks||[]).map(x=>({...x,s:D(x.start).getUTCDay()===1?plus(x.start,-2):x.start,e:D(x.end).getUTCDay()===5?plus(x.end,2):x.end}));
+  const brIn=(a,b)=>BR.filter(x=>x.s<=b&&x.e>=a);
+  for(const x of BR) for(let w=monOf(x.start);w<=x.end;w=plus(w,7)) if(!W[w]) W[w]=[];
   const hspan=h=>{const [d1,m1]=dm(h.start); return h.start===h.end?`${d1} ${AYLAR[m1]}`:span(h.start,h.end);};
   const weeks=Object.keys(W).filter(w=>!(kf||f)||W[w].length).sort();  // filtered: skip holiday-only weeks
   let list='';
   if(view==='liste'){ let lastM=-1;
     for(const w of weeks){const m=dm(w<'2027-01-01'?'2027-01-01':w)[1]; /* 1 Ocak's week starts in 2026 */ if(m!==lastM){list+=`<h3 class="c27-m">${AYLAR[m]}</h3>`;lastM=m;}
-      const xw=exIn(w,plus(w,6));
-      list+=`<div class="c27-wk"><div class="c27-d">${span(w,plus(w,6))}${xw.length?'<span class="c27-xw">okulda sınav haftası</span>':''}</div><div>${W[w].map(e=>
+      const xw=exIn(w,plus(w,6)), bw=BR.filter(x=>x.start<=plus(w,6)&&x.end>=w);  // school days off, not just the weekend
+      list+=`<div class="c27-wk"><div class="c27-d">${span(w,plus(w,6))}${bw.length?'<span class="c27-bw">okul tatilde</span>':xw.length?'<span class="c27-xw">okulda sınav haftası</span>':''}</div><div>${W[w].map(e=>
         `<div class="c27-n${isK(e)?'':' c27-nk'}">${esc(e.name)} ${tag(e)}${/^\d+-\d+/.test(e.date)?` <span class="muted" style="font-weight:400;font-size:12.5px">${esc(e.date)}</span>`:''}</div>`).join('')}${(HW[w]||[]).map(h=>
         `<div class="c27-hol"><span class="c27-hk">Resmi tatil</span> ${holTxt(h)} · ${hspan(h)}</div>`).join('')}${EX.filter(x=>monOf(x.start)===w).map(x=>
-        `<div class="c27-ex"><span class="c27-hk c27-xk">Sınav haftası</span> ${esc(x.name)} · ${span(x.start,x.end)}</div>`).join('')}</div></div>`;}
+        `<div class="c27-ex"><span class="c27-hk c27-xk">Sınav haftası</span> ${esc(x.name)} · ${span(x.start,x.end)}</div>`).join('')}${BR.filter(x=>monOf(x.start)===w).map(x=>
+        `<div class="c27-br"><span class="c27-hk c27-bk">Okul tatili</span> ${esc(x.name)} · ${span(x.start,x.end)}</div>`).join('')}</div></div>`;}
     list=`<div class="card" style="padding:4px 18px 10px">${list}</div>`;
   } else {
     const byDay={}; for(const e of L){for(let d=e.start;d<=e.end;d=plus(d,1))(byDay[d]=byDay[d]||[]).push(e);}
@@ -2534,20 +2547,21 @@ async function calendar27(params){
     // the month's events under its grid: one row each, date | name + kind tag, holidays in date order
     const AY3=AYLAR.map(x=>x.slice(0,3));
     const dd=(a,b)=>{const [d1,m1]=dm(a),[d2,m2]=dm(b);return a===b?`${d1}`:m1===m2?`${d1}–${d2}`:`${d1} ${AY3[m1]} –<br>${d2} ${AY3[m2]}`;};
-    const mrows=(ms,mh,mx)=>{const R=ms.flatMap(w=>W[w]).map(e=>({s:e.start,h:`<div class="c27-mr"><span class="c27-md">${dd(e.start,e.end)}</span><span class="c27-mn">${esc(e.name)} ${tag(e)}</span></div>`}))
+    const mrows=(ms,mh,mx,mb)=>{const R=ms.flatMap(w=>W[w]).map(e=>({s:e.start,h:`<div class="c27-mr"><span class="c27-md">${dd(e.start,e.end)}</span><span class="c27-mn">${esc(e.name)} ${tag(e)}</span></div>`}))
         .concat(mh.map(h=>({s:h.start,h:`<div class="c27-mr c27-hol"><span class="c27-md">${dd(h.start,h.end)}</span><span class="c27-mn"><span class="c27-hk">Resmi tatil</span> ${holTxt(h)}</span></div>`})))
-        .concat(mx.map(x=>({s:x.start,h:`<div class="c27-mr c27-ex"><span class="c27-md">${dd(x.start,x.end)}</span><span class="c27-mn"><span class="c27-hk c27-xk">Sınav haftası</span> ${esc(x.name)}</span></div>`})));
+        .concat(mx.map(x=>({s:x.start,h:`<div class="c27-mr c27-ex"><span class="c27-md">${dd(x.start,x.end)}</span><span class="c27-mn"><span class="c27-hk c27-xk">Sınav haftası</span> ${esc(x.name)}</span></div>`})))
+        .concat(mb.map(x=>({s:x.start,h:`<div class="c27-mr c27-br"><span class="c27-md">${dd(x.start,x.end)}</span><span class="c27-mn"><span class="c27-hk c27-bk">Okul tatili</span> ${esc(x.name)}</span></div>`})));
       return R.sort((x,y)=>x.s<y.s?-1:x.s>y.s?1:0).map(r=>r.h).join('')||'<div class="muted">Etkinlik yok</div>';};
     const month=m=>{const first=`2027-${String(m+1).padStart(2,'0')}-01`, lead=(D(first).getUTCDay()+6)%7, n=new Date(Date.UTC(2027,m+1,0)).getUTCDate();
       let cells='<i></i>'.repeat(lead);
       for(let d=1;d<=n;d++){const iso=`2027-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, ev=byDay[iso]||[];
-        const hl=hDay[iso]||[], tip=ev.map(e=>esc(e.name)).concat(hl.map(holTxt),exIn(iso,iso).map(x=>'Okul sınav haftası')).join(' · ');
-        cells+=`<span class="c27-day${ev.some(isK)?' on':ev.length?' on2':''}${hl.length?' hol':''}${exIn(iso,iso).length&&!hl.length&&D(iso).getUTCDay()%6?' ex':''}" ${tip?`title="${tip}"`:''}>${d}${ev.length?`<b>${ev.map(sq).join('')}</b>`:''}</span>`;}
+        const hl=hDay[iso]||[], tip=ev.map(e=>esc(e.name)).concat(hl.map(holTxt),exIn(iso,iso).map(x=>'Okul sınav haftası'),brIn(iso,iso).map(x=>'Okul tatili: '+esc(x.name))).join(' · ');
+        cells+=`<span class="c27-day${ev.some(isK)?' on':ev.length?' on2':''}${hl.length?' hol':''}${exIn(iso,iso).length&&!hl.length&&D(iso).getUTCDay()%6?' ex':''}${brIn(iso,iso).length?' br':''}" ${tip?`title="${tip}"`:''}>${d}${ev.length?`<b>${ev.map(sq).join('')}</b>`:''}</span>`;}
       const ms=weeks.filter(w=>dm(w)[1]===m);
-      const mh=HOL.filter(h=>+h.start.slice(5,7)===m+1), mm=String(m+1).padStart(2,'0'), mx=exIn(`2027-${mm}-01`,`2027-${mm}-31`);
+      const mh=HOL.filter(h=>+h.start.slice(5,7)===m+1), mm=String(m+1).padStart(2,'0'), mx=exIn(`2027-${mm}-01`,`2027-${mm}-31`), mb=BR.filter(x=>+x.start.slice(5,7)===m+1);
       return `<div class="card c27-mo"><h3 class="c27-m" style="margin-top:0">${AYLAR[m]}</h3>
         <div class="c27-grid">${['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map(x=>`<em>${x}</em>`).join('')}${cells}</div>
-        <div class="c27-ml">${mrows(ms,mh,mx)}</div></div>`;};
+        <div class="c27-ml">${mrows(ms,mh,mx,mb)}</div></div>`;};
     list=`<div class="c27-year">${AYLAR.map((_,m)=>month(m)).join('')}</div>`;
   }
   const legend=k=>{const ks=Object.keys(CAL_KIND).filter(x=>CAL_KLS.has(x)===k&&LA.some(e=>e.k===x)); if(!ks.length) return '';
@@ -2561,7 +2575,7 @@ async function calendar27(params){
       <div class="seg">${btn(!f&&!kf,{age,view:vq},'Tümü')} ${btn(f==='klasman'&&!kf,{age,view:vq,f:'klasman'},'Klasman')} ${btn(f==='diger'&&!kf,{age,view:vq,f:'diger'},'Klasman dışı')}</div>
       <div class="seg">${btn(view==='liste',{age,f,k:kf},'Liste')} ${btn(view==='takvim',{age,view:'takvim',f,k:kf},'Takvim')}</div></div>
     <div class="c27-legbox">${legend(true)}${legend(false)}
-      <div class="c27-lgn"><span><u class="c27-c-hol"></u>Resmi tatil</span><span><u class="c27-c-ex"></u>Okul sınav haftası (MEB ortak yazılı)</span><span>${kf?`Yalnız <b>${CAL_KIND[kf]}</b> gösteriliyor · <a href="${kHref(kf)}">tümünü göster</a>`:'Bir tipe dokunun: yalnız o gösterilir.'}</span></div></div>
+      <div class="c27-lgn"><span><u class="c27-c-hol"></u>Resmi tatil</span><span><u class="c27-c-ex"></u>Okul sınav haftası (MEB ortak yazılı)</span><span><u class="c27-c-br"></u>Okul tatili (MEB yarıyıl / ara tatil)</span><span>${kf?`Yalnız <b>${CAL_KIND[kf]}</b> gösteriliyor · <a href="${kHref(kf)}">tümünü göster</a>`:'Bir tipe dokunun: yalnız o gösterilir.'}</span></div></div>
     ${list}</div>`;
 }
 // ---------- Tournaments ----------
