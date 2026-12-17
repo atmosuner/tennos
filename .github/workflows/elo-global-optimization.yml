@@ -1,0 +1,221 @@
+name: Elo global optimization (exact dates)
+
+# Research only: no deployment, no D1 access, no release writes.
+on:
+  push:
+    branches: ['research/elo-global-optimization']
+    paths:
+      - '.github/workflows/elo-global-optimization.yml'
+      - 'work/research_elo_global.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elo-global-optimization
+  cancel-in-progress: false
+
+jobs:
+  global-search:
+    if: github.ref == 'refs/heads/research/elo-global-optimization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize isolated paths
+        run: |
+          echo "RESEARCH_DIR=$RUNNER_TEMP/elo-global-private" >> "$GITHUB_ENV"
+          echo "RESULT_DIR=$RUNNER_TEMP/elo-global-results" >> "$GITHUB_ENV"
+      - name: Install pinned optimizer and validate code
+        run: |
+          python3 -m pip install --disable-pip-version-check optuna==4.5.0
+          python3 -m py_compile work/research_elo_exact.py work/research_elo_global.py
+          python3 -m unittest discover -s tests -v
+      - name: Download full release snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RESEARCH_DIR" "$RESULT_DIR"
+          gh release download outputs-data --repo "$GITHUB_REPOSITORY" --pattern outputs.tar.gz --pattern birth_dates.json.enc --dir "$RESEARCH_DIR"
+          tar -xzf "$RESEARCH_DIR/outputs.tar.gz" -C "$RESEARCH_DIR" outputs/tennos.db
+          test -s "$RESEARCH_DIR/outputs/tennos.db"
+      - name: Decrypt birth dates privately
+        env:
+          BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "${BIRTH_DATES_KEY:-}" ]; then
+            echo "::error::Exact-date secret unavailable."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -a -pass env:BIRTH_DATES_KEY -in "$RESEARCH_DIR/birth_dates.json.enc" -out "$RESEARCH_DIR/birth_dates.json"
+          test -s "$RESEARCH_DIR/birth_dates.json"
+      - name: Global LHS and adaptive TPE search
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 work/research_elo_global.py --db "$RESEARCH_DIR/outputs/tennos.db" --birth-dates "$RESEARCH_DIR/birth_dates.json" --out "$RESULT_DIR" --phase global --shard ${{ matrix.shard }}
+      - name: Delete private research inputs
+        if: always()
+        run: |
+          if [ -n "${RESEARCH_DIR:-}" ]; then rm -rf -- "$RESEARCH_DIR"; fi
+      - name: Publish aggregate search checkpoints only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elo-global-search-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/elo-global-results/search_global_${{ matrix.shard }}.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  fine-search:
+    needs: global-search
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize isolated paths
+        run: |
+          echo "RESEARCH_DIR=$RUNNER_TEMP/elo-global-private" >> "$GITHUB_ENV"
+          echo "RESULT_DIR=$RUNNER_TEMP/elo-global-results" >> "$GITHUB_ENV"
+      - name: Install pinned optimizer and validate code
+        run: |
+          python3 -m pip install --disable-pip-version-check optuna==4.5.0
+          python3 -m py_compile work/research_elo_exact.py work/research_elo_global.py
+          python3 -m unittest discover -s tests -v
+      - name: Download aggregate search artifacts only
+        uses: actions/download-artifact@v4
+        with:
+          pattern: elo-global-search-*
+          path: ${{ runner.temp }}/elo-global-inputs
+          merge-multiple: false
+      - name: Download full release snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RESEARCH_DIR" "$RESULT_DIR"
+          gh release download outputs-data --repo "$GITHUB_REPOSITORY" --pattern outputs.tar.gz --pattern birth_dates.json.enc --dir "$RESEARCH_DIR"
+          tar -xzf "$RESEARCH_DIR/outputs.tar.gz" -C "$RESEARCH_DIR" outputs/tennos.db
+          test -s "$RESEARCH_DIR/outputs/tennos.db"
+      - name: Decrypt birth dates privately
+        env:
+          BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "${BIRTH_DATES_KEY:-}" ]; then
+            echo "::error::Exact-date secret unavailable."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -a -pass env:BIRTH_DATES_KEY -in "$RESEARCH_DIR/birth_dates.json.enc" -out "$RESEARCH_DIR/birth_dates.json"
+          test -s "$RESEARCH_DIR/birth_dates.json"
+      - name: Multi-start joint local search
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 work/research_elo_global.py --db "$RESEARCH_DIR/outputs/tennos.db" --birth-dates "$RESEARCH_DIR/birth_dates.json" --out "$RESULT_DIR" --phase fine --shard ${{ matrix.shard }} --inputs "$RUNNER_TEMP/elo-global-inputs"
+      - name: Delete private research inputs
+        if: always()
+        run: |
+          if [ -n "${RESEARCH_DIR:-}" ]; then rm -rf -- "$RESEARCH_DIR"; fi
+      - name: Publish aggregate search checkpoints only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elo-fine-search-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/elo-global-results/search_fine_${{ matrix.shard }}.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  final-evaluation:
+    needs: [global-search, fine-search]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize isolated paths
+        run: |
+          echo "RESEARCH_DIR=$RUNNER_TEMP/elo-global-private" >> "$GITHUB_ENV"
+          echo "RESULT_DIR=$RUNNER_TEMP/elo-global-results" >> "$GITHUB_ENV"
+      - name: Install pinned optimizer and validate code
+        run: |
+          python3 -m pip install --disable-pip-version-check optuna==4.5.0
+          python3 -m py_compile work/research_elo_exact.py work/research_elo_global.py
+          python3 -m unittest discover -s tests -v
+      - name: Download aggregate search artifacts only
+        uses: actions/download-artifact@v4
+        with:
+          pattern: elo-*-search-*
+          path: ${{ runner.temp }}/elo-global-inputs
+          merge-multiple: false
+      - name: Download full release snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RESEARCH_DIR" "$RESULT_DIR"
+          gh release download outputs-data --repo "$GITHUB_REPOSITORY" --pattern outputs.tar.gz --pattern birth_dates.json.enc --dir "$RESEARCH_DIR"
+          tar -xzf "$RESEARCH_DIR/outputs.tar.gz" -C "$RESEARCH_DIR" outputs/tennos.db
+          test -s "$RESEARCH_DIR/outputs/tennos.db"
+      - name: Decrypt birth dates privately
+        env:
+          BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "${BIRTH_DATES_KEY:-}" ]; then
+            echo "::error::Exact-date secret unavailable."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -a -pass env:BIRTH_DATES_KEY -in "$RESEARCH_DIR/birth_dates.json.enc" -out "$RESEARCH_DIR/birth_dates.json"
+          test -s "$RESEARCH_DIR/birth_dates.json"
+      - name: Freeze winner and evaluate locked benchmark
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 work/research_elo_global.py --db "$RESEARCH_DIR/outputs/tennos.db" --birth-dates "$RESEARCH_DIR/birth_dates.json" --out "$RESULT_DIR" --phase final --inputs "$RUNNER_TEMP/elo-global-inputs"
+      - name: Delete private research inputs
+        if: always()
+        run: |
+          if [ -n "${RESEARCH_DIR:-}" ]; then rm -rf -- "$RESEARCH_DIR"; fi
+      - name: Publish aggregate evaluation only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elo-global-final
+          path: |
+            ${{ runner.temp }}/elo-global-results/global_final.csv
+            ${{ runner.temp }}/elo-global-results/global_segments.csv
+            ${{ runner.temp }}/elo-global-results/global_calibration.csv
+            ${{ runner.temp }}/elo-global-results/global_periods.csv
+            ${{ runner.temp }}/elo-global-results/global_bootstrap.csv
+            ${{ runner.temp }}/elo-global-results/selection_stability.csv
+            ${{ runner.temp }}/elo-global-results/all_candidates.csv
+            ${{ runner.temp }}/elo-global-results/global_summary.json
+          retention-days: 14
+          if-no-files-found: error
