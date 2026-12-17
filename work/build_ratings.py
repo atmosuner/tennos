@@ -74,6 +74,8 @@ from collections import Counter, defaultdict, deque
 from datetime import date
 from pathlib import Path
 
+import elo_confidence as ec
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = PROJECT_ROOT / "outputs" / "tennos.db"
@@ -350,7 +352,8 @@ CREATE TABLE player_ratings (
     adj_pct          INTEGER,
     adj_n            INTEGER,
     ag_wins          INTEGER,  -- completed wins/losses in age_group (rankings' category W-L)
-    ag_losses        INTEGER
+    ag_losses        INTEGER,
+    elo_conf         REAL      -- Elo confidence index 0-100 as of the build day (elo_confidence.py)
 );
 """
 
@@ -410,6 +413,7 @@ def main() -> int:
     peak: dict[int, float] = {}
     last_day: dict[int, int] = {}
     rd: dict[int, float] = {}
+    srd: dict[int, float] = {}  # shadow RD for the Elo confidence index only (elo_confidence.py)
     match_days: dict[int, list[int]] = defaultdict(list)
     history: list[tuple] = []
     games_played = Counter()
@@ -435,6 +439,7 @@ def main() -> int:
                 rating[pid] = START_RATING + (age_offset(age_at(b, day)) if b and day else 0.0)
                 peak[pid] = rating[pid]
                 rd[pid] = RD_START
+                srd[pid] = ec.SH_START
             elif day and pid in last_day:
                 dt = day - last_day[pid]
                 if b:
@@ -445,6 +450,7 @@ def main() -> int:
                     rating[pid] += (age_offset(age_at(b, day)) - age_offset(age_at(b, last_day[pid]))) \
                         * activity_factor(n_recent) * (1.0 + UP_GROWTH * up_share)
                 rd[pid] = min(RD_START, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * dt))
+                srd[pid] = ec.shadow_grow(srd[pid], dt)
             if day:
                 last_day[pid] = day
             played_up[pid].append(is_up)
@@ -463,6 +469,10 @@ def main() -> int:
         sw = match_score(1, share)
         rating[w], rd[w] = glicko_step(rw, rdw, rl, rdl, 1, sw, mult)
         rating[l], rd[l] = glicko_step(rl, rdl, rw, rdw, 0, 1.0 - sw, mult)
+        # confidence only: never feeds rating or rd
+        sdw, sdl = srd[w], srd[l]
+        srd[w] = ec.shadow_after(sdw, sdl, rw, rl, SCALE)
+        srd[l] = ec.shadow_after(sdl, sdw, rl, rw, SCALE)
         for pid in (w, l):
             games_played[pid] += 1
             if day:
@@ -523,6 +533,9 @@ def main() -> int:
                 "last_match_date": last_date.get(pid),
                 # uncertainty as of today: grows while idle, like before the next match
                 "rating_rd": round(min(RD_START, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * max(
+                    0, date.today().toordinal() - last_day.get(pid, date.today().toordinal())))), 1),
+                # Elo confidence index as of today (display only; elo_confidence.py)
+                "elo_conf": round(ec.score(ec.shadow_grow(srd[pid], max(
                     0, date.today().toordinal() - last_day.get(pid, date.today().toordinal())))), 1),
             }
         )
@@ -593,7 +606,7 @@ def main() -> int:
     cur.executemany(
         """INSERT INTO player_ratings VALUES
         (:player_id,:name,:birth_year,:age_group,:gender,:club_id,:club_name,:rating,:peak_rating,
-         :matches,:wins,:losses,:first_match_date,:last_match_date,:overall_rank,:gender_rank,:age_group_rank,:rating_rd,:adj_rating,:adj_pct,:adj_n,:ag_wins,:ag_losses)""",
+         :matches,:wins,:losses,:first_match_date,:last_match_date,:overall_rank,:gender_rank,:age_group_rank,:rating_rd,:adj_rating,:adj_pct,:adj_n,:ag_wins,:ag_losses,:elo_conf)""",
         records,
     )
     cur.executescript(

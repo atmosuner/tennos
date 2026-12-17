@@ -112,7 +112,8 @@ class BirthDatePrivacy(unittest.TestCase):
     first rating_before; the owner accepted it (Dec 2026)."""
 
     ALLOWED = {"build_ratings.py", "scrape_birth_dates.py", "refresh_current.py",
-               "backtest.py"}  # backtest: passes the path to build_ratings, prints log-loss only
+               "backtest.py",  # backtest: passes the path to build_ratings, prints log-loss only
+               "backtest_confidence.py"}  # same: passes it to build_ratings, prints aggregate metrics
 
     def test_only_formula_reads_birth_dates(self):
         for p in list(WORK.glob("*.py")) + list((WORK / "web").glob("*.js")) + [WORK / "web" / "index.html",

@@ -86,6 +86,39 @@
     return { key: 'yuksek', label: 'Yüksek güven', color: '#17704A' };
   }
 
+  // ---------- Elo confidence index (eci-1) ----------
+  // Score 0–100 is computed by build_ratings.py (work/elo_confidence.py, shadow RD) and
+  // stored as player_ratings.elo_conf as of the build day. Levels, provisional and reason
+  // codes are mirrored here (tests/test_mirrors.py). Display only: never feeds Elo or Analiz.
+  const ELO_CONF={VERSION:'eci-1',PROV:15,LIMITED:30,LONG_IDLE:180,RECENT:60,
+    LEVELS:[[90,'very_high','Çok yüksek'],[75,'high','Yüksek'],[60,'moderate','Orta'],[40,'low','Düşük'],[0,'very_low','Çok düşük']]};
+  const ELO_CONF_TEXT = {
+    very_high: 'Elo değeri yakın tarihli ve yeterli sayıda maçla destekleniyor.',
+    high: 'Elo değeri büyük ölçüde güvenilir; yeni maçlar onu az değiştirir.',
+    moderate: 'Elo kullanılabilir ama maç geçmişi ve belirsizlik nedeniyle temkinli okunmalı.',
+    low: 'Yakın tarihli maç kanıtı sınırlı; Elo yeni sonuçlarla belirgin değişebilir.',
+    very_low: 'Elo şu an zayıf bir tahmin; birkaç maçla çok değişebilir.',
+  };
+  // sc: elo_conf (0–100 or null); n: rated matches; idle: days since the last match
+  function eloConf(sc, n, idle) {
+    const C = ELO_CONF;
+    if (sc == null || isNaN(sc)) return { score: null, level: 'unavailable', label: 'Hesaplanamadı', provisional: true, reasons: ['NO_RATED_MATCHES'], text: 'Henüz reytingli maç yok.', version: C.VERSION };
+    const lv = C.LEVELS.find(l => sc >= l[0]);
+    n = n || 0;
+    const reasons = [];
+    if (n < C.PROV) reasons.push('PROVISIONAL_RATING');
+    else if (n < C.LIMITED) reasons.push('LIMITED_MATCH_HISTORY');
+    if (idle != null && idle > C.LONG_IDLE) reasons.push('LONG_INACTIVITY');
+    else if (idle != null && idle <= C.RECENT) reasons.push('RECENT_MATCH_EVIDENCE');
+    if (sc >= C.LEVELS[0][0]) reasons.push('RATING_WELL_ESTABLISHED');
+    else if (sc < C.LEVELS[3][0]) reasons.push('HIGH_RATING_UNCERTAINTY');
+    const why = [];
+    if (n < C.PROV) why.push(`henüz ${n} reytingli maç (geçici reyting, ${C.PROV} maçtan sonra oturur)`);
+    if (idle != null && idle > C.LONG_IDLE) why.push(`son maçtan bu yana ${idle} gün geçti`);
+    return { score: Math.round(sc), level: lv[1], label: lv[2], provisional: n < C.PROV, reasons, version: C.VERSION,
+      text: ELO_CONF_TEXT[lv[1]] + (why.length ? ' Neden: ' + why.join('; ') + '.' : '') };
+  }
+
   // ---------- games: elo_report rows joined with the match list ----------
   function tierOf(cat) {
     cat = cat || '';
@@ -294,7 +327,7 @@
 
   root.KxM = {
     intTR, decTR, sgn, pctTR, pctAbl, MON, MON_LONG, dayOf, dayToDate, dshort, dlong, versionDay, titleTR, initials,
-    conf, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
+    conf, ELO_CONF, eloConf, tierOf, setsOfScore, closeness, scoreTxt, stageTR, buildGames, ratingAt, windowStats, drift, form,
     tiebreaks, tbStats,
     monthlySeries, sinceVisit, klasmanRank, simNew, simDetail, nameFixMap, setNameFix, niceTicks, polyline,
     packFollows, unpackFollows,

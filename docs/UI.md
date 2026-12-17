@@ -119,6 +119,14 @@ Clicking opens a full-size overlay.
 İ-KORT profile → `wtn` (float, null when absent). Shown live under Klasman puanı in the score
 card as İ-KORT gives it (40 → 1, lower is better). It is not stored or scraped; no history yet.
 
+**Reyting güveni (Elo confidence index).** Under the Elo in the profile score card and the
+Elo raporu header: "Reyting güveni 82/100 · Yüksek[ · geçici]" (`eloConfHtml` in index.html,
+`KxM.eloConf` in metrics.js; model `ELO_CONFIDENCE.md`). The tooltip, focusable with
+`tabindex=0`, holds the definition, the level sentence and, as a diagnostic, the production
+"RD ±n". The visible ±RD next to the Elo was removed (one uncertainty number on the page). Not
+in rankings and never used for sorting. The Oyuncum "güven" chips (`metrics.js conf`) and
+Analiz confidence are separate concepts and unchanged.
+
 **Profile look (unslop pass, 2026-12-16).** Labels are sentence case (no uppercase tracked
 labels; scoped with `.pf-cards`, `.oy-field`, `#oyExtra th`, `#matches-card th`). The meta under
 the name stays as pills (owner choice). Accent colour is kept for
