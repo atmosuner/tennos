@@ -1843,6 +1843,7 @@ async function player(id){
           <div style="font-size:12px;font-weight:500;color:#9aa0aa">Klasman puanı</div>
           <div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:4px">yükleniyor…</div>
         </div>
+        <div id="wtn-score" class="ps-sect" style="border-top:1px solid var(--score-line);display:none"></div>
       </div>
     </div>
     <div class="cards pf-cards">
@@ -1936,6 +1937,12 @@ async function player(id){
     try{
       const ikd=await fetch(url).then(r=>r.json());
       if(ikd.photo) setProfilePhoto(ikd.photo);
+      // WTN from the İ-KORT profile (40 → 1, lower is better); shown as İ-KORT gives it
+      const we=document.getElementById('wtn-score');
+      if(we&&ikd.wtn!=null){we.style.display='';
+        we.innerHTML=`<div style="font-size:12px;font-weight:500;color:#9aa0aa" title="World Tennis Number: 40 başlangıç, 1 en iyi; düştükçe seviye yükselir. İ-KORT profilinden.">WTN</div>`+
+          `<div class="bigrating" style="margin-top:4px;font-size:34px">${ikd.wtn.toFixed(2).replace('.',',')}</div>`+
+          `<div style="font-family:var(--font-mono);font-size:12px;color:#9aa0aa;margin-top:6px">40 başlangıç · 1 en iyi</div>`;}
       if(ikd.error||ikd.klasmanPuan==null){el.innerHTML=lbl+`<div style="margin-top:6px">${peakStr}${link}</div>`;return;}
       const pk=peakKlasmanPuan!=null?Math.max(peakKlasmanPuan,ikd.klasmanPuan):null;
       el.innerHTML=lbl+

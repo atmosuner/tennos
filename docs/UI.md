@@ -115,6 +115,10 @@ falling back to `(FERDI)`.
 loaded with `referrerpolicy=no-referrer` because ikort returns 403 for foreign referers.
 Clicking opens a full-size overlay.
 
+**WTN.** The same `/ikort/{id}` call (worker and `serve.py`) parses "WTN Puanı" from the
+İ-KORT profile → `wtn` (float, null when absent). Shown live under Klasman puanı in the score
+card as İ-KORT gives it (40 → 1, lower is better). It is not stored or scraped; no history yet.
+
 **Profile look (unslop pass, 2026-12-16).** Labels are sentence case (no uppercase tracked
 labels; scoped with `.pf-cards`, `.oy-field`, `#oyExtra th`, `#matches-card th`). The meta under
 the name stays as pills (owner choice). Accent colour is kept for
