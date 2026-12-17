@@ -21,13 +21,13 @@ jobs:
     if: github.ref == 'refs/heads/research/elo-backtest'
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    env:
-      RESEARCH_DIR: ${{ runner.temp }}/elo-research-private
     steps:
       - name: Checkout research revision
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Set private runner paths
+        run: echo "RESEARCH_DIR=$RUNNER_TEMP/elo-research-private" >> "$GITHUB_ENV"
       - name: Validate research code and production invariants
         run: |
           python3 -m py_compile work/research_elo_exact.py
