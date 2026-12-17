@@ -1,0 +1,93 @@
+name: Club intelligence - final adaptive metrics and confidence
+
+on:
+  push:
+    branches: ['research/club-intelligence']
+    paths:
+      - 'work/research_club_confidence.py'
+      - '.github/workflows/club-confidence.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: club-confidence
+  cancel-in-progress: false
+
+jobs:
+  club_confidence:
+    if: github.ref == 'refs/heads/research/club-intelligence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Initialize isolated paths
+        run: |
+          echo "RESEARCH_DIR=$RUNNER_TEMP/club-confidence-private" >> "$GITHUB_ENV"
+          echo "RESULT_DIR=$RUNNER_TEMP/club-confidence-results" >> "$GITHUB_ENV"
+      - name: Install research dependencies and verify source
+        run: |
+          python -m pip install --disable-pip-version-check numpy==2.2.6 scipy==1.15.3
+          python -m py_compile work/research_elo_exact.py work/research_club_confidence.py
+          python -m unittest discover -s tests -v
+      - name: Download full release snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RESEARCH_DIR" "$RESULT_DIR"
+          gh release download outputs-data --repo "$GITHUB_REPOSITORY" --pattern outputs.tar.gz --pattern birth_dates.json.enc --dir "$RESEARCH_DIR"
+          tar -xzf "$RESEARCH_DIR/outputs.tar.gz" -C "$RESEARCH_DIR" outputs/tennos.db outputs/players.json outputs/club_abbrev_map.json
+          test -s "$RESEARCH_DIR/outputs/tennos.db"
+      - name: Decrypt exact dates privately
+        env:
+          BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "${BIRTH_DATES_KEY:-}" ]; then
+            echo "::error::Exact-date secret unavailable."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -a -pass env:BIRTH_DATES_KEY -in "$RESEARCH_DIR/birth_dates.json.enc" -out "$RESEARCH_DIR/birth_dates.json"
+          test -s "$RESEARCH_DIR/birth_dates.json"
+      - name: Replay frozen Adaptive Elo and recompute club evidence and metrics
+        run: |
+          set -euo pipefail
+          umask 077
+          python work/research_club_confidence.py --root "$RESEARCH_DIR/outputs" --birth-dates "$RESEARCH_DIR/birth_dates.json" --out "$RESULT_DIR"
+      - name: Delete private research inputs
+        if: always()
+        run: |
+          if [ -n "${RESEARCH_DIR:-}" ]; then rm -rf -- "$RESEARCH_DIR"; fi
+      - name: Publish aggregate research results only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: club-confidence-aggregate
+          path: |
+            ${{ runner.temp }}/club-confidence-results/club_confidence_summary.json
+            ${{ runner.temp }}/club-confidence-results/activity_evidence_validation.csv
+            ${{ runner.temp }}/club-confidence-results/activity_evidence_segments.csv
+            ${{ runner.temp }}/club-confidence-results/player_evidence_calibration.csv
+            ${{ runner.temp }}/club-confidence-results/club_strength_v2_sensitivity.csv
+            ${{ runner.temp }}/club-confidence-results/club_activity_profile.csv
+            ${{ runner.temp }}/club-confidence-results/club_strength_confidence.csv
+            ${{ runner.temp }}/club-confidence-results/club_strength_segments_adaptive.csv
+            ${{ runner.temp }}/club-confidence-results/club_development_activity_sensitivity.csv
+            ${{ runner.temp }}/club-confidence-results/club_development_summary.json
+            ${{ runner.temp }}/club-confidence-results/development_model_validation.csv
+            ${{ runner.temp }}/club-confidence-results/club_development_residuals.csv
+            ${{ runner.temp }}/club-confidence-results/club_development_segments.csv
+            ${{ runner.temp }}/club-confidence-results/development_affiliation_coverage.csv
+            ${{ runner.temp }}/club-confidence-results/development_calibration.csv
+            ${{ runner.temp }}/club-confidence-results/club_development_confidence.csv
+          retention-days: 14
+          if-no-files-found: error
