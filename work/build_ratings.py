@@ -404,16 +404,30 @@ def main() -> int:
     parser.add_argument("--top", type=int, default=20, help="How many to print.")
     args = parser.parse_args()
 
-    return rebuild(args.db, COMBINED, top=args.top, as_of=date.today().toordinal())
+    source = args.db.resolve().parent
+    include_clubs = args.db.resolve() == DB_PATH.resolve() or (source / "players.json").exists()
+    return rebuild(args.db, COMBINED, top=args.top, as_of=date.today().toordinal(),
+                   club_source=source if include_clubs else None)
 
 
-def rebuild(db, model, *, top=0, as_of=None, observe=None):
+def rebuild(db, model, *, top=0, as_of=None, observe=None, club_source=None):
     """Research variants may run only on a private copy."""
     if model != COMBINED and Path(db).resolve() == DB_PATH.resolve():
         raise ValueError("shadow replay requires a private copy")
     conn = sqlite3.connect(db)
     try:
-        return _replay(conn, model, top, as_of, observe)
+        if club_source is None:
+            return _replay(conn, model, top, as_of, observe)
+        if model != COMBINED or observe is not None:
+            raise ValueError("club strength requires the Combined Elo build")
+        import club_intelligence as ci
+        records = defaultdict(ci.Record)
+        def collect(pid, *args):
+            records[pid].observe(*args)
+        result = _replay(conn, model, top, as_of, collect)
+        with conn:
+            ci.persist(conn, records, as_of or date.today().toordinal(), club_source)
+        return result
     finally:
         conn.close()
 
@@ -670,6 +684,7 @@ def _replay(conn, model, top, as_of, observe):
         cat_counter[(g, rec["age_group"])] += 1
         rec["age_group_rank"] = cat_counter[(g, rec["age_group"])]
 
+    cur.execute("DROP TABLE IF EXISTS club_strength")
     cur.execute("DROP TABLE IF EXISTS rating_model")
     cur.executescript(SCHEMA)
     cur.executemany(

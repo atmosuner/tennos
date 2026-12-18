@@ -14,6 +14,7 @@ Endpoints:
                                          t = also cut at that tournament's first match (eleme starts
                                          days before ikort's start date)
     GET /api/cat_stats?ag=12&g=Erkek       Elo spread of a category's ranked players (profile gauge)
+    GET /api/club_strength               Kulüp Gücü payload (club_strength, Combined Elo build)
     GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
     GET /api/age_bench?g=Erkek&y=2026      Elo raporu: today's 20 best 14-year-olds' Elo at calendar ages 8–14
 Everything else is served from work/web/ (index.html is the SPA).
@@ -481,6 +482,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_matchup(conn, q))
             elif path == "/api/age_bench":
                 self.send_json(self.api_age_bench(conn, q))
+            elif path == "/api/club_strength":
+                self.send_json(self.api_club_strength(conn))
             elif path == "/api/field_strength":
                 self.send_json(self.api_field_strength(conn, q))
             elif path == "/api/cat_stats":
@@ -1317,6 +1320,12 @@ class Handler(BaseHTTPRequestHandler):
             ages.append({"age": a, "n": n, "min": js_round(v[0]), "p25": js_round(qt(.25)), "median": js_round(med),
                          "p75": js_round(qt(.75)), "max": js_round(v[-1])})
         return {"cohort": by, "gender": g, "n": len(ids), "ages": ages}
+
+    def api_club_strength(self, conn):
+        """/api/club_strength — the published club aggregates; = ep.club_strength in index.html."""
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='club_strength'").fetchone():
+            return {"clubs": []}
+        return json.loads(conn.execute("SELECT payload FROM club_strength WHERE id=1").fetchone()[0])
 
     def api_field_strength(self, conn, q):
         """/api/field_strength?ag=12&g=Erkek — Analiz 'saha gücü' baseline: for each singles

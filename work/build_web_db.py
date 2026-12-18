@@ -43,7 +43,7 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 DST_FULL = WEB_DIR / "tennos-web-detail.db"
 DST_CORE = WEB_DIR / "tennos-web.db"
 
-CORE_TABLES = ("clubs", "players", "tournaments", "player_ratings", "rating_model", "web_precomputed")
+CORE_TABLES = ("clubs", "players", "tournaments", "player_ratings", "rating_model", "club_strength", "web_precomputed")
 DETAIL_ONLY_TABLES = ("matches", "klasman_puan", "player_rating_history")
 
 DATA_VERSION = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
@@ -267,6 +267,9 @@ def compute_field_strength(conn: sqlite3.Connection) -> dict:
 
 def write_web_precomputed(conn: sqlite3.Connection) -> None:
     model = json.loads(conn.execute("SELECT payload FROM rating_model WHERE id=1").fetchone()[0])
+    strength = json.loads(conn.execute("SELECT payload FROM club_strength WHERE id=1").fetchone()[0])
+    if not strength["clubs"] or any(strength[k] != model[k] for k in ("ratingModelVersion", "asOf")):
+        raise ValueError("club strength and ratings must come from the same build")
     stats = compute_stats(conn)
     insights = compute_home_insights(conn)
     cur = conn.cursor()

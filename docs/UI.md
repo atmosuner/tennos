@@ -11,7 +11,7 @@ Vanilla JS single-page app with hash routing. `const api=p=>window.dbApi(p)` is 
 Keep both in sync.
 
 **serve.py details.** Endpoints: stats, home, rankings, player, h2h, common, players,
-tournaments, tournament, clubs, club, club_opponents, club_vs_club, search, matchup,
+tournaments, tournament, clubs, club, club_strength, club_opponents, club_vs_club, search, matchup,
 field_strength, cat_stats, elo_report, ikort. It opens the DB read-only on port 8001.
 `send_file` sets MIME types from a small map (`.html/.js/.css/.svg/.png/.json`); anything
 else is served as octet-stream.
@@ -192,6 +192,18 @@ far). Drawn at the box's width so labels stay readable on phones. Ages up to max
 with 5+ of the 20. Data: dbcore `age_bench?g=&y=` (y from the client, so D1 runs no MAX()
 scan), mirrored by serve.py `/api/age_bench`. Ratings are model Elo at the time, not aged.
 The legend is a bullet list ending with the gap to the median this year and last year.
+
+## Kulüp Gücü (`clubstrength.js`, `#/clubs/strength`)
+
+- Kulüpler has two tabs: Kulüp dizini (`#/clubs`) and Kulüp gücü (`#/clubs/strength`).
+- `/club_strength` returns the `club_strength` payload from the core DB; the browser filters
+  (şehir, yaş/cinsiyet/deneyim grubu, kompakt kadro), sorts and pages it (30 per page).
+  Group filters drop the rank, active and confidence sorts.
+- 2–4 clubs can be compared at `#/clubs/strength/compare?ids=`.
+- The club profile shows the same card above the roster when the club has a published
+  aggregate, nothing otherwise.
+- Kulüpler only: the home page, player profiles, Analiz and predictions never read it
+  (`tests/test_club_strength_ui.py`).
 
 ## Compare — "Karşılaştırma analizi" (`cmpAnalysisHtml`)
 

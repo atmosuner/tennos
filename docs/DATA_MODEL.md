@@ -80,7 +80,13 @@ The D1 `meta.version` data version is written last.
 ## Web DBs (`work/build_web_db.py`)
 
 **Core: `tennos-web.db.gz`** (~2 MB gz).
-- Tables: clubs, players, tournaments, player_ratings, rating_model, `web_precomputed`.
+- Tables: clubs, players, tournaments, player_ratings, rating_model, club_strength, `web_precomputed`.
+- `club_strength` is one row (`id=1`, JSON `payload`) written by `build_ratings.py` from the
+  same Combined Elo replay (`club_intelligence.persist`, inputs `outputs/players.json` and
+  `outputs/club_abbrev_map.json`). It holds only club aggregates already suppressed in
+  `club_intelligence.py`: a score needs 5 eligible players, a rank 10. No player rows.
+  `build_web_db.py` refuses a payload whose `ratingModelVersion`/`asOf` differ from
+  `rating_model`. It is not synced to D1.
 - `web_precomputed` keys: stats, homeInsights, facets, fieldStrength, meta (`meta.version` =
   data version).
 - Loaded eagerly by `bootDB`.

@@ -20,6 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="clubstrength.css?v=2026-12-18-clubs1" rel="stylesheet">
 <script>(function(){try{var t=localStorage.getItem('tennos-theme')||'light';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}try{var p=localStorage.getItem('tennos-palette')||'clay';document.documentElement.setAttribute('data-palette',p);}catch(e){document.documentElement.setAttribute('data-palette','clay');}})();</script>
 <style>
   :root{
@@ -804,6 +805,7 @@ syncPalBtns();
 <script src="dbcore.js?v=2026-12-18-combined1"></script>
 <script src="metrics.js?v=2026-12-17d"></script>
 <script src="oyuncum.js?v=2026-12-18-combined1"></script>
+<script src="clubstrength.js?v=2026-12-18-clubs1"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -811,7 +813,7 @@ syncPalBtns();
   let DB=null, SQL=null, detailPromise=null;
   // Cache-bust on schema change: bump DB_SCHEMA_VER whenever the web DB columns/tables
   // change, so returning visitors re-download instead of running new SQL on an old DB.
-  const DB_SCHEMA_VER='2026-12-18-combined1';
+  const DB_SCHEMA_VER='2026-12-18-clubs1';
   // build_web_db.py strips non-PK indexes from both shipped .db files to cut download
   // size (~35% smaller); rebuild them here so query performance matches the source DB.
   // Keep these lists in sync with build_web_db.py's index drop.
@@ -1023,6 +1025,10 @@ syncPalBtns();
       const med=n%2?v[n>>1]:(v[n/2-1]+v[n/2])/2;
       return {n,min:Math.round(v[0]),median:Math.round(med),top10:Math.round(v[Math.max(0,n-10)]),max:Math.round(v[n-1])};
     },
+    club_strength(){
+      if(!one("SELECT 1 FROM sqlite_master WHERE name='club_strength'")) return {clubs:[]};
+      return JSON.parse(one('SELECT payload FROM club_strength WHERE id=1').payload);
+    },
     field_strength(q){
       const all=JSON.parse((one('SELECT json FROM web_precomputed WHERE key=?',['fieldStrength'])||{json:'{}'}).json);
       return {top16:all[(+(q.ag||0))+'|'+(q.g||'')]||[]};
@@ -1069,6 +1075,7 @@ syncPalBtns();
     if(r==='clubs') return ep.clubs(q);
     if(r==='club') return ep.club(parts[1]);
     if(r==='search') return ep.search(q);
+    if(r==='club_strength') return ep.club_strength();
     if(r==='field_strength') return ep.field_strength(q);
     if(r==='cat_stats') return ep.cat_stats(q);
     return {error:'not found'};
@@ -2279,7 +2286,7 @@ async function clubs(params){
   params=params||{};
   let sort=params.sort||'players', city=params.city||'', term=params.q||'';
   let page=Math.max(1,+params.page||1);
-  app().innerHTML=`<div style="font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:4px">KULÜP DİZİNİ</div>
+  app().innerHTML=`${KxClubStrength.tabs('dir')}
     <h1 style="margin:0 0 16px">Kulüpler</h1>
     <div class="filters">
       <input id="cq" value="${esc(term)}" placeholder="kulüp ara…" style="background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:10px 14px;border-radius:10px;font-size:15px;flex:1;min-width:160px">
@@ -2418,9 +2425,12 @@ async function clubDetail(id){
       <a href="#/compare-clubs?a=${c.club_id}&an=${encodeURIComponent(c.name)}" class="btn">Kulüp Karşılaştır →</a>
     </div>
     <p class="muted" style="margin:0 0 14px;font-size:13px">Aşağıdaki kadro son 6 ayda aktif oyuncuları gösterir: <strong style="color:var(--txt2)">${activeCount}</strong> / ${c.player_count} oyuncu.</p>
+    <div id="clubStrength"></div>
     ${sections||'<p class="muted">Son 6 ayda aktif oyuncu bulunamadı.</p>'}
     ${tourSection}
   `;
+  const hash=location.hash, strength=await KxClubStrength.card(c.club_id,api);
+  if(location.hash===hash&&$('#clubStrength')) $('#clubStrength').innerHTML=strength;
 }
 
 // club_id filtered rankings reuse
@@ -4028,6 +4038,7 @@ async function route(){
     if(parts[0]==='players') return players_dir(parseQ(query));
     if(parts[0]==='tournaments') return parts[1]==='2027'?calendar27(parseQ(query)):tournaments(parseQ(query));
     if(parts[0]==='tournament') return tournament(parts[1]);
+    if(parts[0]==='clubs'&&parts[1]==='strength') return parts[2]==='compare'?KxClubStrength.compare(parseQ(query),api,app()):KxClubStrength.list(parseQ(query),api,app());
     if(parts[0]==='clubs') return clubs(parseQ(query));
     if(parts[0]==='club') return clubDetail(parts[1]);
     app().innerHTML='<p class="muted">Sayfa yok.</p>';

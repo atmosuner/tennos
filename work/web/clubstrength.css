@@ -1,0 +1,41 @@
+/* Kulüp Gücü (clubstrength.js). Ported from the feature branch intelligence.css. */
+.ki{font-size:15px;line-height:1.55;overflow-wrap:anywhere;color:var(--txt2);margin-bottom:18px}
+.ki h2,.ki h3{line-height:1.25;margin:0 0 8px}
+.ki h3{margin-top:22px}
+.ki-note,.ki-row>div:not(:first-of-type),.ki-grid>div{font-size:13px;color:var(--dim)}
+.ki p{margin:6px 0 12px}
+.ki-grid,.ki-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;margin:16px 0}
+.ki-compare{grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr))}
+.ki-compare article{min-width:0}
+.ki-grid>div{padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.ki strong,.ki-row b{display:block;color:var(--txt);font-size:20px;font-variant-numeric:tabular-nums}
+.ki summary,.ki-actions,.ki-row label{display:flex;align-items:center;gap:10px;min-height:44px}
+.ki summary,.ki button,.ki label{cursor:pointer;font-weight:600}
+.ki summary::before{content:'+';color:var(--accent-ink)}
+.ki details[open]>summary::before{content:'−'}
+.ki details,.ki-row{border-top:1px solid var(--line)}
+.ki select,.ki button{display:block;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;font:inherit}
+.ki select{margin-top:6px;width:100%}
+.ki button:disabled{opacity:.65;cursor:default}
+.ki-actions{flex-wrap:wrap;justify-content:space-between;margin:12px 0}
+.ki-row{display:grid;grid-template-columns:70px minmax(140px,2fr) repeat(3,minmax(75px,1fr)) minmax(124px,1fr);align-items:center;gap:10px;padding:16px 0}
+.ki-row a{font-weight:700}
+.ki-row b{font-size:17px}
+.ki-row p{margin:0}
+.ki input{width:20px;height:20px;accent-color:var(--accent-ink)}
+.ki :focus-visible{outline:3px solid var(--accent-ink);outline-offset:3px}
+@media(max-width:1050px){
+  .ki-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ki-row>div:first-of-type{grid-column:2/-1}
+}
+@media(max-width:580px){
+  .ki-row,.ki-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ki-row label{grid-column:1/-1}
+  .ki-row>div:first-of-type{grid-column:1/-1}
+  .ki select{font-size:16px;padding:8px 4px}
+  .ki h1{font-size:28px}
+}
+.ki-tabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
+.ki-tabs a{padding:8px 14px;border:1px solid var(--line);border-radius:10px;color:var(--dim);text-decoration:none;font-weight:600;font-size:14px;min-height:20px}
+.ki-tabs a[aria-current=page]{color:var(--txt);background:var(--panel);border-color:var(--accent-ink)}
+.ki-tabs a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:3px}
