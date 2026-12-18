@@ -16,6 +16,7 @@ Endpoints:
     GET /api/cat_stats?ag=12&g=Erkek       Elo spread of a category's ranked players (profile gauge)
     GET /api/club_strength               Kulüp Gücü payload (club_strength, Combined Elo build)
     GET /api/field_strength?ag=12&g=Erkek  top-16 mean rating of each tournament field, last 365 days
+    GET /api/peer_map?ag=12&g=Erkek        Elo raporu quadrant/distribution: [pid, pct, 6m change, 12m matches, Elo]
     GET /api/age_bench?g=Erkek&y=2026      Elo raporu: today's 20 best 14-year-olds' Elo at calendar ages 8–14
 Everything else is served from work/web/ (index.html is the SPA).
 """
@@ -484,6 +485,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_club_vs_club(conn, q))
             elif path == "/api/matchup":
                 self.send_json(self.api_matchup(conn, q))
+            elif path == "/api/peer_map":
+                import build_web_db as bw  # = web_precomputed 'peerMap', computed live here
+                pm = bw.compute_peer_map(conn)
+                self.send_json({"points": pm.get(f"{int(q.get('ag') or 0)}|{q.get('g') or ''}", [])})
             elif path == "/api/age_bench":
                 self.send_json(self.api_age_bench(conn, q))
             elif path == "/api/club_strength":

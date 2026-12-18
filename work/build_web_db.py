@@ -268,6 +268,45 @@ def compute_field_strength(conn: sqlite3.Connection) -> dict:
     return out
 
 
+def compute_peer_map(conn: sqlite3.Connection, today: date | None = None) -> dict:
+    """Elo raporu "Güç × ivme" quadrant and Elo distribution, per rated age group|gender:
+    every player active in the last 365 days with >= 5 completed rated matches there and an
+    age-peer percentile. Point = [player_id, adj_pct, 6-month Elo change, completed matches
+    in 12 months, Elo]. 6-month change = adj_rating minus the last rating_after before the
+    cut (or the first rating_before inside it). Uses only values the site already shows
+    (no birth dates). Mirrored live by serve.py /api/peer_map."""
+    from datetime import timedelta
+    today = today or date.today()
+    c12 = (today - timedelta(days=365)).strftime("%Y%m%d")
+    c6 = (today - timedelta(days=182)).strftime("%Y%m%d")
+    dk = "substr({0},7,4)||substr({0},4,2)||substr({0},1,2)"
+    players = conn.execute(
+        f"""SELECT player_id, age_group, gender, adj_pct, adj_rating FROM player_ratings
+            WHERE age_group IS NOT NULL AND gender IS NOT NULL AND gender<>'' AND adj_pct IS NOT NULL
+              AND adj_rating IS NOT NULL AND {dk.format('last_match_date')} >= ?""", (c12,)).fetchall()
+    info = {r[0]: r for r in players}
+    start: dict = {}
+    n12: dict = {}
+    for pid, d, rb, ra, comp in conn.execute(
+            f"""SELECT player_id, {dk.format('match_date')}, rating_before, rating_after, completed
+                FROM player_rating_history WHERE player_id IN (SELECT value FROM json_each(?))
+                ORDER BY player_id, rowid""", (json.dumps(list(info)),)):
+        if d < c6:
+            start[pid] = ra
+        elif pid not in start:
+            start[pid] = rb
+        if d >= c12 and comp:
+            n12[pid] = n12.get(pid, 0) + 1
+    out: dict = {}
+    for pid, (_, ag, g, pct, elo) in sorted(info.items()):
+        n = n12.get(pid, 0)
+        if n < 5 or pid not in start:
+            continue
+        out.setdefault(f"{ag}|{g}", []).append(
+            [pid, pct, math.floor(elo - start[pid] + 0.5), n, math.floor(elo + 0.5)])
+    return out
+
+
 def write_web_precomputed(conn: sqlite3.Connection) -> None:
     model = json.loads(conn.execute("SELECT payload FROM rating_model WHERE id=1").fetchone()[0])
     strength = json.loads(conn.execute("SELECT payload FROM club_strength WHERE id=1").fetchone()[0])
@@ -283,6 +322,7 @@ def write_web_precomputed(conn: sqlite3.Connection) -> None:
         [("stats", json.dumps(stats)), ("homeInsights", json.dumps(insights)),
          ("facets", json.dumps(compute_facets(conn))),
          ("fieldStrength", json.dumps(compute_field_strength(sqlite3.connect(f"file:{SRC}?mode=ro", uri=True)))),  # source db: has the indexes this join needs
+         ("peerMap", json.dumps(compute_peer_map(sqlite3.connect(f"file:{SRC}?mode=ro", uri=True)), separators=(",", ":"))),
          # data version: the browser sends it to the D1 worker (?v=) so cached /db/* answers
          # turn over with each refresh; sync_d1.py writes the same value into D1's meta table
          ("meta", json.dumps({"version": DATA_VERSION, "ratingModelVersion": model["ratingModelVersion"],

@@ -87,7 +87,7 @@ The D1 `meta.version` data version is written last.
   `club_intelligence.py`: a score needs 5 eligible players, a rank 10. No player rows.
   `build_web_db.py` refuses a payload whose `ratingModelVersion`/`asOf` differ from
   `rating_model`. It is not synced to D1.
-- `web_precomputed` keys: stats, homeInsights, facets, fieldStrength, meta (`meta.version` =
+- `web_precomputed` keys: stats, homeInsights, facets, fieldStrength, peerMap (Elo raporu quadrant: per `age_group|gender`, `[player_id, adj_pct, 6-month Elo change, completed matches in 12 months, Elo]` for players active in 365 days with ≥5 completed matches and a percentile; no birth dates), meta (`meta.version` =
   data version).
 - `stats` (home cards, rebuilt every refresh): `players` (all), `ratedPlayers` (card
   "Reytingli Oyuncu"), `activeRatedPlayers` (rated, a match in the last 6 months), `scored`
