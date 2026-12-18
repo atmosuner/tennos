@@ -1777,13 +1777,14 @@ async function player(id){
 
   // --- Chart 1: Son Form Bandı (last 30 matches, all types) ---
   const recentForForm=allMatches.slice(0,30).reverse();
-  const formBand=recentForForm.map(m=>{
-    const rt=m.resultType;
+  // Oldest on the left, newest on the right (outlined); the caption under the band says so.
+  const formBand=recentForForm.map((m,i)=>{
+    const rt=m.resultType, newest=i===recentForForm.length-1;
     const wo=rt==='walkover', ret=rt==='retirement';
     const bg=m.won?'color-mix(in srgb,var(--win) 82%,var(--panel))':'color-mix(in srgb,var(--loss) 78%,var(--panel))';
     const opacity=wo?'0.3':ret?'0.5':'1';
-    const title=`${esc(m.opponentName||'')} · ${esc(m.date||'')}${wo?' (W.O.)':ret?' (Ret.)':''}`;
-    return `<span title="${title}" style="border-radius:3px;background:${bg};opacity:${opacity};display:block;cursor:default"></span>`;
+    const title=`${esc(m.opponentName||'')} · ${esc(m.date||'')}${wo?' (W.O.)':ret?' (Ret.)':''}${newest?' · en yeni maç':''}`;
+    return `<span title="${title}" style="border-radius:3px;background:${bg};opacity:${opacity};display:block;cursor:default${newest?';box-shadow:inset 0 0 0 2px var(--txt)':''}"></span>`;
   }).join('');
 
   // --- Sezonlar: one row per year (matches, win %, age groups, year-end Elo and change) ---
@@ -1955,7 +1956,8 @@ async function player(id){
     </div>
     <div class="card" style="padding:20px 22px;margin-bottom:14px">
       <h2 style="margin:0 0 12px">Son form bandı <span class="muted" style="font-size:13px;font-weight:400">son 30 maç</span></h2>
-      ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:2px;height:28px;overflow:hidden">${formBand}</div>`:'<p class="muted">veri yok</p>'}
+      ${formBand?`<div style="display:grid;grid-template-columns:repeat(${recentForForm.length},minmax(0,1fr));gap:2px;height:28px;overflow:hidden">${formBand}</div>
+      ${formAxis(recentForForm)}`:'<p class="muted">veri yok</p>'}
     </div>
     <div id="oyExtra"></div>
     <div class="card" style="padding:0;margin-bottom:14px">
@@ -3016,9 +3018,12 @@ function cmpLeadBand(aVal,bVal,evenVal,anm,bnm){
       <span style="color:#3b82f6;font-weight:700">${anm} ▸ ${a}</span><span>başa baş ${e}</span><span style="color:#f97316;font-weight:700">${b} ◂ ${bnm}</span>
     </div>
   </div>`;}
+// Caption under a form band: oldest match date on the left, newest on the right.
+function formAxis(ms){if(!ms.length)return'';
+  return `<div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums"><span>← eski · ${esc(ms[0].date||'')}</span><span>${esc(ms[ms.length-1].date||'')} · en yeni →</span></div>`;}
 function cmpFormBand(d,n){const ms=(d.recentMatches||[]).slice(0,n||12).reverse();if(!ms.length)return'<span class="muted tag">—</span>';
-  return `<div style="display:flex;gap:3px">${ms.map(m=>{const wo=m.resultType==='walkover',ret=m.resultType==='retirement';
-    return `<span title="${esc(m.opponentName||'')} · ${esc(m.date||'')}" style="flex:1;height:18px;border-radius:3px;background:${m.won?'var(--win)':'var(--loss)'};opacity:${wo?.3:ret?.5:1}"></span>`;}).join('')}</div>`;}
+  return `<div style="display:flex;gap:3px">${ms.map((m,i)=>{const wo=m.resultType==='walkover',ret=m.resultType==='retirement',newest=i===ms.length-1;
+    return `<span title="${esc(m.opponentName||'')} · ${esc(m.date||'')}${newest?' · en yeni maç':''}" style="flex:1;height:18px;border-radius:3px;background:${m.won?'var(--win)':'var(--loss)'};opacity:${wo?.3:ret?.5:1}${newest?';box-shadow:inset 0 0 0 2px var(--txt)':''}"></span>`;}).join('')}</div>${formAxis(ms)}`;}
 function cmpHasKlasman(da,db){return (da.klasmanHistory&&da.klasmanHistory.length)||(db.klasmanHistory&&db.klasmanHistory.length);}
 function cmpKlasSeries(d){const h=d.klasmanHistory||[];const by={};const rank={KLASMAN_14:2,KLASMAN_12:1};
   for(const r of h){const k=r.year*100+r.week,rk=rank[r.type]||0;if(!(k in by)||rk>by[k].rk)by[k]={x:k,y:r.puan,rk};}
