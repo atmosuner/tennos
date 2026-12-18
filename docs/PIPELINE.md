@@ -50,7 +50,8 @@ python3 work/refresh_current.py --no-ssl-verify   # local; CI runs it without fl
 ```
 
 **Flags:** `--dry-run` (print plan, no writes), `--no-rebuild` (scrape only), `--no-gzip`,
-`--no-ssl-verify` (needed behind corporate SSL inspection).
+`--no-ssl-verify` (needed behind corporate SSL inspection; the directory step does not take it),
+`--no-directory` (skip the directory step; CI runs it as its own budgeted step).
 
 **Source union.** Two sets are scraped:
 1. ikort's "güncel" tab right now (new + ongoing).
@@ -60,7 +61,12 @@ python3 work/refresh_current.py --no-ssl-verify   # local; CI runs it without fl
 **Filters.** 8–14 yaş only (checks `turnuvaAdi`). Doubles, takım and 15+ yaş are dropped.
 
 **Steps.** Re-scrape tournaments, then:
-- `build_db`
+- directory: `refresh_directory.py` stages and validates `clubs.json`, `players.json` and
+  `club_abbrev_map.json`, then installs them (below). Locally inside `refresh_current.py`,
+  in CI as the step before it. A failure keeps the previous three files.
+- `resolve_clubs` for newly tagged players (incremental, non-fatal; updates
+  `player_club_overrides.json` and adds discovered clubs to `clubs.json`)
+- `build_db` (keeps the club of already-stored match rows when the directory changes)
 - `scrape_birth_dates --limit 200` (only if the decrypted file exists)
 - missing *completed* weeks of klasman puanı (public page, no login; the current week isn't
   published yet) and `scrape_klasman_profiles`
@@ -68,13 +74,28 @@ python3 work/refresh_current.py --no-ssl-verify   # local; CI runs it without fl
 - `build_web_db`
 - gzip
 
-A valid tournament list with no current events or no eligible events still
-runs the ratings, web build and gzip steps against the existing database.
+A valid tournament list with no current events or no eligible events skips only the
+detail scrape; the directory, club lookup, `build_db`, klasman, ratings, web build and gzip
+steps still run.
 An empty parse fails. The web build keeps indexes through the expensive
 joins and strips them before shipping. A refresh updates projection and
 confidence even when the last recorded match date stays the same.
 
 The workflow around it (backup, check, D1, commit, Pages, upload) is in `DEPLOYMENT.md`.
+
+### Directory step (`work/refresh_directory.py`)
+
+- Every day: the public club list (merged by club id, nonempty fields win, old clubs kept),
+  the youngest birth-year cohort plus one rotating older year, and up to 60 new or oldest
+  "(ABBREV)" tags. Sunday: all nine birth years (current year −15 … −7) and every tag.
+  Budget 540 s, Sunday 2,220 s (CI also caps it against the 60-minute job).
+- Nothing is installed unless it validates: no looped or short pages, a cohort keeps ≥95% of
+  its size and ≥90% id overlap, the club list ≥90% of the public subset, no lost keys or
+  changed birth years, ≥90% of linked players and ≥80% of unique tags. Players missing from
+  the public list stay, marked `directoryMissing`. Years outside the sweep are kept.
+- A fetch failure or timeout keeps all three previous files and warns. In CI a failed
+  install blocks the archive upload.
+- It reads public lists only: no player profiles, no overrides (`resolve_clubs` does those).
 
 ## Matches only in files (consolation draws)
 

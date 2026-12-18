@@ -134,7 +134,7 @@ def distinct_abbreviations(details_dir: Path) -> dict[str, int]:
     for path in sorted(details_dir.glob("*.json")):
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
+        except (ValueError, OSError):  # also skips non-UTF-8 "._*.json" metadata files
             continue
         for day in payload.get("matchSchedule", []):
             for match in day.get("matches", []):

@@ -415,11 +415,34 @@ def backfill_missing_players(cur: sqlite3.Cursor) -> int:
 
 
 def resolve_club(player_id: Any, abbrev: str | None, overrides: dict[str, Any], unique_map: dict[str, int]) -> int | None:
+    if (abbrev or "").strip().upper().replace("İ","I") == "FERDI":
+        return None
     if player_id is not None and str(player_id) in overrides:
         return overrides[str(player_id)].get("clubId")
     if abbrev and abbrev != "FERDI":
         return unique_map.get(abbrev)
     return None
+
+
+def remember_affiliations(cur):
+    """Preserve prior observations across directory changes, including unresolved rows."""
+    if not cur.execute("SELECT 1 FROM sqlite_master WHERE name='match_players'").fetchone():
+        return False
+    cur.executescript("""
+        CREATE TEMP TABLE old_links AS
+        SELECT match_id,player_id,club_abbrev,club_id FROM match_players WHERE player_id IS NOT NULL;
+        CREATE INDEX temp.old_link_key ON old_links(match_id,player_id);
+    """)
+    return True
+
+
+def restore_affiliations(cur):
+    # Apply fresh lookups only to new records. A new current club does not establish a transfer date.
+    cur.execute("""UPDATE match_players AS mp SET club_id=old.club_id
+                   FROM old_links AS old
+                   WHERE mp.match_id=old.match_id AND mp.player_id=old.player_id
+                   AND mp.club_abbrev IS old.club_abbrev AND mp.club_id IS NOT old.club_id""")
+    cur.execute("DROP TABLE old_links")
 
 
 def main() -> int:
@@ -428,14 +451,16 @@ def main() -> int:
     args = parser.parse_args()
 
     overrides = load_json(OUTPUTS / "player_club_overrides.json", {"overrides": {}})["overrides"]
+    mapping = load_json(OUTPUTS / "club_abbrev_map.json", {"map": []})["map"]
     unique_map = {
         e["abbrev"]: e["clubId"]
-        for e in load_json(OUTPUTS / "club_abbrev_map.json", {"map": []})["map"]
+        for e in mapping
         if e["status"] == "unique"
     }
 
     conn = sqlite3.connect(args.db)
     cur = conn.cursor()
+    preserve = any(e.get("observedAt") for e in mapping) and remember_affiliations(cur)
     cur.executescript(SCHEMA)
 
     n_clubs = insert_clubs(cur)
@@ -552,6 +577,8 @@ def main() -> int:
             for tid, (name, n_files) in sorted(missing.items()):
                 fh.write(f"- {tid} {name}: {n_files} dosya — work/data/manual_matches.json\n")
 
+    if preserve:
+        restore_affiliations(cur)
     n_backfilled_players = backfill_missing_players(cur)
     n_club_abbrev = populate_club_abbrev(cur, unique_map)
     populate_tournament_counts(cur)

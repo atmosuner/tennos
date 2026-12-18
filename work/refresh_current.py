@@ -251,6 +251,8 @@ def main() -> int:
     parser.add_argument("--no-gzip", action="store_true", help="Skip gzip step (use when gzip not on PATH).")
     parser.add_argument("--timeout", type=float, default=30.0, help="HTTP timeout for list page fetch.")
     parser.add_argument("--no-ssl-verify", action="store_true", help="Disable SSL certificate verification (for corporate proxies).")
+    parser.add_argument("--no-directory", action="store_true",
+                        help="Skip the public club/player directory step (CI runs it as its own step).")
     args = parser.parse_args()
 
     ssl_ctx: ssl.SSLContext | None = None
@@ -275,12 +277,11 @@ def main() -> int:
     guncel = [t for t in fetched if t.get("tab") == "guncel" and t.get("turnuvaId")]
     print(f"parsed: {len(fetched)} total, {len(guncel)} güncel")
 
+    if not fetched:
+        print("Turnuva listesi okunamadı",file=sys.stderr)
+        return 1
     if not guncel:
-        if not fetched:
-            print("turnuva listesi okunamadı", file=sys.stderr)
-            return 1
-        print("güncel turnuva yok — mevcut veriden reytingler güncelleniyor")
-        return 0 if args.no_rebuild else rebuild_ratings_and_web(args)
+        print("Güncel turnuva yok. Dizin ve reyting güncellemesi sürecek.")
 
     # 3. Merge into tournaments.json
     existing = load_existing(TOURNAMENTS_JSON)
@@ -308,8 +309,7 @@ def main() -> int:
     print(f"filtered_yas: ikort güncel={len(ikort_ids)}, db güncel={len(db_ids)}, sadece db'de={len(only_in_db)}, toplam={len(all_ids)}")
 
     if not all_ids:
-        print("yaş kategorisinde güncel turnuva yok — mevcut veriden reytingler güncelleniyor")
-        return 0 if args.no_rebuild else rebuild_ratings_and_web(args)
+        print("Güncel yaş turnuvası yok. Turnuva ayrıntıları atlanıyor.")
 
     for t in guncel_yas:
         print(f"  {t['turnuvaId']}  {t['turnuvaAdi']}  [{t['kategori']}]  {t['tarih']}")
@@ -323,15 +323,27 @@ def main() -> int:
         return 0
 
     # 5. Re-scrape güncel tournaments
-    print(f"\n[scrape] {len(guncel_yas)} turnuva --refresh --force")
-    scrape_cmd = [sys.executable, str(WORK / "scrape_tournament_details.py"),
-                  "--only-id", ids, "--refresh", "--force"]
-    if args.no_ssl_verify:
-        scrape_cmd.append("--no-ssl-verify")
-    ok = run(scrape_cmd, args.dry_run)
-    if not ok:
-        print("scrape başarısız", file=sys.stderr)
-        return 1
+    if all_ids:
+        print(f"\n[scrape] {len(guncel_yas)} turnuva --refresh --force")
+        scrape_cmd = [sys.executable, str(WORK / "scrape_tournament_details.py"),
+                      "--only-id", ids, "--refresh", "--force"]
+        if args.no_ssl_verify:
+            scrape_cmd.append("--no-ssl-verify")
+        ok = run(scrape_cmd, args.dry_run)
+        if not ok:
+            print("scrape başarısız", file=sys.stderr)
+            return 1
+
+    # 5b. Public club list + player directory (clubs.json, players.json, club_abbrev_map.json).
+    # CI runs this as its own budgeted step and passes --no-directory. A failure keeps the
+    # previous files (refresh_directory validates before it installs anything).
+    if not args.no_directory:
+        refresh_directory(args.dry_run)
+    # 5c. Clubs of newly tagged players with an ambiguous abbreviation (player profile
+    # lookup). Incremental: resolved players are never refetched. Failure is non-fatal.
+    print("\n[resolve_clubs]")
+    if not run([sys.executable, str(WORK / "resolve_clubs.py")], args.dry_run):
+        print("resolve_clubs başarısız — eski kulüp eşlemesiyle devam", file=sys.stderr)
 
     # 6. Rebuild DB + ratings
     print("\n[build_db]")
@@ -369,8 +381,24 @@ def main() -> int:
     return rebuild_ratings_and_web(args)
 
 
+def refresh_directory(dry_run: bool) -> bool:
+    """Daily rotation, full sweep on Sunday (same budgets as daily-refresh.yml)."""
+    import tempfile
+    full = datetime.date.today().isoweekday() == 7
+    print(f"\n[directory] {'full' if full else 'daily'}")
+    with tempfile.TemporaryDirectory(dir=PROJECT_ROOT.parent) as temp:
+        stage = str(Path(temp) / "directory")
+        cmd = [sys.executable, "-u", str(WORK / "refresh_directory.py"), "--out", stage,
+               "--seconds", "2220" if full else "540"] + (["--full"] if full else [])
+        if run(cmd, dry_run) and run([sys.executable, str(WORK / "refresh_directory.py"),
+                                      "--out", stage, "--install"], dry_run):
+            return True
+    print("dizin güncellenemedi — önceki dosyalar korunuyor", file=sys.stderr)
+    return False
+
+
 def rebuild_ratings_and_web(args):
-    """Project to the build date even when the tournament list is quiet."""
+    """Ratings projected to the build date, then the web DBs."""
     print("\n[build_ratings]")
     if not run([sys.executable, str(WORK / "build_ratings.py")], args.dry_run):
         return 1

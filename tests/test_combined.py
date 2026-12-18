@@ -178,10 +178,31 @@ class Migration(unittest.TestCase):
         import refresh_current as refresh
         with patch("sys.argv", ["refresh_current"]), patch.object(refresh, "fetch_html", return_value="html"), \
                 patch.object(refresh, "parse_tournaments_html") as parse, \
+                patch.object(refresh, "load_existing", return_value={}), \
+                patch.object(refresh, "atomic_write_json"), \
+                patch.object(refresh, "get_db_guncel_ids", return_value=set()), \
+                patch.object(refresh, "refresh_directory", return_value=True) as directory, \
+                patch.object(refresh, "run", return_value=True) as run, \
                 patch.object(refresh, "rebuild_ratings_and_web", return_value=0) as rebuild:
             parse.return_value = [dict(tab="gecmis", turnuvaId=1)]
             self.assertEqual(refresh.main(), 0)
             rebuild.assert_called_once()
+            directory.assert_called_once()
+            steps = [Path(c.args[0][1]).name for c in run.call_args_list]
+            # Quiet day: no detail scrape, but the directory and club lookups reach build_db.
+            self.assertNotIn("scrape_tournament_details.py", steps)
+            self.assertLess(steps.index("resolve_clubs.py"), steps.index("build_db.py"))
             parse.return_value = []
             self.assertEqual(refresh.main(), 1)
             rebuild.assert_called_once()
+        with patch("sys.argv", ["refresh_current", "--no-directory"]), \
+                patch.object(refresh, "fetch_html", return_value="html"), \
+                patch.object(refresh, "parse_tournaments_html", return_value=[dict(tab="gecmis", turnuvaId=1)]), \
+                patch.object(refresh, "load_existing", return_value={}), \
+                patch.object(refresh, "atomic_write_json"), \
+                patch.object(refresh, "get_db_guncel_ids", return_value=set()), \
+                patch.object(refresh, "refresh_directory") as directory, \
+                patch.object(refresh, "run", return_value=True), \
+                patch.object(refresh, "rebuild_ratings_and_web", return_value=0):
+            self.assertEqual(refresh.main(), 0)
+            directory.assert_not_called()

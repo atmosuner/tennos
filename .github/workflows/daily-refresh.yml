@@ -15,10 +15,15 @@ permissions:
 
 jobs:
   refresh:
+    # Manual dispatch on a review branch must never update the shared release.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
     steps:
+      - name: Start refresh budget
+        run: echo "REFRESH_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -30,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract outputs
-        run: tar -xzf outputs.tar.gz
+        run: tar -xzf outputs.tar.gz --exclude 'outputs/._*' --exclude '*/._*' --exclude 'outputs/.DS_Store'
 
       # Full birth dates (formula only, never shown) live encrypted in the release as a
       # separate asset; the repo/release are public, so the plain file must never be
@@ -40,6 +45,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}
         run: |
+          umask 077
           if [ -n "$BIRTH_DATES_KEY" ] && gh release download outputs-data --pattern "birth_dates.json.enc" --dir . --clobber; then
             openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -a -pass env:BIRTH_DATES_KEY \
               -in birth_dates.json.enc -out outputs/birth_dates.json && echo "birth dates decrypted"
@@ -63,8 +69,36 @@ jobs:
           files="outputs.tar.gz"; [ -f birth_dates.json.enc ] && files="$files birth_dates.json.enc"
           python3 work/release_backup.py snapshot $files
 
+      # Public directory only. Weekly full sweep, otherwise entrants plus a rotating
+      # cohort and 60 tags. Reserve the last 22 minutes for the existing pipeline.
+      - name: Stage public directory and club abbreviations
+        id: directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mode=()
+          budget=540
+          if [[ "$(date -u +%u)" == 7 ]]; then
+            mode=(--full)
+            budget=2220
+          fi
+          remaining=$((2250 - $(date +%s) + REFRESH_START))
+          if (( remaining < budget )); then budget=$remaining; fi
+          stage="$RUNNER_TEMP/directory-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'rm -rf -- "$stage"' EXIT
+          if (( budget > 30 )) && timeout "$((budget+30))s" python3 -u work/refresh_directory.py --out "$stage" --seconds "$budget" "${mode[@]}"; then
+            python3 work/refresh_directory.py --out "$stage" --install
+            echo "Directory validated and installed in runner (${mode[*]:-daily})" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Directory incomplete. Keeping all previous inputs."
+            echo "Directory fallback · last good snapshot retained" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Refresh data
-        run: python3 work/refresh_current.py
+        run: |
+          umask 077
+          python3 work/refresh_current.py --no-directory
 
       # Data-loss guard 2/3: integrity + no table may shrink > 1% vs the downloaded copy.
       # Runs even if the refresh failed (decides what the upload step may do); a failure
@@ -126,7 +160,7 @@ jobs:
       # dated "outputs-rejected" backup for inspection. birth_dates.json.enc is replaced
       # only if it has at least as many entries as before and decrypts back to the same file.
       - name: Upload updated outputs archive
-        if: always() && steps.baseline.outcome == 'success'
+        if: always() && steps.baseline.outcome == 'success' && steps.directory.outcome == 'success'
         run: |
           tar -czf outputs.tar.gz --exclude outputs/birth_dates.json outputs/
           if [ "${{ steps.check.outcome }}" = "success" ]; then
@@ -153,6 +187,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BIRTH_DATES_KEY: ${{ secrets.BIRTH_DATES_KEY }}
+
+      - name: Clean private runner input
+        if: always()
+        run: rm -f -- outputs/birth_dates.json
 
       # Last, so it never blocks the upload: fail the run (owner gets an e-mail) when the
       # newest match is over 21 days old — the scrapers may have stopped finding matches.
