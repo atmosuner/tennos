@@ -151,11 +151,12 @@ class UiWiring(unittest.TestCase):
             self.assertNotIn(label, self.html, label)
 
     def test_profile_and_report_use_completed_matches(self):
-        self.assertIn("expPill(KxM.completedCount(allMatches))", self.html)
+        self.assertIn("expChip(KxM.completedCount(allMatches))", self.html)
         self.assertEqual(len(re.findall(r"expLine\(all\.filter\(r=>!r\.retired\)\.length,", self.html)), 2)
 
     def test_tooltip_semantics(self):
-        tip = self.html[self.html.index("function expTip"):self.html.index("function expPill")]
+        start = self.html.index("function expTip")
+        tip = self.html[start:self.html.index("\nfunction ", start + 1)]
         for phrase in ("tamamlanmış maç", "tüm tenis deneyimini veya seviyesini göstermez",
                        "Hükmen, bye", "deneyimi düşürmez", "Elo (oyun gücü) ve reyting güveninden ayrıdır"):
             self.assertIn(phrase, tip)

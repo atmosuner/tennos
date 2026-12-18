@@ -93,7 +93,7 @@ are not shown in the UI.
 
 ## UI
 
-- **Profile.** The meta pills include "Deneyim: <label>" (`expPill`).
+- **Profile.** A header chip with one bar step per level and the level name (`expChip`); the tooltip and `aria-label` keep "Deneyim: <label>".
 - **Elo raporu header.** A "Deneyim: <label>" line sits under "n reytingli maç" (`expLine`).
 - **Tooltip.** It is focusable (`tabindex=0`) and says:
   - the level is based on the completed matches recorded in Kortex;

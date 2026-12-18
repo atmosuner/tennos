@@ -277,6 +277,18 @@
   .pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:8px;font-size:11.5px;font-weight:700;
     background:var(--panel2);border:1px solid var(--line);color:var(--txt2);letter-spacing:.01em;line-height:1.4;white-space:nowrap}
   .pill.age{color:var(--accent2);background:var(--accent2-soft);border-color:transparent}
+  .pill[tabindex]{cursor:help}
+  .pill.pf-g.m{color:#245f7c;background:#e1edf3}.pill.pf-g.f{color:#93395f;background:#f6e3ec}
+  .pf-exp{gap:7px}
+  .pf-bars{display:inline-flex;align-items:flex-end;gap:2px;height:13px}
+  .pf-bars i{display:block;width:3px;border-radius:1px;background:var(--line2)}
+  .pf-bars i.on{background:var(--accent-ink)}
+  .pf-act{gap:6px;color:var(--dim)}
+  .pf-act b{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+  .pf-act.on{color:var(--txt2)}.pf-act.on b{background:var(--win);box-shadow:0 0 0 3px var(--win-soft)}
+  a.pf-club{font-family:var(--font-mono);letter-spacing:.02em;text-decoration:none;color:var(--txt2)}
+  a.pf-club:hover{border-color:var(--accent);color:var(--accent-ink)}
+  .pf-city{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dim);padding:3px 2px;white-space:nowrap}
   .rk-club-inline,.rk-cat-inline,.rk-pct-inline{display:none}
   .rk-peer{color:var(--txt2)}
   .sup-init{display:none}
@@ -983,6 +995,9 @@ syncPalBtns();
       const cities=Q("SELECT DISTINCT city FROM clubs WHERE city IS NOT NULL AND city<>'' ORDER BY city").map(r=>r.city);
       return {clubs:rows,cities};
     },
+    club_brief(id){
+      return one('SELECT club_id,name,abbrev,city FROM clubs WHERE club_id=?',[+id])||{error:'not found'};
+    },
     club(id){
       id=+id;
       const c=one(`SELECT c.club_id,c.name,c.abbrev,c.city,
@@ -1074,6 +1089,7 @@ syncPalBtns();
     if(r==='tournaments') return ep.tournaments(q);
     if(r==='clubs') return ep.clubs(q);
     if(r==='club') return ep.club(parts[1]);
+    if(r==='club_brief') return ep.club_brief(parts[1]);
     if(r==='search') return ep.search(q);
     if(r==='club_strength') return ep.club_strength();
     if(r==='field_strength') return ep.field_strength(q);
@@ -1145,10 +1161,42 @@ function scoreRings(r){
 function expTip(e){
   return `Deneyim, Kortex'te kayıtlı ${e.n} tamamlanmış maça göre: oyuncunun Kortex'te gözlenen maç geçmişidir; tüm tenis deneyimini veya seviyesini göstermez. Hükmen, bye ve yarıda kalan maçlar sayılmaz; maç oynamadan geçen süre deneyimi düşürmez. Elo (oyun gücü) ve reyting güveninden ayrıdır.`;
 }
-function expPill(n){
-  const e=KxM.experience(n); if(e.n==null) return '';
-  return `<span class="pill" tabindex="0" title="${esc(expTip(e))}">Deneyim: ${e.label}</span>`;
+// Profile header chips (see docs/UI.md "Profile header").
+const PF_ICON={
+  pin:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'};
+function trTitle(s){return String(s||'').toLocaleLowerCase('tr').replace(/(^|[\s\-\/(])(\S)/g,(m,a,c)=>a+c.toLocaleUpperCase('tr'));}
+// Age group and gender in one chip: blue (Erkek) or pink (Kadın) "12 Yaş"; gender in tooltip/aria.
+function ageGenderChip(a,g){
+  const k=g==='Erkek'?'m':g==='Kadın'?'f':null;
+  if(!a&&!g) return '';
+  if(!k) return ageP(a)+(g?`<span class="pill">${esc(g)}</span>`:'');
+  const label=[a?`${a} Yaş`:'',g].filter(Boolean).join(' · ');
+  return `<span class="pill age pf-g ${k}" tabindex="0" title="${esc(label)}" aria-label="${esc(label)}">${a?`${a} Yaş`:esc(g)}</span>`;
 }
+// Experience as a bar with one step per level (KxM.EXPERIENCE.LEVELS) plus the level name.
+function expChip(n){
+  const e=KxM.experience(n); if(e.n==null) return '';
+  const L=KxM.EXPERIENCE.LEVELS, step=L.length-L.findIndex(l=>l[1]===e.level);
+  const bars=L.map((_,i)=>`<i class="${i<step?'on':''}" style="height:${4+i*1.6}px"></i>`).join('');
+  return `<span class="pill pf-exp" tabindex="0" title="${esc(expTip(e))}" aria-label="Deneyim: ${esc(e.label)}"><span class="pf-bars" aria-hidden="true">${bars}</span>${esc(e.label)}</span>`;
+}
+// Active: last match within 90 days. On a break: 180 days to 2 years. Nothing in between or older.
+function activityChip(last){
+  const m=/(\d{2})\.(\d{2})\.(\d{4})/.exec(last||''); if(!m) return '';
+  const days=Math.floor((Date.now()-Date.UTC(+m[3],+m[2]-1,+m[1]))/864e5);
+  const tip=`Son maç ${last} (${days} gün önce)`;
+  if(days<=90) return `<span class="pill pf-act on" tabindex="0" title="${tip}"><b></b>Aktif</span>`;
+  if(days>=180&&days<=730) return `<span class="pill pf-act" tabindex="0" title="${tip}"><b></b>Ara verdi</span>`;
+  return '';
+}
+function clubChip(r,cb){
+  const name=(cb&&cb.name)||(r&&r.club_name)||'';
+  if(!name||name==='FERDI') return r?`<span class="pill" tabindex="0" title="Kulübü yok, bağımsız oynuyor">Ferdi</span>`:'';
+  const label=cb&&cb.abbrev?cb.abbrev:trTitle(name);
+  const id=(cb&&cb.club_id)||(r&&r.club_id);
+  return id?`<a class="pill pf-club" href="#/club/${id}" title="${esc(name)}">${esc(label)}</a>`:`<span class="pill" title="${esc(name)}">${esc(label)}</span>`;
+}
+const cityChip=c=>c?`<span class="pf-city">${PF_ICON.pin}${esc(trTitle(c))}</span>`:'';
 function expLine(n,style){
   const e=KxM.experience(n); if(e.n==null) return '';
   return `<div tabindex="0" title="${esc(expTip(e))}" style="${style||''}">Deneyim: ${e.label}</div>`;
@@ -1752,6 +1800,8 @@ async function player(id){
   const d=await api('/player/'+id);
   if(d.error){app().innerHTML='<p class="muted">Oyuncu bulunamadı.</p>';return;}
   const r=d.rating, b=d.player;
+  const clubId=(r&&r.club_id)||(b&&b.club_id);
+  const clubBrief=clubId?await api('/club_brief/'+clubId).catch(()=>null):null;
   const name=esc((r&&r.name)||(b&&b.name)||('#'+id));
   const wins=r?r.wins:0, losses=r?r.losses:0;
   const pct=wins+losses?Math.round(wins/(wins+losses)*100):0;
@@ -1910,12 +1960,12 @@ async function player(id){
           <h1 style="margin:0 0 12px;line-height:1.04">${name}</h1>
           <button class="cmp-btn ${cmpSlots.some(s=>s&&s.id===String(id))?'in-slot':''}" data-pid="${id}" data-name="${name}" onclick="addToCmp(this.dataset.pid,this.dataset.name)" title="Karşılaştırmaya ekle" aria-label="Karşılaştırmaya ekle" style="margin-bottom:10px">${cmpSlots.some(s=>s&&s.id===String(id))?'✓':'⇄'}</button>${Oy.followBtn(id,(r&&r.name)||(b&&b.name)||"")}
         </div>
-        <div class="flex">${ageP(r&&r.age_group)}
+        <div class="flex">${ageGenderChip(r&&r.age_group,b&&b.gender)}
           ${b&&b.birth_year?`<span class="pill">${b.birth_year} doğ.</span>`:''}
-          ${b&&b.gender?`<span class="pill">${esc(b.gender)}</span>`:''}
-          ${expPill(KxM.completedCount(allMatches))}
-          ${r&&r.club_name?`<span class="pill">${esc(r.club_name)}</span>`:''}
-          ${b&&b.city?`<span class="pill">${esc(b.city)}</span>`:''}</div>
+          ${activityChip(r&&r.last_match_date)}
+          ${expChip(KxM.completedCount(allMatches))}
+          ${clubChip(r,clubBrief)}
+          ${cityChip(b&&b.city)}</div>
         </div></div>
       </div>
       <div class="profile-score">

@@ -145,8 +145,14 @@ Elo raporu header: "Reyting güveni 82/100 · Yüksek[ · geçici]" (`eloConfHtm
 in rankings and never used for sorting. The Oyuncum "güven" chips (`metrics.js conf`) and
 Analiz confidence are separate concepts and unchanged.
 
-**Deneyim (player experience).** A pill among the profile meta pills ("Deneyim: Yerleşen") and
-a line under "n reytingli maç" in the Elo raporu header (`expPill` / `expLine` in index.html,
+**Profile header chips** (in order): age group tinted by gender ("12 Yaş" blue for Erkek, pink for
+Kadın; gender in the tooltip and aria-label), birth year, activity (`Aktif` if the last match is ≤90 days old, `Ara verdi` at 180 days–2 years,
+nothing otherwise; tooltip = last match date), experience, club (abbreviation from the core
+`/club_brief/{id}`, full name in the tooltip, links to the club; `Ferdi` when there is none) and
+city (pin icon, title case, smaller, no border).
+
+**Deneyim (player experience).** A profile header chip with one bar step per level ("Yerleşen")
+and a line under "n reytingli maç" in the Elo raporu header (`expChip` / `expLine` in index.html,
 `KxM.experience` / `KxM.completedCount` in metrics.js, rules `PLAYER_EXPERIENCE.md`). It counts
 completed matches only: the profile from `/player` `recentMatches` (`resultType`), the report
 from its rated rows minus retirements, so both show the same level with no extra query. The

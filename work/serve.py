@@ -472,6 +472,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(self.api_clubs(conn, q))
             elif path.startswith("/api/club/"):
                 self.send_json(self.api_club(conn, int(path.rsplit("/", 1)[1])))
+            elif path.startswith("/api/club_brief/"):
+                row = conn.execute("SELECT club_id,name,abbrev,city FROM clubs WHERE club_id=?",
+                                   (int(path.rsplit("/", 1)[1]),)).fetchone()
+                self.send_json(dict(zip(("club_id", "name", "abbrev", "city"), row)) if row else {"error": "not found"})
             elif path == "/api/search":
                 self.send_json(self.api_search(conn, q))
             elif path == "/api/club_opponents":
