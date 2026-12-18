@@ -5,6 +5,7 @@
 | Table | Written by | Rebuilt each run? | Key |
 |---|---|---|---|
 | tournaments, clubs, players, matches, match_players, sets, groups | `build_db.py` | yes (DROP + CREATE) | see below |
+| rating_model | `build_ratings.py` | yes | single row with id 1 |
 | player_ratings, player_rating_history | `build_ratings.py` | yes | player_id / rowid order |
 | klasman_puan | `scrape_klasman_puan.py`, `scrape_klasman_profiles.py` | **no — accumulates** | (year, week, type, gender, detay_id) |
 
@@ -51,8 +52,22 @@ adj_rating (displayed Elo), adj_pct, adj_n, ag_wins, ag_losses, elo_conf (Elo co
 
 ### player_rating_history
 
-player_id, match_date, rating_before, rating_after, opponent_id, won, expected, game_share —
-one row per player per rated match, in rating order (rowid).
+Each rated match contributes two rows in replay order. The columns are
+`player_id, match_date, rating_before, rating_after, opponent_id, won, expected, game_share, completed, clipped, base_k`.
+The last three fields indicate a completed result, whether the minimum step
+bound applied, and K before tier, margin and retirement multipliers.
+A retirement has `completed=0` and can update the rating and last active day.
+The paired correction only reads completed results. `expected` remains the
+unscaled pre-match Elo chance. D1 preserves row order within each player.
+
+### rating_model
+
+Row 1 contains a JSON payload with `ratingModelVersion`, `configHash`, `asOf`,
+`config` and `forecast`. The hash identifies the rating parameters. The
+forecast includes the frozen centers, weights, eligibility limits, cap and
+both calibration scales. This table has no player data. The browser's
+`web_precomputed.meta` carries the build version, model version and date.
+The D1 `meta.version` data version is written last.
 
 ### players / clubs / tournaments
 
@@ -65,7 +80,7 @@ one row per player per rated match, in rating order (rowid).
 ## Web DBs (`work/build_web_db.py`)
 
 **Core: `tennos-web.db.gz`** (~2 MB gz).
-- Tables: clubs, players, tournaments, player_ratings, `web_precomputed`.
+- Tables: clubs, players, tournaments, player_ratings, rating_model, `web_precomputed`.
 - `web_precomputed` keys: stats, homeInsights, facets, fieldStrength, meta (`meta.version` =
   data version).
 - Loaded eagerly by `bootDB`.
@@ -84,7 +99,7 @@ one row per player per rated match, in rating order (rowid).
 
 `work/sync_d1.py build` makes the snapshot.
 - Tables: clubs, tournaments, players, player_ratings, matches (without raw_text),
-  klasman_puan (without id), player_rating_history, meta.
+  klasman_puan (without id), player_rating_history, rating_model, meta.
 - It reads matches and klasman_puan from `outputs/tennos.db` (`--full-src`), so D1 keeps the
   full columns and stable diff keys.
 - Diff keys: per-table PK; klasman_puan by (year, week, type, gender, detay_id);

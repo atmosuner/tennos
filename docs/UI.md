@@ -195,10 +195,16 @@ The legend is a bullet list ending with the gap to the median this year and last
 
 ## Compare — "Karşılaştırma analizi" (`cmpAnalysisHtml`)
 
+The comparison shows both players’ Combined Elo win probabilities and
+the calibrated core-only comparison above the expandable analysis. The
+profile retains one Elo and its confidence, with no added comparison panel.
+The same forecast feeds Analiz. History rows show the original unscaled
+pre-match expectations.
+
 Rule-based text with no AI tokens. Built from `/elo_report` of both players, `/matchup?p=a&opps=b`
 and `/common`. Sections:
 - **Data caveats:** unrated, idle >365 d, <10 matches, RD >85, different gender.
-- **Bugün:** Elo gap → başa baş <55% / hafif <65% / favori <80% / açık favori; birth-year
+- **Bugün:** Combined win chance → başa baş <55% / hafif <65% / favori <80% / açık favori; birth-year
   gap; ±6-month percentiles.
 - **G-M:** 12-month table, expected vs actual wins, opponent-Elo bands.
 - **Aralarındaki maçlar:** Elo and p at the time, upsets, close losses (≥45% of games), rating
@@ -218,6 +224,10 @@ live from ikort through the worker (ikort sends no CORS headers):
 - `/ikort/tournament/{id}` → singles groups.
 - `/ikort/participants/{groupId}` → entrants.
 - `/ikort/fixture/{main|eleme}/{groupId}` → bracket slots.
+
+The probability breakdown compares calibrated Elo with the paired forecast.
+The adjustment is computed independently for each eligible player. Common
+opponents, head-to-head counts and club records remain descriptive.
 
 **Display-only extras** (never fed into `p`):
 - **Sahadaki yerin:** Elo rank vs KS rank in the field. `Alternatif` entrants are excluded.

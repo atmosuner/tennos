@@ -1,8 +1,12 @@
 # Tennos — Junior Tennis Analytics (Kortex)
 
 Scrapes İ-KORT (ikort.com.tr) Turkish junior tennis (8–14 yaş) data, resolves player clubs,
-computes a junior-specific Elo, and serves a static web app at
+computes [Combined Elo](docs/ELO_MODEL.md), and serves a static web app at
 https://atmosuner.github.io/tennos/. Python standard library only.
+
+The profile shows one rating. **Karşılaştır** and **Analiz** estimate win
+chances using that rating and recent results. See the [research report](docs/ESTIMATED_ELO.md)
+and [historical comparison](docs/implementation/estimated-elo-history.html).
 
 - **Data:** ~2.4k tournaments, ~333k matches, ~37.6k players (Dec 2026), refreshed daily by
   GitHub Actions.

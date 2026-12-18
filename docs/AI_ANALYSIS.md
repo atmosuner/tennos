@@ -5,6 +5,12 @@ There are two features, both served through the worker `kortex-groq`. The model 
 in Dec 2026). Parameters: temperature 0.3, `reasoning_effort: "none"`. Groq free tier: 1000
 requests/day and 8000 tokens/min per model (an answer is ~1700 tokens).
 
+Combined Elo supplies the comparison facts. The field `p` contains the
+paired forecast and `pElo` the calibrated core forecast. Legacy correction
+labels are empty for Combined. AI text must preserve those probabilities.
+The profile endpoint reads D1 directly, so compare its data version with the
+site during rollout.
+
 ## Compare screen — "YZ ile yorumla" (`POST /ai/compare`)
 
 **Request.** `cmpFacts` (index.html) sends **only numbers**, the facts the rule-based analysis

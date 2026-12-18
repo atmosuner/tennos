@@ -13,6 +13,14 @@ function makeDbCore(db) {
   const Q = (sql, p) => db.all(sql, p || []);
   const one = async (sql, p) => (await Q(sql, p))[0] || null;
   const J = a => JSON.stringify(a);
+  async function snapshot(){
+    if(!await one("SELECT 1 FROM sqlite_master WHERE name='rating_model'")) return null;
+    const row=await one("SELECT payload FROM rating_model WHERE id=1");
+    const meta=row&&JSON.parse(row.payload);
+    if(meta?.ratingModelVersion!=='elo-combined-1'||meta.configHash!=='d44bba88960b80a530933e1fb202aff2d95924cd97c8cf846811219834b3db4e')
+      throw new Error('incompatible snapshot');
+    return meta;
+  }
   // id -> name for a batch of player ids (missing player -> '#id', like the old nameOf)
   async function namesOf(ids) {
     const u = [...new Set(ids.filter(x => x != null))], m = new Map();
@@ -101,7 +109,7 @@ function makeDbCore(db) {
   function muDay(d){const m=/^(\d{2})\.(\d{2})\.(\d{4})/.exec(d||'');return m?Math.round(Date.UTC(+m[3],+m[2]-1,+m[1])/864e5):null;}
   function muRow(r){const e=Math.min(Math.max(r.expected,0.02),0.98);
       const sres=r.game_share!=null?MU.SHARE_C*(r.game_share-MU.GEXP[Math.min(19,Math.max(0,Math.floor(r.expected*20)))]):r.won-r.expected;
-      return {day:muDay(r.match_date),opp:r.opponent_id,won:r.won,resid:r.won-r.expected,sres,before:r.rating_before,after:r.rating_after,
+      return {day:muDay(r.match_date),completed:r.completed,expected:r.expected,share:r.game_share,opp:r.opponent_id,won:r.won,resid:r.won-r.expected,sres,before:r.rating_before,after:r.rating_after,
         oppR:r.rating_before+MU.SCALE*Math.log10(1/e-1)};
   }
   // = serve.py MU_AGE / mu_age_offset / mu_rating_now (days here are epoch days).
@@ -109,14 +117,57 @@ function makeDbCore(db) {
   // build_ratings.py constants the Elo report needs (tier + score-margin multipliers).
   const ELO_RPT={RETIRE:0.5,SCALE:190,MOV_BETA:0.4,MOV_MEAN:0.53,GAMMA:0.05,BASE:1.3,SCORE_ALPHA:0.5,SCORE_GAMMA:1.25,SCORE_FLOOR:0.2,W:{super:1,k1:0.68,k2:0.5,hs:0.22},
     SUPER:['MTB','Milli Takım Belirleme','Türkiye Şampiyonası','Super kategori','Süper Kategori']};
-  function muAgeOffset(by,day){const age=(day-Date.UTC(by,6,1)/864e5)/365.25;
-    return MU_AGE.young*(Math.min(age,MU_AGE.brk)-MU_AGE.ref)+MU_AGE.old*Math.max(age-MU_AGE.brk,0);}
-  function muRatingNow(h,by,today){
-    if(!h.length) return MU.START+(by?muAgeOffset(by,today):0);
+  function muRatingNow(h,by,today,config){
+    const c=config||{...MU_AGE,initial:1,min_factor:MU_AGE.act_fmin,max_factor:MU_AGE.act_fmax,saturation:MU_AGE.act_nsat};
+    function offset(day){
+      const age=(day-Date.UTC(by,6,1)/864e5)/365.25;
+      return c.young*(Math.min(age,c.brk)-c.ref)+c.old*Math.max(age-c.brk,0);
+    }
+    if(!h.length) return MU.START+(by?c.initial*offset(today):0);
     const l=h[h.length-1]; if(!(by&&l.day)) return l.after;
-    const n=h.filter(x=>x.day&&x.day>today-365).length;
-    const f=MU_AGE.act_fmin+(MU_AGE.act_fmax-MU_AGE.act_fmin)*Math.min(1,n/MU_AGE.act_nsat);
-    return l.after+(muAgeOffset(by,today)-muAgeOffset(by,l.day))*f;}
+    const recent=h.filter(x=>x.day&&x.day>today-365&&x.day<=today);
+    const factor=n=>c.min_factor+(c.max_factor-c.min_factor)*Math.min(1,n/c.saturation);
+    let f=factor(recent.length);
+    if(c.half_life){
+      const n=h.filter(x=>x.day&&x.completed).length;
+      const x=Math.max(0,Math.min(1,(n-c.adapt_start)/(c.adapt_end-c.adapt_start)));
+      const mass=recent.reduce((a,r)=>a+2**(-(today-r.day)/c.half_life),0);
+      f+=x*x*(3-2*x)*(factor(mass)-f);
+    }
+    return l.after+(offset(today)-offset(l.day))*f;
+  }
+  // Mirrors estimated_elo.features, correction and forecast. The build ships
+  // the exact frozen coefficients with the ratings in both databases.
+  function correction(h,today,rating,f){
+    const dated=h.filter(r=>r.day), done=dated.filter(r=>r.completed);
+    if(!done.length)return null;
+    const idle=today-dated[dated.length-1].day;
+    if(idle<0||idle>f.activeDays)return null;
+    let results=0,margin=0,trend=0,under=0,favorite=0;
+    done.slice(-f.limit).reverse().forEach((r,i)=>{
+      const p=r.expected, e=r.won-p;
+      results+=e; trend+=(i<5?e:-e);
+      if(p<.5)under+=e;
+      if(p>=.9)favorite+=e;
+      if(r.share!=null){
+        const a=p**(MU.SCALE/400), b=(1-p)**(MU.SCALE/400);
+        margin+=r.share-a/(a+b);
+      }
+    });
+    const x=[(rating-1800)/400,Math.log1p(idle/30),Math.log1p(done.length/10),
+             results/2,margin,trend/2,under,favorite];
+    const delta=x.reduce((v,z,i)=>v+f.weights[i]*(z-f.center[i]),0)/(Math.LN10/MU.SCALE);
+    return Math.max(-f.cap,Math.min(f.cap,delta));
+  }
+  function forecast(ra,rb,da,db,f){
+    function calibrated(a,b,t){
+      const raw=1/(1+10**((b-a)/MU.SCALE));
+      const p=Math.min(1-1e-9,Math.max(1e-9,+raw.toFixed(4)));
+      return 1/(1+Math.exp(-t*Math.log(p/(1-p))));
+    }
+    return {p:calibrated(ra+(da??0),rb+(db??0),f.pairedT),pElo:calibrated(ra,rb,f.coreT),
+      combined:true,eligible:Number(da!=null)+Number(db!=null),adj:{h2h:0,club:0,common:0,form:0},shrink:1};
+  }
   function muShrunk(items,n0){if(!items.length)return 0;let sw=0,s=0;for(const[w,r]of items){sw+=w;s+=w*r;}return s/(sw+n0);}
   function muSummary(h,today){const last=h.slice(-MU.FORM_N),n=last.length,lst=h[h.length-1];
     return {rating:h.length?Math.round(lst.after):null,matches:h.length,
@@ -124,9 +175,9 @@ function makeDbCore(db) {
       formW:last.filter(r=>r.won).length,formL:last.filter(r=>!r.won).length,
       formOppAvg:n?Math.round(last.reduce((s,r)=>s+r.oppR,0)/n):null,
       formResid:n?Math.round(last.reduce((s,r)=>s+r.resid,0)/n*1000)/1000:null};}
-  function matchupModel(ha,hb,a,b,clubA,clubB,clubOf,today,byA,byB){
+  function matchupModel(ha,hb,a,b,clubA,clubB,clubOf,today,byA,byB,config){
     const w=r=>r.day?Math.pow(0.5,(today-r.day)/MU.HALF):0.5, wr=r=>[w(r),r.resid], ws=r=>[w(r),r.sres];
-    const ra=muRatingNow(ha,byA,today), rb=muRatingNow(hb,byB,today);
+    const ra=muRatingNow(ha,byA,today,config), rb=muRatingNow(hb,byB,today,config);
     const base=(ra-rb)*Math.LN10/MU.SCALE, f={};
     const h2h=ha.filter(r=>r.opp===b);
     f.h2h=muShrunk(h2h.map(ws),MU.W.h2h[1]);
@@ -161,9 +212,9 @@ function makeDbCore(db) {
     return {commonList:rows,commonABetter:ab,commonBBetter:bb};
   }
   // Rating histories of many players in one query: Map pid -> muRow[] (chronological).
-  async function muHistories(ids){
+  async function muHistories(ids,adaptive){
     const m=new Map(ids.map(i=>[i,[]]));
-    for(const r of await Q('SELECT player_id,match_date,rating_before,rating_after,opponent_id,won,expected,game_share FROM player_rating_history WHERE player_id IN (SELECT value FROM json_each(?)) ORDER BY player_id,rowid',[J([...new Set(ids)])]))
+    for(const r of await Q('SELECT player_id,match_date,rating_before,rating_after,opponent_id,won,expected,game_share'+(adaptive?', completed':'')+' FROM player_rating_history WHERE player_id IN (SELECT value FROM json_each(?)) ORDER BY player_id,rowid',[J([...new Set(ids)])]))
       m.get(r.player_id).push(muRow(r));
     return m;
   }
@@ -226,13 +277,15 @@ function makeDbCore(db) {
     async elo_report(id){
       id=+id; const pr=await one('SELECT * FROM player_ratings WHERE player_id=?',[id]);
       if(!pr) return {error:'no rating'};
-      const R=ELO_RPT;
-      const H=await Q('SELECT match_date,rating_before,rating_after,opponent_id,won,expected FROM player_rating_history WHERE player_id=? ORDER BY rowid',[id]);
-      const M=await Q(`SELECT m.match_id,m.match_date,m.winner_id,m.loser_id,m.p1_id,m.stage,m.age_group,m.tournament_id,m.sets_json,m.result_type,t.name tname,t.category
+      const meta=await snapshot(), c=meta?.config;
+      const R=c?{...ELO_RPT,RETIRE:c.retirement,MOV_BETA:c.beta,SCORE_ALPHA:c.alpha,SCORE_FLOOR:c.floor}:ELO_RPT;
+      const H=await Q('SELECT match_date,rating_before,rating_after,opponent_id,won,expected'+(meta?', clipped, base_k':'')+' FROM player_rating_history WHERE player_id=? ORDER BY rowid',[id]);
+      const M=await Q(`SELECT m.match_id,m.match_date,m.winner_id,m.loser_id,m.p1_id,m.stage,m.age_group,m.tournament_id,m.sets_json,m.start_time,m.match_code,m.result_type,t.name tname,t.category
         FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id
-        WHERE m.result_type IN ('completed','retirement') AND (m.winner_id=? OR m.loser_id=?)`,[id,id]);
+        WHERE m.result_type IN ('completed','retirement') AND (m.winner_id=? OR m.loser_id=?)${meta?' AND coalesce(m.is_double,0)=0':''}`,[id,id]);
       const nameOf=await namesOf(H.map(h=>h.opponent_id));
       const byKey={};
+      M.sort((a,b)=>chrono(a,b)||(a.match_id<b.match_id?-1:a.match_id>b.match_id?1:0));
       for(const m of M){const o=m.winner_id===id?m.loser_id:m.winner_id;(byKey[m.match_date+'|'+o]=byKey[m.match_date+'|'+o]||[]).push(m);}
       let prev=null;
       const rows=H.map(h=>{
@@ -249,11 +302,11 @@ function makeDbCore(db) {
             if(s.set_type==='matchTiebreak'){if(s.p1_games>s.p2_games)a++;else b++;} else {a+=s.p1_games;b+=s.p2_games;}}
           if(a+b>0) share=m.p1_id===m.winner_id?a/(a+b):b/(a+b);}  // winner's game share, as in build_ratings
         const retired=!!(m&&m.result_type==='retirement'), retMult=retired?R.RETIRE:1;  // retirement: half step
-        const marginMult=share==null?1:(1-R.MOV_BETA)+R.MOV_BETA*(2*share-1)/R.MOV_MEAN;
+        const marginMult=share==null?1:Math.max(meta?.config.margin_floor??-Infinity,(1-R.MOV_BETA)+R.MOV_BETA*(2*share-1)/R.MOV_MEAN);
         const delta=h.rating_after-h.rating_before, won=h.won?1:0;
         const mscore=share==null?won:(1-R.SCORE_ALPHA)*won+R.SCORE_ALPHA*Math.min(1,Math.max(0,0.5+R.SCORE_GAMMA*((won?share:1-share)-0.5)));
-        const res=mscore-h.expected, floor=R.SCORE_FLOOR*(won-h.expected), clipped=won?res<floor:res>floor;  // build_ratings' floor binds
-        const dk=clipped?floor:res, k=Math.abs(dk)>0.004?delta/(dk*tierMult*marginMult*retMult):null;
+        const res=mscore-h.expected, floor=R.SCORE_FLOOR*(won-h.expected), clipped=meta?!!h.clipped:won?res<floor:res>floor;  // build_ratings' floor binds
+        const dk=clipped?floor:res, k=meta?h.base_k:Math.abs(dk)>0.004?delta/(dk*tierMult*marginMult*retMult):null;
         const row={date:h.match_date,won:!!h.won,expected:h.expected,before:h.rating_before,after:h.rating_after,delta,
           drift:prev==null?0:h.rating_before-prev,opponentId:h.opponent_id,opponentName:nameOf(h.opponent_id),
           opponentRating:h.rating_before+R.SCALE*Math.log10(1/e-1),
@@ -262,11 +315,11 @@ function makeDbCore(db) {
         prev=h.rating_after; return row;
       });
       const cohort=pr.birth_year?await Q(`SELECT player_id FROM player_ratings WHERE birth_year=? AND gender IS ? ORDER BY rating DESC`,[pr.birth_year,pr.gender]):[];
-      const cut=new Date(Date.now()-182*864e5);
-      const ck=cut.getFullYear()*1e4+(cut.getMonth()+1)*100+cut.getDate();
+      const cut=new Date((meta?Date.parse(meta.asOf):Date.now())-182*864e5);
+      const ck=meta?+cut.toISOString().slice(0,10).replaceAll("-",""):cut.getFullYear()*1e4+(cut.getMonth()+1)*100+cut.getDate();
       const active=pr.birth_year?await Q(`SELECT player_id FROM player_ratings WHERE birth_year=? AND gender IS ?
         AND CAST(SUBSTR(last_match_date,7,4)||SUBSTR(last_match_date,4,2)||SUBSTR(last_match_date,1,2) AS INTEGER)>=? ORDER BY rating DESC`,[pr.birth_year,pr.gender,ck]):[];
-      return {rating:pr,rows,
+      return {snapshot:meta,rating:pr,rows,
         cohort:{rank:cohort.findIndex(r=>r.player_id===id)+1,total:cohort.length,
                 activeRank:active.findIndex(r=>r.player_id===id)+1,activeTotal:active.length}};
     },
@@ -385,22 +438,29 @@ function makeDbCore(db) {
       if(q.t){const f=(await Q("SELECT MIN(substr(match_date,7,4)||'-'||substr(match_date,4,2)||'-'||substr(match_date,1,2)) f FROM matches WHERE tournament_id=?",[+q.t]))[0];
         if(f&&f.f&&(!asof||f.f<asof)) asof=f.f;}
       const am=/^(\d{4})-(\d{2})-(\d{2})$/.exec(asof);
-      const today=am?Math.round(Date.UTC(+am[1],+am[2]-1,+am[3])/864e5):Math.floor(Date.now()/864e5);
+      const meta=await snapshot(), config=meta?.config;
+      const today=am?Math.round(Date.UTC(+am[1],+am[2]-1,+am[3])/864e5):meta?Date.parse(meta.asOf)/864e5:Math.floor(Date.now()/864e5);
       const ids=[pid,...opps], info={};
-      const H=await muHistories(ids);
+      const H=await muHistories(ids,!!meta);
       const hist=x=>{const h=H.get(x);return am?h.filter(r=>r.day&&r.day<today):h;};
       for(const r of await Q(`SELECT p.player_id,p.name,p.club_id,p.birth_year,cl.abbrev club_abbrev,cl.name club_name FROM players p
           LEFT JOIN clubs cl ON cl.club_id=p.club_id WHERE p.player_id IN (SELECT value FROM json_each(?))`,[J(ids)])) info[r.player_id]=r;
       const ha=hist(pid), me=info[pid]||{player_id:pid};
       const hbs=new Map(opps.map(o=>[o,hist(o)])), clubOf=await muClubMap([ha,...hbs.values()],ids);
-      const out=opps.map(o=>{const hb=hbs.get(o),oi=info[o]||{};
+      const projected=new Map();
+      if(meta&&!am) for(const r of await Q(`SELECT player_id,coalesce(adj_rating,rating) elo FROM player_ratings
+          WHERE player_id IN (SELECT value FROM json_each(?))`,[J(ids)])) projected.set(r.player_id,r.elo);
+      const rating=(x,h)=>projected.get(x)??muRatingNow(h,info[x]?.birth_year,today,config);
+      const ra=rating(pid,ha), da=meta?correction(ha,today,ra,meta.forecast):null;
+      const out=opps.map(o=>{const hb=hbs.get(o),oi=info[o]||{},rb=rating(o,hb);
         return {playerId:o,name:oi.name||null,clubId:oi.club_id||null,clubAbbrev:oi.club_abbrev||null,...muSummary(hb,today),
-          ratingNow:Math.round(muRatingNow(hb,oi.birth_year,today)),...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,clubOf,today,me.birth_year,oi.birth_year)};});
+          ratingNow:Math.round(rb),...matchupModel(ha,hb,pid,o,me.club_id,oi.club_id,clubOf,today,me.birth_year,oi.birth_year,config),
+          ...(meta?forecast(ra,rb,da,correction(hb,today,rb,meta.forecast),meta.forecast):{})};});
       const cids=[...new Set(out.flatMap(r=>r.commonList.map(c=>c.opp)))], names={};
       if(cids.length) for(const r of await Q('SELECT player_id,name FROM players WHERE player_id IN (SELECT value FROM json_each(?))',[J(cids)])) names[r.player_id]=r.name;
       for(const r of out) for(const c of r.commonList) c.name=names[c.opp]??null;
       out.sort((x,y)=>x.p-y.p);
-      return {player:{...me,...muSummary(ha,today),ratingNow:Math.round(muRatingNow(ha,me.birth_year,today)),asof:am?asof:null},opponents:out};
+      return {snapshot:meta,player:{...me,...muSummary(ha,today),ratingNow:Math.round(ra),asof:am?asof:null},opponents:out};
     },
   };
 }

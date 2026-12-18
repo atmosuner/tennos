@@ -276,8 +276,11 @@ def main() -> int:
     print(f"parsed: {len(fetched)} total, {len(guncel)} güncel")
 
     if not guncel:
-        print("güncel turnuva yok — çıkılıyor")
-        return 0
+        if not fetched:
+            print("turnuva listesi okunamadı", file=sys.stderr)
+            return 1
+        print("güncel turnuva yok — mevcut veriden reytingler güncelleniyor")
+        return 0 if args.no_rebuild else rebuild_ratings_and_web(args)
 
     # 3. Merge into tournaments.json
     existing = load_existing(TOURNAMENTS_JSON)
@@ -305,8 +308,8 @@ def main() -> int:
     print(f"filtered_yas: ikort güncel={len(ikort_ids)}, db güncel={len(db_ids)}, sadece db'de={len(only_in_db)}, toplam={len(all_ids)}")
 
     if not all_ids:
-        print("yaş kategorisinde güncel turnuva yok — çıkılıyor")
-        return 0
+        print("yaş kategorisinde güncel turnuva yok — mevcut veriden reytingler güncelleniyor")
+        return 0 if args.no_rebuild else rebuild_ratings_and_web(args)
 
     for t in guncel_yas:
         print(f"  {t['turnuvaId']}  {t['turnuvaAdi']}  [{t['kategori']}]  {t['tarih']}")
@@ -363,6 +366,11 @@ def main() -> int:
         kpp_cmd.append("--no-ssl-verify")
     if not run(kpp_cmd, args.dry_run):
         print("klasman profilleri başarısız — devam", file=sys.stderr)
+    return rebuild_ratings_and_web(args)
+
+
+def rebuild_ratings_and_web(args):
+    """Project to the build date even when the tournament list is quiet."""
     print("\n[build_ratings]")
     if not run([sys.executable, str(WORK / "build_ratings.py")], args.dry_run):
         return 1

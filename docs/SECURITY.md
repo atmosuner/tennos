@@ -2,6 +2,15 @@
 
 The repo and the `outputs-data` / `outputs-backup` releases are **public**.
 
+## Combined Elo data boundary
+
+Only the rating build needs precise ages. Current comparisons reuse the
+projected rating. Historical comparisons use public birth years. Model
+metadata contains global constants only. The paired layer reads existing
+rating history and exports no new individual estimate. Research exports
+contain aggregate metrics. Keep decrypted age input, release archives,
+uncompressed SQLite copies and D1 migration SQL out of Git.
+
 ## Birth dates (owner's rules)
 
 Full birth dates (DD-MM-YYYY, from ikort participant lists) are used **only in the Elo

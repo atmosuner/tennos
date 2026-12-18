@@ -26,7 +26,7 @@ Bootstrap: resampling players (clustered), 200 draws.
   python3 work/backtest_confidence.py --db X.db --birth-dates Y.json
 
 Standard library only; ~3-6 minutes (longer with --grid / --ablation). Retirements are in
-the targets (player_rating_history has no result type); they are ~1% of rated matches.
+the targets (all rated results count in this diagnostic); they are ~1% of rated matches.
 """
 from __future__ import annotations
 
@@ -47,23 +47,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_ratings as br  # noqa: E402
 import elo_confidence as ec  # noqa: E402
 
-PROD = (br.RD_MIN, br.RD_START, br.RD_GROWTH, br.RD_START)          # floor, cap, growth, start
 SHADOW = (ec.SH_FLOOR, ec.SH_CAP, ec.SH_GROWTH, ec.SH_START)
 NMAX = 10
 
 
-def build(src: Path, birth: Path | None, work: Path) -> Path:
+def build(src: Path, birth: Path | None, work: Path, model=br.COMBINED) -> Path:
     db = work / "tennos.db"
     shutil.copyfile(src, db)
     orig = br.load_birth_dates
     br.load_birth_dates = (lambda: orig(birth)) if birth else (lambda: {})
-    argv = sys.argv
     try:
-        sys.argv = ["build_ratings", "--db", str(db), "--top", "0"]
         with contextlib.redirect_stdout(io.StringIO()):
-            br.main()
+            br.rebuild(db, model)
     finally:
-        sys.argv = argv
         br.load_birth_dates = orig
     return db
 
@@ -212,9 +208,15 @@ def main() -> int:
     ap.add_argument("--birth-dates", type=Path, default=br.BIRTH_DATES_PATH)
     ap.add_argument("--step", type=int, default=30)
     ap.add_argument("--horizon", type=int, default=183)
+    variants = ap.add_mutually_exclusive_group()
+    variants.add_argument("--legacy", action="store_true", help="original confidence study baseline")
+    variants.add_argument("--adaptive", action="store_true", help="frozen candidate on scratch copy")
     ap.add_argument("--grid", action="store_true", help="coordinate search of the shadow constants")
     ap.add_argument("--ablation", action="store_true", help="extra features on top of the shadow RD")
     args = ap.parse_args()
+    model = br.ADAPTIVE if args.adaptive else br.LEGACY if args.legacy else br.COMBINED
+    baseline = (model.min_rd, model.start_rd, br.RD_GROWTH, model.start_rd)
+    print(model.version)
     src = args.db.resolve()
     if not src.exists():
         raise SystemExit(f"no database: {src}")
@@ -223,8 +225,8 @@ def main() -> int:
         print("note: no birth_dates.json - birth years only; numbers differ from production")
     sqlite3.connect(f"file:{src}?mode=ro", uri=True).execute("PRAGMA quick_check").fetchone()
     with tempfile.TemporaryDirectory(prefix="backtest-conf-") as tmp:
-        rows = load_rows(build(src, birth, Path(tmp)))
-    prod_pre, prod_post = replay(rows, *PROD)
+        rows = load_rows(build(src, birth, Path(tmp), model))
+    prod_pre, prod_post = replay(rows, *baseline)
     obs, L = snapshots(rows, prod_pre, args.step, args.horizon, args.ablation)
     H = args.horizon
     split = lambda o: ("holdout" if o["D"] > L - 183 else "val" if L - 549 < o["D"] <= L - 366
@@ -236,7 +238,7 @@ def main() -> int:
     sh_pre, sh_post = replay(rows, *SHADOW)
     models = {
         "C_const": lambda o: 80.0 ** 2,
-        "C00 production RD": lambda o: grown(prod_post, o, PROD[1], PROD[2]) ** 2,
+        "C00 production RD": lambda o: grown(prod_post, o, baseline[1], baseline[2]) ** 2,
         "C04 shadow RD (eci-1)": lambda o: grown(sh_post, o, SHADOW[1], SHADOW[2]) ** 2,
     }
 

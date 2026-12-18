@@ -9,7 +9,7 @@ list).
 Then splits into two files so a first visit (home page) doesn't have to download
 match-level data it never queries:
 
-- tennos-web.db        "core": clubs, players, tournaments, player_ratings,
+- tennos-web.db        "core": clubs, players, tournaments, player_ratings, rating_model,
                         web_precomputed (home page's stats/homeInsights, computed
                         here once instead of via heavy correlated subqueries in
                         the browser). Fetched eagerly on every page load.
@@ -43,7 +43,7 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 DST_FULL = WEB_DIR / "tennos-web-detail.db"
 DST_CORE = WEB_DIR / "tennos-web.db"
 
-CORE_TABLES = ("clubs", "players", "tournaments", "player_ratings", "web_precomputed")
+CORE_TABLES = ("clubs", "players", "tournaments", "player_ratings", "rating_model", "web_precomputed")
 DETAIL_ONLY_TABLES = ("matches", "klasman_puan", "player_rating_history")
 
 DATA_VERSION = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
@@ -266,6 +266,7 @@ def compute_field_strength(conn: sqlite3.Connection) -> dict:
 
 
 def write_web_precomputed(conn: sqlite3.Connection) -> None:
+    model = json.loads(conn.execute("SELECT payload FROM rating_model WHERE id=1").fetchone()[0])
     stats = compute_stats(conn)
     insights = compute_home_insights(conn)
     cur = conn.cursor()
@@ -278,7 +279,8 @@ def write_web_precomputed(conn: sqlite3.Connection) -> None:
          ("fieldStrength", json.dumps(compute_field_strength(sqlite3.connect(f"file:{SRC}?mode=ro", uri=True)))),  # source db: has the indexes this join needs
          # data version: the browser sends it to the D1 worker (?v=) so cached /db/* answers
          # turn over with each refresh; sync_d1.py writes the same value into D1's meta table
-         ("meta", json.dumps({"version": DATA_VERSION}))],
+         ("meta", json.dumps({"version": DATA_VERSION, "ratingModelVersion": model["ratingModelVersion"],
+                               "asOf": model["asOf"]}))],
     )
     conn.commit()
 
@@ -330,7 +332,6 @@ def main() -> int:
     cols = [r[1] for r in cur.execute("PRAGMA table_info(matches)").fetchall()]
     if "raw_text" in cols:
         cur.execute("ALTER TABLE matches DROP COLUMN raw_text")
-    strip_indexes(cur)
     # Denormalize dominant age_group onto tournaments so the core DB can filter/list
     # without touching the matches table (which only lives in the detail DB).
     cols_t = [r[1] for r in cur.execute("PRAGMA table_info(tournaments)").fetchall()]
@@ -344,7 +345,9 @@ def main() -> int:
         )
     """)
     conn.commit()
-    write_web_precomputed(conn)  # needs matches/player_rating_history, so before the core copy splits them off
+    write_web_precomputed(conn)
+    # Keep lookup indexes through tournament aggregation and history joins.
+    strip_indexes(cur)
     conn.commit()
 
     # tennos-web.db (core): copy of the slimmed full db, then drop the detail-only tables.

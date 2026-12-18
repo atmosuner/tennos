@@ -801,9 +801,9 @@ syncPalBtns();
 </script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js"></script>
-<script src="dbcore.js?v=2026-12-16a"></script>
+<script src="dbcore.js?v=2026-12-18-combined1"></script>
 <script src="metrics.js?v=2026-12-17d"></script>
-<script src="oyuncum.js?v=2026-12-16zc"></script>
+<script src="oyuncum.js?v=2026-12-18-combined1"></script>
 <script src="aiprompt.js?v=2026-12-15"></script>
 <script>
 // ===== Client-side SQLite (sql.js). Mirrors the old serve.py JSON API. =====
@@ -811,7 +811,7 @@ syncPalBtns();
   let DB=null, SQL=null, detailPromise=null;
   // Cache-bust on schema change: bump DB_SCHEMA_VER whenever the web DB columns/tables
   // change, so returning visitors re-download instead of running new SQL on an old DB.
-  const DB_SCHEMA_VER='2026-12-17-eloconf';
+  const DB_SCHEMA_VER='2026-12-18-combined1';
   // build_web_db.py strips non-PK indexes from both shipped .db files to cut download
   // size (~35% smaller); rebuild them here so query performance matches the source DB.
   // Keep these lists in sync with build_web_db.py's index drop.
@@ -852,6 +852,8 @@ syncPalBtns();
     SQL=await initSqlJs({locateFile:f=>`https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}`});
     DB=await fetchDB('tennos-web.db.gz');
     DB.exec(CORE_INDEX_SQL);
+    const meta=JSON.parse(window.kxMeta());
+    if(meta.ratingModelVersion!=='elo-combined-1')throw new Error('Reyting verisi güncelleniyor. Sayfayı yenileyin.');
   };
   // Detail db (matches/sets/klasman_puan/player_rating_history, plus a self-contained copy
   // of the core tables — sql.js has no ATTACH-from-bytes, so it can't join across two
@@ -859,7 +861,15 @@ syncPalBtns();
   // match-level data (rankings' kp column, player profile, tournament detail, h2h, compare).
   window.ensureDetail=function(){
     if(detailPromise) return detailPromise;
-    detailPromise=fetchDB('tennos-web-detail.db.gz').then(db=>{db.exec(DETAIL_INDEX_SQL);DB=db;});
+    const version=JSON.parse(window.kxMeta()).version;
+    detailPromise=fetchDB('tennos-web-detail.db.gz').then(db=>{
+      const row=db.exec("SELECT json FROM web_precomputed WHERE key='meta'")[0];
+      if(!row||JSON.parse(row.values[0][0]).version!==version){
+        db.close();
+        throw new Error('Veri sürümü değişti. Sayfayı yenileyin.');
+      }
+      db.exec(DETAIL_INDEX_SQL);DB=db;
+    });
     return detailPromise;
   };
   async function ungzip(resp,pre){
@@ -1030,6 +1040,7 @@ syncPalBtns();
     try{
       const res=await fetch(`${DB_PROXY}/db${path}?${query?query+'&':''}v=${encodeURIComponent(v)}`,{signal:ctl.signal});
       if(!res.ok) throw new Error('db '+res.status);
+      if(!v||res.headers.get('X-Db-Version')!==v)throw new Error('D1 sürümü farklı');
       return await res.json();
     } finally { clearTimeout(tm); }
   }
@@ -1311,14 +1322,11 @@ async function home(){
         <span style="color:var(--accent-ink)">▸</span> Elo reyting nasıl hesaplanır?
       </summary>
       <div style="margin-top:12px;color:var(--dim);font-size:13.5px;line-height:1.7;display:grid;gap:8px">
-        <p style="margin:0">Elo oyuncunun <b style="color:var(--txt2)">gerçek seviyesini</b> gösterir: kim kimi yener. Her yerde aynı sayı kullanılır; kazanma ihtimalleri de bununla hesaplanır. Çocuklar hızlı geliştiği için yaş da hesaba girer: 11 yaşında başlayan oyuncu <b style="color:var(--txt2)">1500</b> ile başlar; daha küçük başlayan daha düşük, daha büyük başlayan daha yüksek puanla başlar (yılda ~120 puan).</p>
-        <p style="margin:0"><b style="color:var(--txt2)">Fark = kazanma ihtimali:</b> 50 puan fark yaklaşık %65, 100 puan %77, 190 puan %91 kazanma ihtimali demektir. Büyük yaştaki çocukların puanı doğal olarak daha yüksektir; yaşına göre ne kadar iyi olduğunu Elo'nun yanındaki yüzde gösterir: oyuncunun kendisinden en fazla 6 ay büyük ya da küçük aktif oyuncuların yüzde kaçından iyi olduğu. Profildeki sıra kartında da oyuncunun kendi kategorisindeki yeri (en düşük, ortanca, ilk 10 eşiği, en yüksek) görünür.</p>
-        <p style="margin:0"><b style="color:var(--txt2)">Başka Elo'larla karşılaştırılamaz:</b> satrançta ya da profesyonel teniste (Tennis Abstract) 100 puan fark yaklaşık %64 demektir; burada ölçek daha diktir ve 1500, 11 yaşındaki yeni bir oyuncunun başlangıcıdır. Bu yüzden 12 ve 14 yaş kategorilerinin en iyileri 2500–3200 civarındadır; sayı yalnızca bu havuzdaki oyuncularla kıyaslanınca anlamlıdır.</p>
-        <p style="margin:0">Maçlar arasında oyuncunun puanı yaşı ilerledikçe kendiliğinden artar (temel hız <b style="color:var(--txt2)">12,5 yaşa kadar yılda +120, sonra +96</b>). Bu artış oyun sıklığına bağlıdır: son 12 ayda 8 ve daha fazla maç oynayan tam hızın 1,5 katı, hiç oynamayan 0,85 katı gelişir — düzenli oynayan çocuk daha hızlı gelişir, ara veren o kadar gelişmez. <b style="color:var(--txt2)">Üst yaş grubunda oynayan</b> çocuk, son 10 maçında üst yaşta oynadığı maçların payına göre %30'a kadar daha hızlı gelişir. Bu sayede büyük yaş grubunda oynayan küçük bir oyuncu, büyüklere kaybedince fazla puan kaybetmez; onları yenerse çok puan kazanır.</p>
-        <p style="margin:0">Her maçta kazanılan ya da kaybedilen puan rakibin gücüne göre değişir. Eşit güçte biriyle oynayan yerleşmiş bir oyuncu yaklaşık <b style="color:var(--txt2)">±28</b> puan kazanır ya da kaybeder. Bu miktar maçın skoruna (6-0 6-0 galibiyeti, 7-6 7-6 galibiyetinden daha çok puan getirir) ve turnuvanın seviyesine (Süper Kategori/MTB/TŞ &gt; Kategori 1 &gt; Kategori 2 &gt; Hafta Sonu) göre artar ya da azalır.</p>
-        <p style="margin:0"><b style="color:var(--txt2)">Skor da önemlidir:</b> sonuç yarı yarıya kazanma/kaybetmeye, yarı yarıya alınan oyun payına göre değerlendirilir. Kendinden çok güçlü bir rakibe tiebreak'te kaybeden, beklenenden iyi oynadığı için çok az puan kaybeder; zayıf bir rakibi zorlanarak yenen de az puan alır. Kural nettir: kaybeden asla puan kazanmaz, kazanan asla puan kaybetmez, ve her maçta en az normal değişimin %20'si kadar puan el değiştirir. Elo raporunda bu maçlar "yakın mağlubiyet · asgari kayıp" ya da "zorlu galibiyet · asgari puan" diye işaretlenir.</p>
-        <p style="margin:0">Her oyuncunun bir de <b style="color:var(--txt2)">belirsizlik</b> payı vardır (profilde ± ile gösterilir). Yeni başlayan ya da uzun süre oynamayan oyuncunun belirsizliği yüksektir ve puanı hızlı değişir (eşit maçta ±53'e kadar); maç yaptıkça belirsizlik azalır ve puan oturur. Bu, satrançtaki Glicko sistemine benzer.</p>
-        <p style="margin:0">Biten maçlar sayılır. Başlamış bir maçta oyunculardan biri çekilirse çekilen yenik sayılır, ama puan değişimi normalin yarısıdır (o ana kadarki skor hesaba girer); bu maçlar galibiyet-mağlubiyet sayısına katılmaz. Skor girilmemiş maçlar ve walkover (maça hiç çıkılmaması) sayılmaz. Sıralamada yalnızca son 12 ayda maçı olan oyuncular sıra alır; diğerleri listenin sonunda "pasif" olarak görünür.</p>
+        <p>Birleşik Elo, oyuncunun gücünü tek puanla gösterir. 11 yaşında başlangıç puanı 1500’dür. Diğer yaşlarda yaş farkından kaynaklanan puanın yarısı başlangıca eklenir.</p>
+        <p>Yaşa bağlı artış 12,5 yaşa kadar yılda 120, sonrasında 96 puandır. Son 365 gündeki maç sıklığı bu artışı 0,85 ile 1,70 arasında bir katsayıyla çarpar. İlk 10 tamamlanmış maçtan sonra yakın tarihli maçların önemi artar. Son dört maçta üst yaşta oynama, maç öncesi artışı en fazla %15 yükseltir.</p>
+        <p>Maç puanının %20’si sonuçtan, %80’i ölçeklenmiş oyun payından gelir. Skor eksikse yalnızca sonuç kullanılır. Belirsizlik, turnuva kademesi ve skor farkı puan değişimini etkiler. Kazanan puan kazanır, kaybeden puan kaybeder.</p>
+        <p>Çekilme durumunda puan değişimi %75 ağırlıkla uygulanır. Bu maçlar galibiyet ve mağlubiyet toplamlarına girmez. Hükmen sonuçlar ve çiftler hesaba katılmaz.</p>
+        <p>Maç raporundaki beklenti, maç öncesi Elo farkına dayanır. Karşılaştır ve Analiz ayrıca son 10 tamamlanmış maçı, deneyimi ve ara süresini kullanarak kazanma olasılığını hesaplar. Bu tahmin profil puanını değiştirmez.</p>
       </div>
     </details>`;
 }
@@ -1651,8 +1659,8 @@ function drawEloReport(){
     return parts.join('');};
   const chips=r=>`<span class="elo-chip t-${r.tier}">${ELO_TIER[r.tier]} ×${r.tierMult.toFixed(2).replace('.',',')}</span>`+
     (r.share!=null?`<span class="elo-chip" title="Kazananın oyun payı ${eloPct(r.share)} · maç puanı ${r.matchScore.toFixed(2).replace('.',',')} (beklenen ${r.expected.toFixed(2).replace('.',',')})">skor ×${r.marginMult.toFixed(2).replace('.',',')}</span>`:'')+
-    (r.retired?`<span class="elo-chip" title="Maç çekilmeyle bitti: çekilen oyuncu yenik sayılır, puan değişimi normalin yarısı; o ana kadarki skor hesaba girer. G-M sayısına katılmaz.">${r.won?'rakip çekildi':'çekildi'} · ×0,5</span>`:'')+
-    (r.clipped?`<span class="elo-chip" title="Skor beklenene yakın ya da daha iyi: kaybeden yalnız asgari puanı (normal kaybın %20'si) kaybeder, kazanan yalnız asgari puanı alır">${r.won?'zorlu galibiyet · asgari puan':'yakın mağlubiyet · asgari kayıp'}</span>`:'')+
+    (r.retired?`<span class="elo-chip" title="Maç çekilmeyle bitti: çekilen oyuncu yenik sayılır, puan değişimi normalin %75’i, o ana kadarki skor hesaba girer. G-M sayısına katılmaz.">${r.won?'rakip çekildi':'çekildi'} · ×0,75</span>`:'')+
+    (r.clipped?`<span class="elo-chip" title="Skor beklenene yakın ya da daha iyi: kaybeden yalnız asgari puanı (normal kaybın %10'u) kaybeder, kazanan yalnız asgari puanı alır">${r.won?'zorlu galibiyet · asgari puan':'yakın mağlubiyet · asgari kayıp'}</span>`:'')+
     (r.k!=null?(k=>`<span class="elo-chip" title="Puanın ne kadar hızlı değiştiği: yeni ya da uzun ara vermiş oyuncuda (yüksek belirsizlik) büyük, oturmuş oyuncuda küçük">K ${k}${k>90?' · yüksek belirsizlik':''}</span>`)(eloK(r.k)):'');
   const mcard=r=>`<div class="elo-m"><div class="top"><span class="muted" style="font-size:12px">${esc(r.date)}</span>
       <a href="#/player/${r.opponentId}" style="font-weight:700">${esc(r.opponentName||'')}</a>
@@ -1661,7 +1669,7 @@ function drawEloReport(){
   const best=[...rows].filter(r=>r.delta>0).sort((a,b)=>b.delta-a.delta).slice(0,5);
   const worst=[...rows].filter(r=>r.delta<0).sort((a,b)=>a.delta-b.delta).slice(0,5);
   const topSec=`<div class="elo-sec"><h3>En çok etkileyen maçlar</h3>
-    <p class="sub">Puan değişimi = K × turnuva kademesi × skor farkı × (maç puanı − beklenti); maç puanı yarı sonuç, yarı oyun payıdır. Güçlü rakibi, büyük turnuvada, net skorla yenmek en çok kazandırır.</p>
+    <p class="sub">Puan değişimi = K × turnuva kademesi × skor farkı × (maç puanı − beklenti); maç puanının %20’si sonuçtan, %80’i ölçeklenmiş oyun payından gelir. Güçlü rakibi, büyük turnuvada, net skorla yenmek en çok kazandırır.</p>
     <div class="elo-mt"><div><div class="elo-kick" style="color:var(--win)">En çok kazandıranlar</div>${best.map(mcard).join('')||'<p class="muted">—</p>'}</div>
     <div><div class="elo-kick" style="color:var(--loss)">En çok kaybettirenler</div>${worst.map(mcard).join('')||'<p class="muted">—</p>'}</div></div></div>`;
   // ---- rakip gücüne göre
@@ -1683,9 +1691,9 @@ function drawEloReport(){
     <div style="overflow-x:auto;margin-top:12px;max-height:520px;overflow-y:auto"><table class="elo-tbl"><thead><tr>
       <th class="tl" title="Sonuç">S</th><th class="tl">Tarih</th><th class="tl">Rakip · Elo</th><th>Skor</th><th title="Maçtan önce kazanma ihtimali">Kazanma ihtimali</th><th title="Etkin değişim katsayısı (belirsizliğe göre)">K</th><th title="Turnuva kademesi çarpanı">Kademe</th><th title="Skor farkı çarpanı">Skor</th><th title="Önceki maçtan bu yana yaş gelişimi (oyun sıklığına göre)">Yaş</th><th>Δ</th><th>Sonra</th></tr></thead>
       <tbody>${trs.join('')}</tbody></table></div></details></div>`;
-  const foot=`<p class="muted" style="font-size:12px;margin:16px 2px 0">Formül: yeni puan = eski puan + yaş gelişimi + K × kademe × skor × (sonuç − beklenti). Beklenti = 1 / (1 + 10<sup>(rakip − kendisi)/190</sup>).
-    K oyuncunun belirsizliğine göre değişir (Glicko benzeri): yeni ya da uzun ara vermiş oyuncuda büyük, oturmuş oyuncuda küçük. Yaş gelişimi 12,5 yaşa kadar yılda 120, sonra 96 puan; son 12 ayda 8+ maç oynayan ×1,5, hiç oynamayan ×0,85; üst yaş kategorisinde oynayan (son 10 maçına göre) ×1,3'e kadar.
-    Kademe: Haftasonu ×1,30 · Kat. 2 ×1,35 · Kat. 1 ×1,38 · MTB/Süper ×1,40. W.O. sayılmaz; yarıda bırakılan maç bırakan için yarım ağırlıklı mağlubiyettir.</p>`;
+  const foot=`<p class="muted" style="font-size:12px;margin:16px 2px 0">Geçmiş maç beklentisi = 1 / (1 + 10<sup>(rakip − oyuncu)/190</sup>).
+    Puan değişiminde rakibin belirsizliği de hesaba katılır. K, oyuncunun belirsizliği arttıkça büyür. Çekilmede çarpan 0,75’tir. Hükmen maçlar sayılmaz.
+    Karşılaştır ve Analiz ekranlarında model, olasılığı geçmiş sonuçlara göre ayrıca düzeltir.</p>`;
   box.innerHTML=`${XB}${head}${waterfall}${tg}${chart}<div id="eloBench"></div>${tourSec}${topSec}${bandSec}${tblSec}${foot}`;;eloBench(pr,all);
   wireEloChart();
 }
@@ -1906,7 +1914,7 @@ async function player(id){
         <div class="ps-sect">
           ${r&&r.adj_rating!=null?`
           <div class="ps-elo"><div>
-          <div style="font-size:12px;font-weight:500;color:#9aa0aa" title="Gerçek seviye: kazanma ihtimalleri bu sayıyla hesaplanır">Elo reyting</div>
+          <div style="font-size:12px;font-weight:500;color:#9aa0aa" title="Birleşik Elo, maç tahmininin başlangıç puanıdır">Elo reyting</div>
           <div class="bigrating">${Math.round(r.adj_rating)}</div>
           </div>${scoreRings(r)}</div>
 `:`
@@ -2071,7 +2079,7 @@ async function player(id){
   window._currentAiPrompt=aiPrompt;
   window._currentPlayerId=id;
 
-  const cached=(() => { try{ const s=localStorage.getItem('ai_analysis_'+id); return s?JSON.parse(s):null; } catch(e){ return null; } })();
+  const cached=(() => { try{ const s=localStorage.getItem('ai_analysis_combined1_'+id); return s?JSON.parse(s):null; } catch(e){ return null; } })();
   const cachedHtml=cached?renderAiResponse(cached.response):'';
   const cachedMeta=cached?`<span class="tag" style="margin-left:8px">${new Date(cached.ts).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'})}</span>`:'';
 
@@ -2201,7 +2209,7 @@ async function analyzeWithGemini(){
     if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err.error?.message||resp.statusText);}
     const data=await resp.json();
     const text=data.text||'Yanıt alınamadı.';
-    try{ localStorage.setItem('ai_analysis_'+window._currentPlayerId, JSON.stringify({ts:Date.now(),response:text})); }catch(e){}
+    try{ localStorage.setItem('ai_analysis_combined1_'+window._currentPlayerId, JSON.stringify({ts:Date.now(),response:text})); }catch(e){}
     window._lastAiResponse=text;
     res.innerHTML=renderAiResponse(text);
     // update header date
@@ -3233,8 +3241,24 @@ function cmpPdf(){
   <script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></body></html>`);
   w.document.close();
 }
+function combinedForecast(mu){
+  const o=mu?.opponents?.[0];
+  if(!o?.combined) return '<span class="muted">Tahmin yok.</span>';
+  const pct=p=>p<.001?'&lt;%0,1':p>.999?'&gt;%99,9':'%'+(p*100).toFixed(1).replace('.',',');
+  const side=(name,p,core)=>`<div style="min-width:0;overflow-wrap:anywhere">
+    <b>${esc(name||'—')}</b>
+    <div style="font-size:24px;font-weight:700;font-variant-numeric:tabular-nums">${pct(p)}</div>
+    <span class="muted">Yalnız Elo ${pct(core)}</span></div>`;
+  return `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:12px">
+    ${side(mu.player.name,o.p,o.pElo)}
+    <div style="text-align:right">${side(o.name,1-o.p,1-o.pElo)}</div></div>
+    <div style="background:#f97316;height:7px;border-radius:5px;overflow:hidden;margin:10px 0">
+      <div style="background:#3b82f6;height:100%;width:${o.p*100}%"></div></div>
+    <span class="muted" style="font-size:12px">Son maçlara göre düzeltme ${['uygulanmadı','bir oyuncuya uygulandı','iki oyuncuya da uygulandı'][o.eligible]}. Tahminler geçmiş maçlarla kalibre edildi.</span>`;
+}
 async function renderCompare(a,b){
-  const [da,db,hh,cm]=await Promise.all([pinfo(a),pinfo(b),api(`/h2h/${a}/${b}`),api(`/common/${a}/${b}`)]);
+  const [da,db,hh,cm,forecast]=await Promise.all([pinfo(a),pinfo(b),api(`/h2h/${a}/${b}`),api(`/common/${a}/${b}`),
+    api('/matchup'+qs({p:a,opps:b})).catch(()=>null)]);
   const ra=da.rating||{}, rb=db.rating||{};
   const clubA=da.player||{}, clubAId=clubA.club_id, clubAName=clubA.club_name||ra.club_name||'';
   const clubB=db.player||{}, clubBId=clubB.club_id, clubBName=clubB.club_name||rb.club_name||'';
@@ -3267,6 +3291,7 @@ async function renderCompare(a,b){
       <div class="n vsb"><a href="#/player/${b}" style="color:inherit">${esc(bName2)}</a>${ctx(bName2,clubBName,byB,eloOf(rb))}</div>
     </div>
     <p class="sub" style="text-align:center;margin-top:0">${hh.total} karşılaşma · ${leadTxt}</p>
+    <div class="card" style="margin-bottom:16px"><b>Birleşik Elo · Kazanma olasılığı</b>${combinedForecast(forecast)}</div>
     <details class="card ca" id="cmpAnaD" style="margin-bottom:16px"><summary><span class="ca-head" style="margin:0">Analiz <span class="muted">· modelin sayılarından otomatik</span></span><span class="toggle-arrow">▾</span></summary><div id="cmpAna"><p class="muted" style="margin:8px 0 0">hazırlanıyor…</p></div></details>
     <div class="card" style="margin-bottom:16px">
       <div style="max-width:640px;margin:0 auto">
@@ -3325,7 +3350,7 @@ async function renderCompare(a,b){
   // Analiz: closed by default, data fetched on first open (saves D1 reads)
   {const det=document.getElementById('cmpAnaD'); let loaded=false;
     if(det) det.addEventListener('toggle',()=>{ if(!det.open||loaded) return; loaded=true;
-      Promise.all([api('/elo_report/'+a).catch(()=>null),api('/elo_report/'+b).catch(()=>null),api('/matchup'+qs({p:a,opps:b})).catch(()=>null)]).then(([ea,eb,mu])=>{
+      Promise.all([api('/elo_report/'+a).catch(()=>null),api('/elo_report/'+b).catch(()=>null),forecast]).then(([ea,eb,mu])=>{
         const el=document.getElementById('cmpAna'); if(!el) return;
         try{ el.innerHTML=cmpAnalysisHtml(a,b,aName,bName2,ea,eb,mu,cm);
           if(ea&&eb&&ea.rows&&ea.rows.length&&eb.rows&&eb.rows.length){
@@ -3882,8 +3907,7 @@ function anRender(){
     <div class="an-leg" id="anSrcLeg"></div>
     <div class="an-scroll"><table class="an-tbl"><thead><tr><th>Rakip</th><th>Durum</th><th title="Elo (bugün): kazanma olasılığı bununla hesaplanır">Elo</th><th title="ikort klasman puanı · bu listede KS sırası / güç sırası">Klasman</th><th>Son 10</th><th>H2H</th><th title="Ortak rakiplere karşı sonuçlar: kimin daha iyi olduğu ve ortak rakip sayısı">Ortak rakip</th><th>Kazanma</th><th>Güven</th></tr></thead>
       <tbody id="anBody"></tbody></table></div>
-    <p class="muted" style="font-size:12.5px;margin-top:14px">Model: Elo kazanma olasılığı + H2H, ortak rakipler, rakibin kulübüne karşı sonuçlar ve son 10 maç formu düzeltmeleri.
-      Son 6 aydan 8 bin maçlık örnekte geriye dönük test: doğruluk %78,8; olasılıklar yalnız Elo'dan daha isabetli (log-loss 0,464 → 0,441). Satıra tıklayınca döküm açılır.</p>`;
+    <p class="muted" style="font-size:12.5px;margin-top:14px">Birleşik Elo, her oyuncunun son sonuçlarını beklentilerle karşılaştırır. Ayrıntılar için satıra dokunun.</p>`;
   out.querySelectorAll('.an-groups a').forEach(a=>a.onclick=()=>anGo({g:a.dataset.g,run:'1'}));
   const sel=$('#anSort'); sel.value=S.sort; sel.onchange=()=>{S.sort=sel.value;anBody();};
   const dsel=$('#anDurum'); dsel.value=S.durum||''; dsel.onchange=()=>{S.durum=dsel.value;anBody();};
@@ -3907,7 +3931,7 @@ function anBody(){
       ${cnt.nodata?card('Veri yok',cnt.nodata,AN_COL.nodata,'maç geçmişi yok'):''}`;
   $('#anCount').textContent=`${rows.length} rakip`+(S.durum?` · ${S.durum}`:'');
   const nul=v=>v==null?1e9:v;
-  const by={hard:(a,b)=>a.p-b.p, easy:(a,b)=>b.p-a.p, ks:(a,b)=>nul(a.ik.ks)-nul(b.ik.ks), elo:(a,b)=>(b.matches?b.ratingNow:0)-(a.matches?a.ratingNow:0), common:(a,b)=>b.adj.common-a.adj.common,
+  const by={hard:(a,b)=>a.p-b.p, easy:(a,b)=>b.p-a.p, ks:(a,b)=>nul(a.ik.ks)-nul(b.ik.ks), elo:(a,b)=>(b.matches?b.ratingNow:0)-(a.matches?a.ratingNow:0), common:(a,b)=>(b.commonABetter-b.commonBBetter)-(a.commonABetter-a.commonBBetter),
     mis:(a,b)=>(b.mis??-1e9)-(a.mis??-1e9)}[S.sort];
   rows.sort(by);
   $('#anBody').innerHTML=rows.map(o=>{
@@ -3952,6 +3976,11 @@ function anToggle(tr){
     row('<span title="Karşı tarafın kulübündeki oyunculara karşı sonuç">Kulübe karşı</span>', wl(o.clubW,o.clubL), wl(o.clubBW,o.clubBL), better(rate(o.clubW,o.clubL),rate(o.clubBW,o.clubBL)), 'club'),
     row('Son 10 maç', wl(P.formW,P.formL), wl(o.formW,o.formL), better(rate(P.formW,P.formL),rate(o.formW,o.formL)), 'form'),
   ];
+  if(o.combined){
+    rows.splice(1);
+    rows.push(`<tr><td>Düzeltme ve kalibrasyon</td><td></td><td></td><td class="num">${eff(o.p-prev)}</td><td class="num">${run(o.p)}</td></tr>`);
+    prev=o.p;
+  }
   const fin=o.p-prev;
   if(Math.abs(fin)>=0.005) rows.push(`<tr><td>Belirsizlik <span class="muted" title="Az maç, uzun ara ya da düzeltmelerin üst sınırı">ⓘ</span></td><td class="num"></td><td class="num"></td><td class="num">${eff(fin)}</td><td class="num">${run(o.p)}</td></tr>`);
   rows.push(`<tr class="tot"><td><b>Kazanma olasılığı</b></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${run(o.p)}</td></tr>`);

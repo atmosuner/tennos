@@ -45,6 +45,37 @@
    - `work/health_check.py data`: fails the run when the newest match is over 21 days old,
      i.e. the scrapers may have stopped finding matches although nothing errored.
 
+## Combined Elo rollout and rollback
+
+The model version is `elo-combined-1`. Ship the same build of both web
+archives together with the versioned browser scripts and the Worker.
+The first sync creates `rating_model`, appends three history columns and
+replaces history per player in chronological order. On the December 18
+release the local migration changed 23,780 player ratings, 318,935 match
+rows and 600,234 history rows. Budget for a heavy first sync. Keep the
+previous D1 snapshot until the remote import succeeds.
+
+The Worker exposes `X-Db-Version`. If it differs from the core data version
+or is absent, the browser uses the matching detail archive. A mismatched
+detail archive requests a reload. The site can therefore serve the new
+model while D1 catches up. During this interval check the data source
+before relying on D1-backed AI profile commentary.
+
+1. Run the test suite, build the two compressed databases from the same
+   verified source and compare the model version and build date in both.
+2. Apply `sync_d1.py diff` to a scratch copy of the previous snapshot.
+   Compare all keyed rows and each player's ordered history to the fresh
+   build. Verify `/matchup` at the build date and at a historical cutoff.
+3. After publishing, check Pages and Worker workflows, then daily refresh.
+   Check `X-Db-Version` against `web_precomputed.meta.version`. Verify the
+   rating report, a comparison and the local detail fallback.
+4. For rollback, restore the prior code and paired web archives together.
+   Roll back the Worker from the same revision. If D1 has already migrated,
+   restore its last verified matching snapshot and corresponding sync baseline.
+   An older schema requires a matching restore or full reload. Preserve the
+   source archive, Klasman history and encrypted age input. Follow the dated
+   restore procedure below if the source itself was affected.
+
 ## Monitoring (`.github/workflows/health.yml`, 07:00 UTC)
 
 `work/health_check.py live` checks:

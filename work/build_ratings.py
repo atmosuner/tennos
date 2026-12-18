@@ -5,45 +5,10 @@ both winner and loser ids are rated; so are retirements, as a loss for the retir
 player at RETIRE_WEIGHT (game share = the score when they quit). Walkover, bye and
 scheduled carry no score signal and are skipped. Retirements never count in W-L.
 
-Junior-specific model (Dec 2026 rework; every knob below was picked by backtest — fit on
-18-6 months ago, checked on the last 6 months: log-loss 0.552 -> 0.403, accuracy
-72.5% -> 81.0%):
-
-* **Age growth.** Juniors improve fast, so a rating is *absolute* strength that drifts up
-  with age: a new player starts at START + offset(age), and between matches every player
-  gains offset(age_now) - offset(age_then) (A_YOUNG Elo/yr up to AGE_BREAK, A_OLD after),
-  scaled by activity: x (ACT_FMIN + (ACT_FMAX - ACT_FMIN) * min(1, n / ACT_NSAT)) where n =
-  matches in the 365 days before this one. Kids who play regularly improve faster than the
-  age curve; kids who stop do not (backtest: returning after >1 yr bias -0.13 -> -0.03).
-  Without this, an 11-year-old who dominated the 10s carried an inflated rating into 12s/14s,
-  and playing up against older kids cost far too much (1 yr older opponent: real win rate
-  47% vs Elo 57%). Players lacking birth_year get it inferred from the age groups played.
-* **K from uncertainty (Glicko-style).** Each player carries a rating deviation RD: new
-  players start at RD_START, every match shrinks it (Glicko-1 update, floor RD_MIN), every
-  idle day grows it (RD^2 += RD_GROWTH^2 per day, cap RD_START). The update step is
-  KAPPA * q * g(RD_opp) * RD'^2, so newcomers and players back from a break move fast and
-  established ones slowly — replaces the old fixed "first 60 matches / 6-month gap" K rules.
-  The stored `expected` is the plain Elo probability (no RD), as used for prediction.
-* **Score margin.** Two parts. (1) K is scaled by the game-share margin (6-0 6-0 counts
-  more than 7-6 6-7 10-8): mult = (1 - MOV_BETA) + MOV_BETA * margin / MOV_MEAN.
-  (2) The match score itself is partly continuous: score = (1 - SCORE_ALPHA) * won +
-  SCORE_ALPHA * clip(0.5 + SCORE_GAMMA * (own game share - 0.5)), so a tight loss to a much
-  stronger player scores near what was expected. The step is then bounded (owner's rules):
-  the winner never loses points and the loser never gains, and each moves by at least
-  SCORE_FLOOR x the plain win/loss step — a close loss costs little but never nothing, a
-  laboured win over a much weaker player still gains a little. (UTR/WTN let a loser gain;
-  the owner rejected both that and a zero-cost loss.) Floor 0.2 costs ~0.0008 log-loss.
-  A match tiebreak counts as one game. Shares are format-independent, so 2X4 needs no
-  special casing. Backtest (Dec 2026): test log-loss 0.4032 -> 0.3963.
-* **Tournament tier.** K x TIER_BASE x (tier weight / weekend weight) ** TIER_GAMMA, tier
-  weights from TTF's 2026 puan talimatı champion points (Süper/MTB/TŞ 1.0, Kat.1 0.68,
-  Kat.2 0.5, Haftasonu 0.22) -> x1.30 / 1.35 / 1.38 / 1.40. Elo already rewards beating
-  strong fields through the opponents' ratings, so a steep tier factor double-counts:
-  a 150-model grid (Dec 2026, SCALE x step x TIER_GAMMA) put the optimum at SCALE 190,
-  step x1.3, TIER_GAMMA 0-0.05 (was 160 / x1.0 / 0.3, i.e. Süper x1.58 over weekend);
-  better in all six 6-month windows since Dec 2023 (log-loss -0.0035..-0.0062, each > 2 SE;
-  test 0.40644 -> 0.40260). A field-strength factor (mean entry rating of the event) and
-  Tennis Abstract-style no-tier both tested; field strength hurt, no-tier ties.
+The default is COMBINED, the December 18 core with adaptive age growth.
+The independent paired layer in estimated_elo changes forecasts only. The
+constants below retain the legacy baseline for reproducible comparisons.
+See docs/ELO_MODEL.md for the full formula and held-out scores.
 
 The rating scale is SCALE (not 400) so numbers stay in a familiar range despite the wide
 age spread; expected() and anything that turns a rating gap into a probability (serve.py
@@ -66,6 +31,9 @@ Output table player_ratings:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
+from dataclasses import asdict, dataclass
 import bisect
 import math
 import re
@@ -124,6 +92,74 @@ SUPER_CATEGORIES = {"MTB", "Milli Takım Belirleme", "Türkiye Şampiyonası", "
                     "Süper Kategori"}
 AGE_GROUPS = (8, 9, 10, 11, 12, 14)
 
+@dataclass(frozen=True)
+class Model:
+    version: str
+    initial: float
+    brk: float
+    max_factor: float
+    saturation: int
+    up: float
+    window: int
+    start_rd: float
+    min_rd: float
+    alpha: float
+    floor: float
+    margin_floor: float | None
+    retirement: float
+    half_life: int | None
+    adapt_start: int | None
+    adapt_end: int | None
+    beta: float | None = None
+
+    def config(self):
+        return dict(asdict(self), start=START_RATING, scale=SCALE, ref=REF_AGE, young=A_YOUNG,
+                    old=A_OLD, min_factor=ACT_FMIN, activity_window=365, growth=RD_GROWTH,
+                    kappa=KAPPA, gamma=SCORE_GAMMA, beta=MOV_BETA if self.beta is None else self.beta, margin_mean=MOV_MEAN,
+                    tier_base=TIER_BASE, tier_gamma=TIER_GAMMA, weights=dict(TIER_WEIGHT),
+                    super_categories=sorted(SUPER_CATEGORIES), categories=list(NATURAL_CATEGORIES))
+
+    def digest(self):
+        return hashlib.sha256(json.dumps(self.config(), sort_keys=True).encode()).hexdigest()
+
+
+def legacy():
+    # Resolve at build time for the existing isolated backtest.py overrides.
+    return Model("elo-legacy", 1., AGE_BREAK, ACT_FMAX, ACT_NSAT, UP_GROWTH, UP_WINDOW,
+                 RD_START, RD_MIN, SCORE_ALPHA, SCORE_FLOOR, None, RETIRE_WEIGHT, None, None, None)
+
+
+LEGACY = legacy()
+ADAPTIVE = Model("elo-adaptive-1", .5, 11.5, 1.7, 4, .15, 4, 115., 50.,
+                 .65, .1, .2, .75, 90, 10, 30)
+
+
+COMBINED = Model("elo-combined-1", .5, 12.5, 1.7, 4, .15, 4, 115., 50.,
+                 .8, .1, .2, .75, 90, 10, 30, beta=.2)
+
+
+def initial_rating(age, model):
+    return START_RATING if age is None else START_RATING + model.initial * age_offset(age, model)
+
+
+def transition(n, model=ADAPTIVE):
+    x = min(1., max(0., (n - model.adapt_start) / (model.adapt_end - model.adapt_start)))
+    return x*x*(3-2*x)
+
+
+def drift_factor(days, completed, day, model):
+    """Sorted prior rated days, including earlier results on this day."""
+    lo = bisect.bisect_right(days, day - 365)
+    hi = bisect.bisect_right(days, day)
+    span = model.max_factor - ACT_FMIN
+    old = ACT_FMIN + span * min(1., (hi-lo) / model.saturation)
+    if not model.half_life or completed <= model.adapt_start:
+        return old
+    mass = sum(2 ** (-(day-d)/model.half_life) for d in days[lo:hi])
+    decay = ACT_FMIN + span * min(1., mass / model.saturation)
+    return old + transition(completed, model) * (decay-old)
+
+
 DATE_RE = re.compile(r"(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})")
 
 
@@ -169,9 +205,9 @@ def expected(rating_a: float, rating_b: float) -> float:
     return 1.0 / (1.0 + 10 ** ((rating_b - rating_a) / SCALE))
 
 
-def age_offset(age: float) -> float:
+def age_offset(age: float, model=LEGACY) -> float:
     """Rating offset vs a REF_AGE-year-old, piecewise linear in age."""
-    return A_YOUNG * (min(age, AGE_BREAK) - REF_AGE) + A_OLD * max(age - AGE_BREAK, 0.0)
+    return A_YOUNG * (min(age, model.brk) - REF_AGE) + A_OLD * max(age - model.brk, 0.0)
 
 
 BIRTH_DATES_PATH = PROJECT_ROOT / "outputs" / "birth_dates.json"
@@ -251,16 +287,16 @@ def activity_factor(n_recent: int) -> float:
     return ACT_FMIN + (ACT_FMAX - ACT_FMIN) * min(1.0, n_recent / ACT_NSAT)
 
 
-def match_score(won: int, share: float | None) -> float:
+def match_score(won: int, share: float | None, model=LEGACY) -> float:
     """Result as a score in [0, 1]: win/loss blended with own game share (see module doc)."""
     if share is None:
         return float(won)
     f = min(1.0, max(0.0, 0.5 + SCORE_GAMMA * (share - 0.5)))
-    return (1.0 - SCORE_ALPHA) * won + SCORE_ALPHA * f
+    return (1.0 - model.alpha) * won + model.alpha * f
 
 
 def glicko_step(r: float, rd: float, r_opp: float, rd_opp: float, won: int, score: float,
-                mult: float) -> tuple[float, float]:
+                mult: float, model=LEGACY, report=None) -> tuple[float, float]:
     """One-match Glicko-1 update, step scaled by KAPPA * mult (tier x margin), bounded so the
     winner gains / the loser loses at least SCORE_FLOOR x the plain win/loss step. -> (r, rd)."""
     g = g_rd(rd_opp)
@@ -268,15 +304,19 @@ def glicko_step(r: float, rd: float, r_opp: float, rd_opp: float, won: int, scor
     denom = 1.0 / (rd * rd) + Q * Q * g * g * e * (1.0 - e)
     k = KAPPA * Q * g / denom * mult
     step = k * (score - e)
-    floor = SCORE_FLOOR * k * (won - e)
+    floor = model.floor * k * (won - e)
+    if report is not None:
+        report.append((int(step < floor if won else step > floor), round(KAPPA * Q * g / denom, 2)))
     step = max(step, floor) if won else min(step, floor)
-    return r + step, max(RD_MIN, math.sqrt(1.0 / denom))
+    return r + step, max(model.min_rd, math.sqrt(1.0 / denom))
 
 
-def margin_mult(share: float | None) -> float:
+def margin_mult(share: float | None, model=LEGACY) -> float:
     if share is None:
         return 1.0
-    return (1.0 - MOV_BETA) + MOV_BETA * (2.0 * share - 1.0) / MOV_MEAN
+    beta = MOV_BETA if model.beta is None else model.beta
+    value = (1.0 - beta) + beta * (2.0 * share - 1.0) / MOV_MEAN
+    return value if model.margin_floor is None else max(model.margin_floor, value)
 
 
 def write_match_ratings(cur: sqlite3.Cursor, history: list[tuple]) -> None:
@@ -364,10 +404,27 @@ def main() -> int:
     parser.add_argument("--top", type=int, default=20, help="How many to print.")
     args = parser.parse_args()
 
-    conn = sqlite3.connect(args.db)
+    return rebuild(args.db, COMBINED, top=args.top, as_of=date.today().toordinal())
+
+
+def rebuild(db, model, *, top=0, as_of=None, observe=None):
+    """Research variants may run only on a private copy."""
+    if model != COMBINED and Path(db).resolve() == DB_PATH.resolve():
+        raise ValueError("shadow replay requires a private copy")
+    conn = sqlite3.connect(db)
+    try:
+        return _replay(conn, model, top, as_of, observe)
+    finally:
+        conn.close()
+
+
+def _replay(conn, model, top, as_of, observe):
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
 
+    detailed = model in (ADAPTIVE, COMBINED)
+    if cur.execute("SELECT 1 FROM sqlite_master WHERE name='rating_snapshot'").fetchone():
+        raise ValueError("rebuild a clean source copy, never mix snapshots")
     rows = cur.execute(
         """
         SELECT m.match_id, m.tournament_id, m.match_date, m.age_group, m.gender,
@@ -375,8 +432,10 @@ def main() -> int:
                m.stage, m.start_time, m.match_code
         FROM matches m LEFT JOIN tournaments t ON t.tournament_id = m.tournament_id
         WHERE m.result_type IN ('completed','retirement') AND m.winner_id IS NOT NULL AND m.loser_id IS NOT NULL
-        """
+        """ + (" AND coalesce(m.is_double,0)=0" if detailed else "")
     ).fetchall()
+    if as_of:
+        rows = [r for r in rows if (day_ordinal(r["match_date"]) or 0) <= as_of]
     rows.sort(key=lambda r: (date_key(r["match_date"]), r["tournament_id"] or 0)
               + day_order(r["stage"], r["start_time"], r["match_code"]) + (r["match_id"],))
 
@@ -416,6 +475,7 @@ def main() -> int:
     srd: dict[int, float] = {}  # shadow RD for the Elo confidence index only (elo_confidence.py)
     match_days: dict[int, list[int]] = defaultdict(list)
     history: list[tuple] = []
+    completed = Counter()
     games_played = Counter()
     wins = Counter()
     losses = Counter()
@@ -425,7 +485,7 @@ def main() -> int:
     genders_seen: dict[int, Counter] = defaultdict(Counter)
     first_date: dict[int, str] = {}
     last_date: dict[int, str] = {}
-    played_up: dict[int, deque] = defaultdict(lambda: deque(maxlen=UP_WINDOW))
+    played_up: dict[int, deque] = defaultdict(lambda: deque(maxlen=model.window))
 
     for r in rows:
         w, l = r["winner_id"], r["loser_id"]
@@ -436,20 +496,19 @@ def main() -> int:
             nat = natural_category(b, year)
             is_up = bool(nat and r["age_group"] and r["age_group"] > nat)
             if pid not in rating:
-                rating[pid] = START_RATING + (age_offset(age_at(b, day)) if b and day else 0.0)
+                rating[pid] = initial_rating(age_at(b, day) if b and day else None, model)
                 peak[pid] = rating[pid]
-                rd[pid] = RD_START
+                rd[pid] = model.start_rd
                 srd[pid] = ec.SH_START
             elif day and pid in last_day:
                 dt = day - last_day[pid]
                 if b:
                     days = match_days[pid]
-                    n_recent = len(days) - bisect.bisect_right(days, day - 365)
                     up = played_up[pid]
                     up_share = sum(up) / len(up) if up else 0.0
-                    rating[pid] += (age_offset(age_at(b, day)) - age_offset(age_at(b, last_day[pid]))) \
-                        * activity_factor(n_recent) * (1.0 + UP_GROWTH * up_share)
-                rd[pid] = min(RD_START, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * dt))
+                    rating[pid] += (age_offset(age_at(b, day), model) - age_offset(age_at(b, last_day[pid]), model)) \
+                        * drift_factor(days, completed[pid], day, model) * (1.0 + model.up * up_share)
+                rd[pid] = min(model.start_rd, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * dt))
                 srd[pid] = ec.shadow_grow(srd[pid], dt)
             if day:
                 last_day[pid] = day
@@ -463,12 +522,13 @@ def main() -> int:
             gw, gl = (g[0], g[1]) if r["p1_id"] == w else (g[1], g[0])
             share = gw / (gw + gl)
         retired = r["result_type"] == "retirement"
-        mult = TIER_MULT[tier_of(r["category"])] * margin_mult(share) * (RETIRE_WEIGHT if retired else 1.0)
+        mult = TIER_MULT[tier_of(r["category"])] * margin_mult(share, model) * (model.retirement if retired else 1.0)
 
         rdw, rdl = rd[w], rd[l]
-        sw = match_score(1, share)
-        rating[w], rd[w] = glicko_step(rw, rdw, rl, rdl, 1, sw, mult)
-        rating[l], rd[l] = glicko_step(rl, rdl, rw, rdw, 0, 1.0 - sw, mult)
+        sw = match_score(1, share, model)
+        report = [] if detailed else None
+        rating[w], rd[w] = glicko_step(rw, rdw, rl, rdl, 1, sw, mult, model, report)
+        rating[l], rd[l] = glicko_step(rl, rdl, rw, rdw, 0, 1.0 - sw, mult, model, report)
         # confidence only: never feeds rating or rd
         sdw, sdl = srd[w], srd[l]
         srd[w] = ec.shadow_after(sdw, sdl, rw, rl, SCALE)
@@ -477,6 +537,10 @@ def main() -> int:
             games_played[pid] += 1
             if day:
                 match_days[pid].append(day)
+                if not retired:
+                    completed[pid] += 1
+                if observe:
+                    observe(pid, l if pid == w else w, day, r["gender"], not retired, rating[pid], rd[pid])
             peak[pid] = max(peak[pid], rating[pid])
             md = r["match_date"]
             if md:
@@ -498,13 +562,17 @@ def main() -> int:
         history.append((l, md, round(rl, 1), round(rating[l], 1), w, 0, round(1.0 - ew, 4),
                         None if sh is None else round(1.0 - sh, 3)))
 
+        if detailed:
+            for i in (0, 1):
+                history[i-2] += (int(not retired), *report[i])
+
     # player metadata
     meta = {
         row["player_id"]: row
         for row in cur.execute("SELECT player_id, name, birth_year, gender, club_id, club_name FROM players").fetchall()
     }
 
-    today_ord = date.today().toordinal()
+    today_ord = as_of or date.today().toordinal()
     records = []
     for pid in rating:
         info = meta.get(pid)
@@ -532,11 +600,11 @@ def main() -> int:
                 "first_match_date": first_date.get(pid),
                 "last_match_date": last_date.get(pid),
                 # uncertainty as of today: grows while idle, like before the next match
-                "rating_rd": round(min(RD_START, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * max(
-                    0, date.today().toordinal() - last_day.get(pid, date.today().toordinal())))), 1),
+                "rating_rd": round(min(model.start_rd, math.sqrt(rd[pid] ** 2 + RD_GROWTH ** 2 * max(
+                    0, today_ord - last_day.get(pid, today_ord)))), 1),
                 # Elo confidence index as of today (display only; elo_confidence.py)
                 "elo_conf": round(ec.score(ec.shadow_grow(srd[pid], max(
-                    0, date.today().toordinal() - last_day.get(pid, date.today().toordinal())))), 1),
+                    0, today_ord - last_day.get(pid, today_ord)))), 1),
             }
         )
 
@@ -547,7 +615,7 @@ def main() -> int:
     # only in adj_pct = share of active same-gender players born within
     # +-ADJ_WINDOW_YEARS (sliding window on exact age) with a lower age-adjusted
     # rating (rating_today - age_offset(age_today), never stored).
-    today = date.today().toordinal()
+    today = today_ord
     adj: dict[int, float] = {}
     age_now: dict[int, float] = {}
     for rec in records:
@@ -556,10 +624,10 @@ def main() -> int:
         if not b or not ld:
             continue
         days = match_days[pid]
-        f = activity_factor(len(days) - bisect.bisect_right(days, today - 365))
+        f = drift_factor(days, completed[pid], today, model)
         a_now = age_at(b, today)
-        r_today = rating[pid] + (age_offset(a_now) - age_offset(age_at(b, ld))) * f
-        adj[pid], age_now[pid] = r_today - age_offset(a_now), a_now
+        r_today = rating[pid] + (age_offset(a_now, model) - age_offset(age_at(b, ld), model)) * f
+        adj[pid], age_now[pid] = r_today - age_offset(a_now, model), a_now
     pool: dict[str, list[tuple[float, float]]] = defaultdict(list)  # gender -> [(age, adj)]
     for rec in records:
         pid = rec["player_id"]
@@ -570,7 +638,7 @@ def main() -> int:
     pool_ages = {g: [a for a, _ in v] for g, v in pool.items()}
     for rec in records:
         pid = rec["player_id"]
-        rec["adj_rating"] = round(adj[pid] + age_offset(age_now[pid]), 1) if pid in adj else None
+        rec["adj_rating"] = round(adj[pid] + age_offset(age_now[pid], model), 1) if pid in adj else None
         rec["adj_pct"] = rec["adj_n"] = None
         if pid in adj and rec["gender"] in pool:
             ages, v = pool_ages[rec["gender"]], pool[rec["gender"]]
@@ -602,6 +670,7 @@ def main() -> int:
         cat_counter[(g, rec["age_group"])] += 1
         rec["age_group_rank"] = cat_counter[(g, rec["age_group"])]
 
+    cur.execute("DROP TABLE IF EXISTS rating_model")
     cur.executescript(SCHEMA)
     cur.executemany(
         """INSERT INTO player_ratings VALUES
@@ -620,26 +689,34 @@ def main() -> int:
     cur.execute(
         "CREATE TABLE player_rating_history (player_id INTEGER NOT NULL, match_date TEXT, "
         "rating_before REAL NOT NULL, rating_after REAL NOT NULL, opponent_id INTEGER, won INTEGER, "
-        "expected REAL NOT NULL, game_share REAL)"
+        "expected REAL NOT NULL, game_share REAL"
+        + (", completed INTEGER, clipped INTEGER, base_k REAL" if detailed else "") + ")"
     )
     cur.executemany(
-        "INSERT INTO player_rating_history VALUES (?,?,?,?,?,?,?,?)", history
+        "INSERT INTO player_rating_history VALUES (" + ",".join("?" * (11 if detailed else 8)) + ")", history
     )
     cur.execute("CREATE INDEX idx_rh_player ON player_rating_history(player_id)")
     conn.commit()
     write_match_ratings(cur, history)
     write_latest_kp(cur)
+    if model == COMBINED:
+        from estimated_elo import forecast_config
+        meta = dict(config=model.config(), configHash=model.digest(),
+                    asOf=date.fromordinal(today_ord).isoformat(), ratingModelVersion=model.version,
+                    forecast=forecast_config())
+        cur.execute("CREATE TABLE rating_model(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
+        cur.execute("INSERT INTO rating_model VALUES (1,?)", (json.dumps(meta),))
     conn.commit()
 
     print(f"rated players={len(records)} matches_used={len(rows)}")
-    print(f"\nTop {args.top} (genel):")
-    for rec in [r for r in records if r["overall_rank"]][: args.top]:
+    if top:
+        print(f"\nTop {top} (genel):")
+    for rec in [r for r in records if r["overall_rank"]][:top]:
         print(
             f"  {rec['overall_rank']:3} {rec['rating']:6.0f}  {(rec['name'] or '?')[:26]:26} "
             f"{(str(rec['birth_year']) if rec['birth_year'] else '?'):4} "
             f"{rec['wins']:3}-{rec['losses']:<3} {(rec['club_name'] or '')[:22]}"
         )
-    conn.close()
     return 0
 
 

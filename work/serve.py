@@ -21,6 +21,8 @@ Everything else is served from work/web/ (index.html is the SPA).
 
 from __future__ import annotations
 
+import build_ratings as br
+import estimated_elo as ee
 import json
 import math
 import re
@@ -166,7 +168,8 @@ def player_matches(conn: sqlite3.Connection, player_id: int, limit: int | None =
 
 
 # ---------- Matchup model (Analiz screen) ----------
-# Elo win probability + small log-odds corrections. Mirrored 1:1 by matchupModel() in
+# Legacy win probability and descriptive summaries. Combined forecasts override
+# the legacy p, pElo, adj and shrink fields. Mirrored by matchupModel() in
 # web/dbcore.js (matchupModel) — keep the constants and steps identical.
 #
 # Every correction is built from Elo *residuals*: for each past match,
@@ -226,7 +229,7 @@ def mu_history(rows) -> list[dict]:
         e = min(max(exp, 0.02), 0.98)
         sres = (MU_SHARE_C * (share - MU_GEXP[min(19, max(0, int(exp * 20)))])
                 if share is not None else won - exp)
-        out.append({"day": day_num(md), "opp": opp, "won": won, "resid": won - exp, "sres": sres,
+        out.append({"day": day_num(md), "completed": row[7] if len(row) > 7 else 0, "opp": opp, "won": won, "resid": won - exp, "sres": sres, "expected": exp, "share": share,
                     "before": before, "after": after,
                     "oppR": before + MU_SCALE * math.log10(1 / e - 1)})
     return out
@@ -240,22 +243,38 @@ def mu_finals(conn, tid: int) -> list:
     return conn.execute("SELECT m.event,m.winner_id,m.loser_id FROM matches m WHERE m.tournament_id=? AND m.stage='Ana Tablo' AND m.winner_id IS NOT NULL AND m.match_code GLOB 'M[0-9]*' AND CAST(substr(m.match_code,2) AS INT) IN (3,7,15,31,63,127) AND CAST(substr(m.match_code,2) AS INT)=(SELECT max(CAST(substr(x.match_code,2) AS INT)) FROM matches x WHERE x.tournament_id=m.tournament_id AND x.event=m.event AND x.stage='Ana Tablo' AND x.match_code GLOB 'M[0-9]*')", (tid,)).fetchall()
 
 
-def mu_age_offset(by: int, day: int) -> float:
+def snapshot(conn):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='rating_model'").fetchone():
+        return None
+    row = conn.execute("SELECT payload FROM rating_model WHERE id=1").fetchone()
+    meta = json.loads(row[0]) if row else {}
+    if (meta.get("ratingModelVersion") != br.COMBINED.version
+            or meta.get("configHash") != br.COMBINED.digest()
+            or meta.get("config") != br.COMBINED.config()
+            or meta.get("forecast") != ee.forecast_config()):
+        raise ValueError("incompatible snapshot")
+    return meta
+
+
+def snapshot_date(conn):
     from datetime import date
-    age = (day - date(by, 7, 1).toordinal()) / 365.25
-    return (MU_AGE["young"] * (min(age, MU_AGE["brk"]) - MU_AGE["ref"])
-            + MU_AGE["old"] * max(age - MU_AGE["brk"], 0.0))
+    meta = snapshot(conn)
+    return date.fromisoformat(meta["asOf"]) if meta else date.today()
 
 
-def mu_rating_now(h: list[dict], by: int | None, today: int) -> float:
+def mu_age_offset(by, day, model=br.LEGACY):
+    return br.age_offset(br.age_at(by, day), model)
+
+
+def mu_rating_now(h, by, today, model=br.LEGACY):
     if not h:
-        return MU_START + (mu_age_offset(by, today) if by else 0.0)
+        return br.initial_rating(br.age_at(by, today) if by else None, model)
     r = h[-1]["after"]
     if by and h[-1]["day"]:
-        # age drift since the last match, scaled by activity like build_ratings
-        n = sum(1 for x in h if x["day"] and x["day"] > today - 365)
-        f = MU_AGE["act_fmin"] + (MU_AGE["act_fmax"] - MU_AGE["act_fmin"]) * min(1.0, n / MU_AGE["act_nsat"])
-        r += (mu_age_offset(by, today) - mu_age_offset(by, h[-1]["day"])) * f
+        days = [x["day"] for x in h if x["day"]]
+        completed = sum(x.get("completed", 0) for x in h if x["day"])
+        factor = br.drift_factor(days, completed, today, model)
+        r += (mu_age_offset(by, today, model) - mu_age_offset(by, days[-1], model)) * factor
     return r
 
 
@@ -284,13 +303,13 @@ def mu_summary(h: list[dict], today: int) -> dict:
 
 def matchup_model(ha: list[dict], hb: list[dict], a: int, b: int,
                   club_a, club_b, club_of: dict, today: int,
-                  by_a: int | None = None, by_b: int | None = None) -> dict:
+                  by_a: int | None = None, by_b: int | None = None, model=br.LEGACY) -> dict:
     """Win probability of a over b. ha/hb: mu_history() of each (already cut to 'as of')."""
     def w(r):
         return 0.5 ** ((today - r["day"]) / MU_HALF_LIFE) if r["day"] else 0.5
 
-    ra = mu_rating_now(ha, by_a, today)
-    rb = mu_rating_now(hb, by_b, today)
+    ra = mu_rating_now(ha, by_a, today, model)
+    rb = mu_rating_now(hb, by_b, today, model)
     base = (ra - rb) * math.log(10) / MU_SCALE
     feats = {}
 
@@ -365,9 +384,10 @@ def mu_common_list(cma: list[dict], cmb: list[dict]) -> dict:
     return {"commonList": rows, "commonABetter": ab, "commonBBetter": bb}
 
 
-def mu_load_history(conn: sqlite3.Connection, pid: int) -> list[dict]:
+def mu_load_history(conn: sqlite3.Connection, pid: int, adaptive=False) -> list[dict]:
     rows = conn.execute(
-        "SELECT match_date, rating_before, rating_after, opponent_id, won, expected, game_share FROM player_rating_history "
+        "SELECT match_date, rating_before, rating_after, opponent_id, won, expected, game_share"
+        + (", completed" if adaptive else "") + " FROM player_rating_history "
         "WHERE player_id=? ORDER BY rowid", (pid,)).fetchall()
     return mu_history([tuple(r) for r in rows])
 
@@ -611,16 +631,21 @@ class Handler(BaseHTTPRequestHandler):
         pr = conn.execute("SELECT * FROM player_ratings WHERE player_id=?", (pid,)).fetchone()
         if not pr:
             return {"error": "no rating"}
+        meta = snapshot(conn)
+        model = br.COMBINED if meta else br.LEGACY
         R = ELO_RPT
-        hist = conn.execute("SELECT match_date,rating_before,rating_after,opponent_id,won,expected "
-                            "FROM player_rating_history WHERE player_id=? ORDER BY rowid", (pid,)).fetchall()
+        hist = conn.execute("SELECT match_date,rating_before,rating_after,opponent_id,won,expected"
+                            + (", clipped, base_k" if meta else "") + " FROM player_rating_history WHERE player_id=? ORDER BY rowid", (pid,)).fetchall()
         by_key: dict = {}
         for m in conn.execute(
                 "SELECT m.match_id,m.match_date,m.winner_id,m.loser_id,m.p1_id,m.stage,m.age_group,m.tournament_id,"
-                "m.result_type,t.name tname,t.category FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id "
-                "WHERE m.result_type IN ('completed','retirement') AND (m.winner_id=? OR m.loser_id=?)", (pid, pid)):
+                "m.start_time,m.match_code,m.result_type,t.name tname,t.category FROM matches m LEFT JOIN tournaments t ON t.tournament_id=m.tournament_id "
+                "WHERE m.result_type IN ('completed','retirement') AND (m.winner_id=? OR m.loser_id=?)"
+                + (" AND coalesce(m.is_double,0)=0" if meta else ""), (pid, pid)):
             o = m["loser_id"] if m["winner_id"] == pid else m["winner_id"]
             by_key.setdefault((m["match_date"], o), []).append(m)
+        for group in by_key.values():
+            group.sort(key=lambda m: (chrono_key(m), m["match_id"]))
         names: dict = {}
         rows, prev = [], None
         for h in hist:
@@ -648,18 +673,15 @@ class Handler(BaseHTTPRequestHandler):
                 if a + b > 0:
                     share = a / (a + b) if m["p1_id"] == m["winner_id"] else b / (a + b)  # winner's share, as build_ratings
             retired = bool(m and m["result_type"] == "retirement")
-            ret_mult = R["RETIRE"] if retired else 1.0  # retirement: half step
-            margin_mult = 1.0 if share is None else (1 - R["MOV_BETA"]) + R["MOV_BETA"] * (2 * share - 1) / R["MOV_MEAN"]
+            ret_mult = model.retirement if retired else 1.0
+            margin_mult = br.margin_mult(share, model)
             delta = h["rating_after"] - h["rating_before"]
-            won = 1 if h["won"] else 0
-            if share is None:
-                mscore = float(won)
-            else:
-                own = share if won else 1 - share
-                mscore = (1 - R["SCORE_ALPHA"]) * won + R["SCORE_ALPHA"] * min(1.0, max(0.0, 0.5 + R["SCORE_GAMMA"] * (own - 0.5)))
+            won = int(h["won"])
+            own = share if won or share is None else 1-share
+            mscore = br.match_score(won, own, model)
             res = mscore - h["expected"]
-            floor = R["SCORE_FLOOR"] * (won - h["expected"])
-            clipped = (res < floor) if won else (res > floor)  # build_ratings' floor binds: step = floor
+            floor = model.floor * (won - h["expected"])
+            clipped = bool(h["clipped"]) if meta else (res < floor if won else res > floor)
             opp = h["opponent_id"]
             if opp not in names:
                 nm = conn.execute("SELECT name FROM players WHERE player_id=?", (opp,)).fetchone()
@@ -675,7 +697,7 @@ class Handler(BaseHTTPRequestHandler):
                 "score": build_score(conn, m["match_id"], m["p1_id"] == pid) if m else "",
                 "share": share, "tierMult": tier_mult, "marginMult": margin_mult,
                 "matchScore": mscore, "clipped": clipped,
-                "k": (lambda d: delta / (d * tier_mult * margin_mult * ret_mult) if abs(d) > 0.004 else None)(floor if clipped else res),
+                "k": h["base_k"] if meta else (lambda d: delta / (d * tier_mult * margin_mult * ret_mult) if abs(d) > 0.004 else None)(floor if clipped else res),
                 "retired": retired,
             })
             prev = h["rating_after"]
@@ -685,13 +707,13 @@ class Handler(BaseHTTPRequestHandler):
                 "SELECT player_id FROM player_ratings WHERE birth_year=? AND gender IS ? ORDER BY rating DESC",
                 (pr["birth_year"], pr["gender"]))]
             from datetime import date, timedelta
-            cut = date.today() - timedelta(days=182)
+            cut = snapshot_date(conn) - timedelta(days=182)
             active = [r[0] for r in conn.execute(
                 "SELECT player_id FROM player_ratings WHERE birth_year=? AND gender IS ? AND "
                 "CAST(SUBSTR(last_match_date,7,4)||SUBSTR(last_match_date,4,2)||SUBSTR(last_match_date,1,2) AS INTEGER)>=? "
                 "ORDER BY rating DESC", (pr["birth_year"], pr["gender"], int(cut.strftime("%Y%m%d"))))]
         rk = lambda xs: xs.index(pid) + 1 if pid in xs else 0
-        return {"rating": dict(pr), "rows": rows,
+        return {"snapshot": meta, "rating": dict(pr), "rows": rows,
                 "cohort": {"rank": rk(cohort), "total": len(cohort), "activeRank": rk(active), "activeTotal": len(active)}}
 
     def api_player(self, conn, pid):
@@ -1195,8 +1217,13 @@ class Handler(BaseHTTPRequestHandler):
                 asof = first
         today = date.fromisoformat(asof).toordinal() if asof else date.today().toordinal()
 
+        meta = snapshot(conn)
+        model = br.COMBINED if meta else br.LEGACY
+        if meta and not asof:
+            today = date.fromisoformat(meta["asOf"]).toordinal()
+
         def hist(x):
-            h = mu_load_history(conn, x)
+            h = mu_load_history(conn, x, bool(meta))
             return [r for r in h if r["day"] and r["day"] < today] if asof else h
 
         info = {r["player_id"]: dict(r) for r in conn.execute(
@@ -1212,15 +1239,32 @@ class Handler(BaseHTTPRequestHandler):
         club_of = {r[0]: r[1] for r in conn.execute(
             "SELECT player_id, club_id FROM players WHERE player_id IN (SELECT value FROM json_each(?))",
             (json.dumps(sorted(need)),))}
+        # Historical forecasts never read today's projected rating.
+        projected = {}
+        if meta and not asof:
+            projected = dict(conn.execute(
+                "SELECT player_id,coalesce(adj_rating,rating) FROM player_ratings "
+                "WHERE player_id IN (SELECT value FROM json_each(?))", (json.dumps([pid, *opps]),)))
+
+        def rating(x, history):
+            if x in projected:
+                return projected[x]
+            return mu_rating_now(history, info.get(x, {}).get("birth_year"), today, model)
+
+        ra = rating(pid, ha)
+        da = ee.correction(ha, today, ra) if meta else None
         out = []
         for o in opps:
             hb = hbs[o]
             oi = info.get(o, {})
             m = matchup_model(ha, hb, pid, o, me.get("club_id"), oi.get("club_id"), club_of, today,
-                              me.get("birth_year"), oi.get("birth_year"))
+                              me.get("birth_year"), oi.get("birth_year"), model)
+            rb = rating(o, hb)
+            if meta:
+                m.update(ee.forecast(ra, rb, da, ee.correction(hb, today, rb)))
             out.append({"playerId": o, "name": oi.get("name"), "clubId": oi.get("club_id"),
                         "clubAbbrev": oi.get("club_abbrev"), **mu_summary(hb, today),
-                        "ratingNow": js_round(mu_rating_now(hb, oi.get("birth_year"), today)), **m})
+                        "ratingNow": js_round(rb), **m})
         ids = sorted({c["opp"] for r in out for c in r["commonList"]})
         names = {r[0]: r[1] for r in conn.execute(
             f"SELECT player_id, name FROM players WHERE player_id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
@@ -1228,8 +1272,8 @@ class Handler(BaseHTTPRequestHandler):
             for c in r["commonList"]:
                 c["name"] = names.get(c["opp"])
         out.sort(key=lambda r: r["p"])
-        return {"player": {**me, **mu_summary(ha, today),
-                           "ratingNow": js_round(mu_rating_now(ha, me.get("birth_year"), today)),
+        return {"snapshot": meta, "player": {**me, **mu_summary(ha, today),
+                           "ratingNow": js_round(ra),
                            "asof": asof or None},
                 "opponents": out}
 

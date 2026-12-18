@@ -18,6 +18,7 @@ match-level data. **Python standard library only**; JS has no build step.
 | Scrapers, pipeline order, daily refresh, manual consolation matches, club resolution, birth-date scrape | `docs/PIPELINE.md` |
 | Tables, match_id, sets_json, web/D1 DBs, schema contract | `docs/DATA_MODEL.md` |
 | Elo, ranks, Analiz model, Elo raporu, every backtest decision | `docs/ELO_MODEL.md` |
+| Combined Elo forecasts, validation and historical replay | `docs/ESTIMATED_ELO.md` |
 | Elo confidence index (Reyting güveni): research, model, backtest | `docs/ELO_CONFIDENCE.md` |
 | Confidence vs tournament opportunity / expected activity (negative result, watch list) | `docs/ELO_CONFIDENCE_ACTIVITY.md` |
 | Player experience levels (Başlangıç … Çok deneyimli), completed-match count | `docs/PLAYER_EXPERIENCE.md` |
@@ -67,6 +68,13 @@ npx wrangler deploy                               # worker (CI does it on push o
 7. **Identity.** Clubs are resolved per player, not per abbreviation (`docs/PIPELINE.md`).
    Scores are oriented by `p1_id`, never by `won`.
 8. **Stdlib only** for Python, including tests.
+
+The default is `build_ratings.COMBINED`. Keep the historical `expected`
+column at the unscaled Elo probability. Matchup corrections use the frozen
+`PAIRED_V1` parameters serialized in `rating_model`. Run `tests/test_combined.py`
+for current, pre-tournament and historical parity. `backtest.py` retains
+the legacy parameter grid. Use `backtest_estimated_history.py` for the
+combined comparison.
 
 ## When you change …
 

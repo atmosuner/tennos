@@ -11,6 +11,8 @@ Runs in CI on every push and PR (`.github/workflows/tests.yml`), and before ever
 
 | File | Checks |
 |---|---|
+| `tests/test_combined.py` | Frozen core hash, singles selection, report K and clipping, calibrated forecast against replay, reversal, historical isolation and Python/JS parity |
+| `tests/test_estimated_elo.py`, `tests/test_backtest_estimated_elo.py`, `tests/test_estimated_history.py` | Adjustment limits, chronology, eligibility, split boundaries, annual calibration and aggregate-only output |
 | `tests/test_mirrors.py` | `ELO_RPT`, `MU`, `MU_AGE`, `DAY_STAGE` in `dbcore.js` and `serve.py` equal the `build_ratings.py` constants; the same-day match order is identical in build_ratings, serve.py and dbcore (300 random rows, run through dbcore's `player` route on a fake DB) |
 | `tests/test_matchup_e2e.py` | `age_bench` (Elo raporu "En iyilerin yolu"): serve.py and dbcore equal on a synthetic DB. Analiz end to end: `serve.py /api/matchup` and dbcore `matchup` return the same numbers (probabilities, corrections, summaries, common list) on a synthetic DB, with `asof` and tournament cut; same for `/api/h2h` and `/api/common` vs dbcore `h2h` / `common` |
 | `tests/test_scrapers.py` | `scrape_tournament_details.parse_match_schedule` on a saved, anonymized ikort day (`tests/fixtures/`): golden output, 62 matches, retirement, tie-breaks, match tie-break last, start times, events; `build_db` ids unique, `pack_sets` |
@@ -38,12 +40,13 @@ and carry no contact data.
 
 ## Not covered (known gaps)
 
-- **Analiz backtests.** `work/backtest.py` covers `build_ratings` constants; the `MU*`
-  matchup constants have no script yet (results in `ELO_MODEL.md`).
+- **Historical scope.** The [combined backtests](ESTIMATED_ELO.md) score
+  ordered matches. Historical tournament forecasts use the pre-event cutoff
+  and the public birth-year approximation. Track these separately in future tests.
 - **Other scraper pages.** Only the day schedule has a fixture; detail, participants,
   klasman and player directory parsers have none. ikort format changes there surface as
   empty scrapes (`check_outputs.py` shrink guard, `health_check.py data` freshness).
-- **Other dbcore routes** (`player`, `tournament`, `elo_report`, club routes) are not
+- **Other dbcore routes** (`player`, `tournament`, club routes) are not
   compared with serve.py yet; the bridge makes it a short test each.
 - **UI / E2E.** No browser tests (they would need a third-party tool such as Playwright).
 

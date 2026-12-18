@@ -9,7 +9,16 @@ Code: `work/elo_confidence.py` (model), `work/build_ratings.py` (computes `elo_c
 `work/web/metrics.js` `eloConf` (levels, provisional, reasons), `index.html` `eloConfHtml`
 (display). Backtest: `work/backtest_confidence.py`. Tests: `tests/test_elo_confidence.py`.
 
-## Summary
+## Combined Elo update · 18 December 2026
+
+The [current rating engine](ELO_MODEL.md) uses RD 115 at entry and as the
+cap, with a floor of 50. ECI still uses the independent eci-1 uncertainty
+track. Replaying new rating gaps may change the score. Paired forecast
+corrections and probability calibration never enter ECI. The confidence
+backtest defaults to Combined. Use `--legacy` for the original study and
+`--adaptive` for the intermediate comparison.
+
+## Original study on legacy Elo
 
 - The production RD (start 100, floor 60, +4.8² per idle day, cap 100) is already a well
   calibrated rating-error SD between 60 and 80. Its **cap** is the problem: players at RD 100
@@ -334,3 +343,118 @@ python3 -m unittest tests.test_elo_confidence -v    # from tests/: python3 -m un
 
 Each run takes 3–10 minutes. It runs on a temporary copy of the DB; the source is opened
 read-only.
+
+## Candidate check · 17 December 2026
+
+`python3 work/backtest_confidence.py --adaptive` selects the frozen candidate
+on a temporary copy. The eci-1 score, constants, levels and display scaling remain
+unchanged. In the year-only replay on 18,435 holdout snapshots, fitted diagnostic
+quasi-NLL was .38016 for eci-1 vs .38251 rating RD. On validation it was .51845
+vs .51837. The comparable legacy figures were .44279 vs .45057 on holdout.
+The adaptive diagnostic scale fit .793 differs from legacy .872. Recheck
+calibration under private replay before activation. No fitted scale was deployed.
+The [opportunity analysis](ELO_CONFIDENCE_ACTIVITY.md) still gives no reason
+to change the shadow index.
+
+## Dominance research · negative result · 18 December 2026
+
+**Keep eci-1 and its JavaScript mirror unchanged.** Easy wins contribute
+little information because E(1−E) is small. Idle time can still increase RD.
+A confidence level describes uncertainty in the rating. It does not rank
+players by ability. The evidence does not support telling families that
+dominant players have more accurate ratings than average.
+
+### Replay of the 17 December report
+
+We checked §2 of `kortex_analiz_raporu.md` against the original release
+using the [private formula replay](ESTIMATED_ELO.md#historical-design).
+The backtest sampled players every 30 days and used up to ten future
+results within 183 days. Windows overlap, and the last windows have less
+follow-up. We fitted a and c only on 207,604 earlier windows. The values
+were .86069 and 1.21208 for legacy, .79204 and .77159 for adaptive.
+The display constant stays .873.
+
+The report's counts match when we include **one to ten** prior rated
+matches strictly before the snapshot. Average max(E, 1−E) must reach .90.
+This measures how strongly either side was favored. It says nothing about
+the score margin. A win rate ≥90% defines dominant and ≤10% defines
+loss-heavy. All remaining windows form the comparison group. Membership
+can change between models. Career bands are separate, overlapping checks.
+
+Predicted error is the root mean square of a × shadow RD weighted by J².
+Estimated error uses `emp_sigma`, a residual-based estimate that includes
+systematic bias. Bias is ΣS / ΣJ, positive when results exceed predictions.
+All three are in Elo points. None measures an individual's true rating.
+
+| Legacy, validation + holdout | Predicted | Estimated | Bias | Windows |
+|---|---:|---:|---:|---:|
+| Career wins <25% | 106.6 | 103.3 | +42.0 | 6,907 |
+| Career wins 50% to <75% | 76.6 | 63.0 | +8.5 | 14,444 |
+| Career wins ≥90% | 100.7 | 69.7 | +16.7 | 813 |
+| Dominant | 83.4 | 63.5 | −1.2 | 549 |
+| Loss-heavy | 131.1 | 102.3 | −3.5 | 718 |
+| Other | 81.8 | 70.7 | +16.3 | 36,185 |
+
+We pooled the two highest levels to cover all 549 legacy dominant windows
+without exposing a small group. The report's displayed rows covered 545.
+
+| Legacy dominant level | Predicted | Estimated | Windows |
+|---|---:|---:|---:|
+| High or very high | 64.4 | 49.6 | 92 |
+| Moderate | 77.0 | 50.9 | 204 |
+| Low | 91.1 | 52.6 | 221 |
+| Very low | 123.6 | 177.4 | 32 |
+
+### Adaptive segment check
+
+| Adaptive sample | Group | Predicted | Estimated | Bias | Windows | Players |
+|---|---|---:|---:|---:|---:|---:|
+| Validation | Dominant | 76.5 | 72.5 | −16.5 | 293 | 104 |
+| Validation | Loss-heavy | 128.5 | 77.6 | −2.6 | 450 | 165 |
+| Holdout | Dominant | 79.6 | 83.1 | −51.3 | 359 | 131 |
+| Holdout | Loss-heavy | 119.7 | 111.3 | +25.3 | 517 | 214 |
+| Pooled | Dominant | 78.0 | 77.8 | −34.0 | 652 | 210 |
+| Pooled | Loss-heavy | 124.0 | 96.8 | +11.9 | 967 | 362 |
+| Pooled | Other | 75.5 | 69.6 | +7.5 | 35,833 | 5,630 |
+| Pooled, ten prior required | Dominant | 77.3 | 77.5 | −35.6 | 648 | 208 |
+| Pooled, ten prior required | Loss-heavy | 93.5 | 93.1 | +39.8 | 269 | 97 |
+
+Requiring ten prior matches moves short histories into Other. This changes
+the loss-heavy result substantially. The adaptive dominant group has close
+agreement on error magnitude but a negative bias. Check that direction
+again on fresh data before changing the model or its explanation.
+
+Resampling players with all their windows together gave 95% intervals
+for dominant minus other estimated error of [−35.5, +13.6] on legacy
+and [−15.0, +27.9] on adaptive. Both include zero. The adaptive dominant
+bias interval was [−53.1, −14.9]. These exploratory intervals use 2,000
+draws, seed 20261217 and fixed fitted scales. They do not account for
+shared opponents, repeated model selection or the reused holdout.
+
+### Alternative information rules on legacy
+
+Positive changes in Gaussian quasi-NLL mean worse fit to future residuals.
+We replayed the floors and powers with shadow start/floor/cap/growth
+200/60/250/6 and refitted a and c on the earlier sample for each rule.
+Holdout standard errors use the backtest's player bootstrap. Dominant
+error pairs and game-information ranges come from the supplied report (§2.3).
+We did not independently rerun the game-information grid.
+
+| Information rule, x = E(1−E) | Validation Δ | Holdout Δ ± SE | Dominant predicted / estimated |
+|---|---:|---:|---:|
+| eci-1, x | 0 | 0 | 83 / 64 |
+| max(x, .03) | +.00012 | +.00029 ± .00011 | 82 / 63 |
+| max(x, .05) | +.00025 | +.00053 ± .00019 | 81 / 63 |
+| max(x, .08) | +.00054 | +.00093 ± .00032 | 78 / 63 |
+| Floor .03 only on favorite wins | +.00012 | +.00028 ± .00011 | — |
+| Floor .05 only on favorite wins | +.00025 | +.00052 ± .00019 | — |
+| Floor .08 only on favorite wins | +.00053 | +.00091 ± .00032 | — |
+| x^.75 | +.00022 | +.00032 ± .00029 | 81 / 63 |
+| x^.50 | +.00112 | +.00154 ± .00061 | 77 / 61 |
+| Match + λ × game information, λ ∈ {.05, .10, .20, .35} | +.00011 to +.00119 | +.00022 to +.00193 | 82 / 63 to 78 / 60 |
+| Greater of match and λ × game information, λ ∈ {.10, .20, .35} | +.00009 to +.00080 | +.00028 to +.00143 | 82 to 78 predicted |
+
+The favorite-win floors differed slightly from unconditional floors in
+the replay. We used each side's opponent-adjusted expectation to identify
+the favorite. Every tested alternative increased average loss in both
+periods. Some differences were small relative to their uncertainty.

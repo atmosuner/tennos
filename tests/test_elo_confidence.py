@@ -128,6 +128,7 @@ def tiny_db(path: Path, extra_walkover: bool = False) -> None:
     conn.execute("INSERT INTO matches VALUES ('bye1',1,'03.02.2025',12,'Erkek',3,NULL,3,NULL,'bye','Ana Tablo',NULL,'M1')")
     if extra_walkover:
         conn.execute("INSERT INTO matches VALUES ('wo1',1,'10.02.2025',12,'Erkek',5,12,5,12,'walkover','Ana Tablo',NULL,'M2')")
+    conn.execute("ALTER TABLE matches ADD COLUMN is_double INTEGER DEFAULT 0")
     conn.commit()
     conn.close()
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backtest Elo constants without touching the real database.
 
-Runs build_ratings.main() on a throw-away *copy* of tennos.db, once per variant, with module
+Runs the legacy baseline on a throw-away *copy* of tennos.db, once per variant, with module
 constants overridden, then scores the stored pre-match probabilities (`expected`, the plain
 Elo probability the ratings would have predicted before each match):
 
@@ -94,7 +94,7 @@ def run(src: Path, work: Path, birth: Path | None, overrides: dict, test_days: i
     try:
         sys.argv = ["build_ratings", "--db", str(db), "--top", "0"]
         with contextlib.redirect_stdout(io.StringIO()):
-            br.main()
+            br.rebuild(db, br.legacy())
         return score(db, test_days)
     finally:
         sys.argv = argv

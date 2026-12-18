@@ -33,7 +33,10 @@ As of Dec 2026: 2,440 tournaments, ~333k matches, ~37.6k players (`tests` don't 
   newly-unresolved players), then `build_db.py` + `build_ratings.py`.
 - **`build_db.py`** drops and recreates *its* tables on every run (tournaments, clubs, players,
   matches, match_players, sets, groups), so a rebuild is idempotent.
-- **`build_ratings.py`** drops and recreates `player_ratings` and `player_rating_history`.
+- **`build_ratings.py`** recreates `player_ratings`, `player_rating_history` and
+  `rating_model`. The default is [Combined Elo](ELO_MODEL.md). The build date
+  anchors the projection, eligibility and current rank. The daily job uses
+  frozen coefficients and never fits a model.
 - **`klasman_puan` is *not* rebuilt.** It is created with `CREATE TABLE IF NOT EXISTS` and
   accumulates week by week inside `outputs/tennos.db`. The `KLASMAN_GENEL` rows (profile pages,
   latest week only) cannot be re-scraped for past weeks. **So `tennos.db` holds data that exists
@@ -64,6 +67,12 @@ python3 work/refresh_current.py --no-ssl-verify   # local; CI runs it without fl
 - `build_ratings`
 - `build_web_db`
 - gzip
+
+A valid tournament list with no current events or no eligible events still
+runs the ratings, web build and gzip steps against the existing database.
+An empty parse fails. The web build keeps indexes through the expensive
+joins and strips them before shipping. A refresh updates projection and
+confidence even when the last recorded match date stays the same.
 
 The workflow around it (backup, check, D1, commit, Pages, upload) is in `DEPLOYMENT.md`.
 

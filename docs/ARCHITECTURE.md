@@ -25,7 +25,9 @@ outputs/ ──build_db.py──▶ outputs/tennos.db ◀── scrape_klasman_*
 | `work/scrape_*.py`, `extract_tournaments.py`, `backfill_*.py` | Fetch ikort pages into JSON in `outputs/` (resumable, idempotent) |
 | `work/resolve_clubs.py` | Per-player club resolution |
 | `work/build_db.py` | JSON + manual matches → `tennos.db` (its own tables rebuilt each run) |
-| `work/build_ratings.py` | Elo, ranks, history, per-match ratings |
+| `work/build_ratings.py` | Combined Elo, ranks, history, per-match ratings, frozen model metadata |
+| `work/estimated_elo.py` | Paired forecast coefficients, features and calibration |
+| `work/backtest_estimated_elo.py`, `work/backtest_estimated_history.py` | Offline chronological evaluation and aggregate reports |
 | `work/build_web_db.py` | Core and detail browser DBs, precomputed home/facet/field-strength data |
 | `work/sync_d1.py` | D1 snapshot, row diff, full load |
 | `work/refresh_current.py` | Daily incremental scrape + rebuild |
@@ -42,8 +44,9 @@ outputs/ ──build_db.py──▶ outputs/tennos.db ◀── scrape_klasman_*
 
 | Logic | Python | JS |
 |---|---|---|
-| Elo report factors | `build_ratings` constants, `serve.ELO_RPT` | `dbcore ELO_RPT` |
-| Matchup model | `serve.matchup_model`, `MU_*` | `dbcore matchupModel`, `MU`, `MU_AGE` |
+| Elo report factors | `build_ratings.COMBINED`, stored base K and floor flag | `dbcore.elo_report` reads the same metadata and history |
+| Paired forecast | `estimated_elo.correction` and `forecast` | `dbcore.js` functions of the same name use `rating_model` |
+| Legacy unversioned data | `serve.matchup_model` and `ELO_RPT` | `matchupModel` and `ELO_RPT` |
 | Same-day order | `build_ratings.day_order`, `serve.chrono_key` | `dbcore dayOrder/chrono` |
 | Endpoints | `serve.py` `/api/*` | `dbcore.js` + `dbApi` in index.html |
 

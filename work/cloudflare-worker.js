@@ -53,7 +53,7 @@ function cleanFacts(f) {
 }
 function comparePrompt(f) {
   const A = f.nameA || "A", B = f.nameB || "B", L = [];
-  L.push(`- Bugünkü Elo: ${A} ${f.A.elo}, ${B} ${f.B.elo} (fark ${Math.abs(Math.round((f.A.elo || 0) - (f.B.elo || 0)))}). Yalnızca Elo farkına göre ${A} için kazanma ihtimali ${pct(f.pElo)}. Analiz modeli (son form, aralarındaki maçlar, ortak rakipler, kulüp düzeltmeleriyle) ${A} için ${pct(f.p)}${f.adj ? `; en büyük düzeltme: ${f.adj} (${f.adjTo === "A" ? A : B} lehine)` : ""}.`);
+  L.push(`- Bugünkü Elo: ${A} ${f.A.elo}, ${B} ${f.B.elo} (fark ${Math.abs(Math.round((f.A.elo || 0) - (f.B.elo || 0)))}). Yalnızca Elo farkına göre ${A} için kazanma ihtimali ${pct(f.pElo)}. Birleşik Elo modeli (son sonuçlar, oyun payı, deneyim, ara süresi ve kalibrasyonla) ${A} için ${pct(f.p)}${f.adj ? `; en büyük düzeltme: ${f.adj} (${f.adjTo === "A" ? A : B} lehine)` : ""}.`);
   if (f.A.by && f.B.by) L.push(`- Doğum yılı: ${A} ${f.A.by}, ${B} ${f.B.by}. Yaşıtlarına göre (±6 ay) yüzdelik: ${A} ${f.A.pct ?? "—"}, ${B} ${f.B.pct ?? "—"}.`);
   for (const [n, x] of [[A, f.A], [B, f.B]]) if (x.n)
     L.push(`- Son 12 ay ${n}: ${x.n} maç, ${x.w}-${x.l}; rakiplerin ortalama Elo'su ${Math.round(x.opp)}; modelin beklediği galibiyet ${dec(x.exp)} (gerçek ${sgn((x.w || 0) - (x.exp || 0))} fark).`);
@@ -74,8 +74,8 @@ function comparePrompt(f) {
 KURALLAR:
 - Yalnızca verilen sayıları kullan. Yeni sayı, tarih, turnuva, yüzde UYDURMA ve hesap yapma. Tarihleri verildiği gibi (gg.aa.yyyy) yaz.
 - Model yalnızca maç sonuçlarını görür; antrenman, sakatlık, motivasyon hakkında varsayımda bulunma. Taktik tavsiyesi verme.
-- Elo ölçeği: 190 puan fark = 10'a 1 kazanma ihtimali; 100 puan ≈ %77. Elo yaşla artar (yılda ~120); büyük olanın Elo'sunun yüksek olması doğaldır, yaşa göre kıyas yüzdeliktir.
-- Analiz modelinin ihtimali, düz Elo'dan farklıysa bu düzeltmeden gelir; ikisini çelişkili gibi anlatma.
+- Verilen olasılıklar kalibre edilmiştir. Elo farkından yeniden hesaplama. Elo yaşla artar (yılda ~120); büyük olanın Elo'sunun yüksek olması doğaldır, yaşa göre kıyas yüzdeliktir.
+- Birleşik Elo son sonuçları da hesaba katar. Ortak rakip ve kulüp verilerini tahminin nedeni olarak gösterme.
 - Biçim: başlıklar "## " ile, 4 bölüm: "Kısa sonuç", "Seviye ve ihtimal", "Sonuçlar ve aralarındaki maçlar", "Gidişat". En fazla 300 kelime. Oyunculara isimleriyle hitap et.
 
 VERİ:
@@ -272,6 +272,7 @@ export default {
       "Access-Control-Allow-Origin": ALLOWED.has(origin) ? origin : "null",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Expose-Headers": "X-Db-Version",
       "Vary": "Origin",
     };
     const json = (obj, status) =>

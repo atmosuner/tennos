@@ -46,6 +46,7 @@ TABLES = {
     "matches": ("match_id",),
     "klasman_puan": ("year", "week", "type", "gender", "detay_id"),
     "player_rating_history": None,
+    "rating_model": ("id",),
     "meta": ("key",),
 }
 DROP_COLS = {"klasman_puan": {"id"},  # autoincrement id differs between builds
@@ -133,7 +134,19 @@ def diff(prev: Path, new: Path, w) -> dict:
     for t, key in TABLES.items():
         if t == "meta":
             continue
+        if t == "rating_model" and not cols_of(a, t):
+            w.write(b.execute("SELECT sql FROM sqlite_master WHERE name='rating_model'").fetchone()[0] + ";\n")
+            w.write("INSERT INTO rating_model VALUES (1," + lit(b.execute(
+                "SELECT payload FROM rating_model WHERE id=1").fetchone()[0]) + ");\n")
+            stats[t] = {"new": 1}
+            continue
         if key is None:  # player_rating_history: replace changed players
+            old, new_cols = cols_of(a, t), cols_of(b, t)
+            if new_cols[:len(old)] != old:
+                raise SystemExit(f"{t}: incompatible columns")
+            for _, name, typ, *_ in b.execute("PRAGMA table_info(player_rating_history)"):
+                if name not in old:
+                    w.write(f"ALTER TABLE player_rating_history ADD COLUMN {name} {typ};\n")
             ha, hb = hist_hashes(a), hist_hashes(b)
             changed = sorted(p for p in hb if ha.get(p) != hb[p]) + sorted(p for p in ha if p not in hb)
             cols = cols_of(b, t)

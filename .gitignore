@@ -20,6 +20,8 @@ work/ikort_players_cache/
 
 # Uncompressed browser DB is a build artifact; only ship the gzipped one:
 work/web/tennos-web.db
+work/web/tennos-web-detail.db
+work/web/*.db-journal
 # Keep the shipped browser database (needed by the static site):
 !work/web/tennos-web.db.gz
 
