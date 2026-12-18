@@ -615,12 +615,25 @@
   .eb-svg{width:100%;height:auto;display:block;max-width:720px}
   .eb-grid{stroke:var(--line);stroke-width:1}
   .eb-t{font-family:var(--font-mono);font-size:11px;fill:var(--dim)}
-  .pq-hi{fill:var(--win-soft);opacity:.6}
-  .pq-med{stroke:var(--line2);stroke-dasharray:3 3}
-  .pq-d{fill:var(--dim);fill-opacity:.28}
-  .pq-me{fill:var(--accent);stroke:var(--bg);stroke-width:2}
-  .pq-q{font-size:11.5px;font-weight:600;fill:var(--txt2)}
+  .pq-hi{fill:var(--accent-soft);opacity:.55}
+  .pq-med{stroke:var(--dim);stroke-opacity:.5;stroke-dasharray:3 4}
+  .pq-d{fill:var(--txt2);fill-opacity:.13;stroke:var(--txt2);stroke-opacity:.28;stroke-width:.6}
+  .pq-me{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+  .pq-halo{fill:var(--accent);fill-opacity:.18}
+  .pq-cross{stroke:var(--accent);stroke-opacity:.55;stroke-dasharray:2 3}
+  .pq-q,.pq-name{paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+  .pq-q{font-size:10.5px;font-weight:600;letter-spacing:.02em;fill:var(--dim)}
+  .pq-name{font-size:12px;font-weight:700;fill:var(--accent-ink)}
   .pq-b{fill:var(--line2)}.pq-bme{fill:var(--accent)}
+  .pq-kpis{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 8px}
+  .pq-kpis div{flex:1 1 90px;background:var(--panel2);border-radius:var(--radius-sm);padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+  .pq-kpis b{font-family:var(--font-mono);font-size:20px;font-weight:700;color:var(--txt)}
+  .pq-kpis span{font-size:12px;color:var(--dim)}
+  .pq-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--dim);margin-top:6px}
+  .pq-leg span{display:inline-flex;align-items:center;gap:6px}
+  .pq-leg i{display:inline-block;width:10px;height:10px;border-radius:50%}
+  .pq-k-me{background:var(--accent)}.pq-k-d{background:var(--txt2);opacity:.3}
+  .pq-k-m{width:16px!important;height:0!important;border-radius:0!important;border-top:1.5px dashed var(--dim)}
   .eb-now{fill:var(--txt);font-weight:700}
   .eb-band{fill:var(--accent-soft);stroke:none;opacity:.9}
   .eb-medl{fill:none;stroke:var(--dim);stroke-width:1.2;stroke-dasharray:4 3;opacity:.45}
@@ -1606,44 +1619,52 @@ async function eloPeers(pr){
   const who=esc(pr.name||'oyuncu'), grp=`${pr.age_group} yaş ${pr.gender==='Erkek'?'erkek':'kız'}`;
   const med=a=>{const v=[...a].sort((x,y)=>x-y),n=v.length;return n%2?v[n>>1]:(v[n/2-1]+v[n/2])/2;};
   const q=(a,f)=>{const v=[...a].sort((x,y)=>x-y);return v[Math.floor((v.length-1)*f)];};
-  const W=Math.max(300,Math.min(720,(el.clientWidth||640)-40)),H=W<500?300:380,L=44,R=14,T=14,Bm=34;
+  const W=Math.max(300,Math.min(720,(el.clientWidth||640)-40)),sm=W<500,H=sm?344:414,L=40,R=12,T=26,Bm=40;
+  const fn=who.split(' ')[0];
   let quad='';
   if(me){
     const mx=med(P.map(p=>p[2])),my=med(P.map(p=>p[1]));
-    const xlo=Math.min(q(P.map(p=>p[2]),.02),me[2],-100)-20,xhi=Math.max(q(P.map(p=>p[2]),.98),me[2],200)+20;
+    const xlo=Math.floor((Math.min(q(P.map(p=>p[2]),.01),me[2],-100)-20)/50)*50,xhi=Math.ceil((Math.max(q(P.map(p=>p[2]),.99),me[2],200)+20)/50)*50;
     const X=v=>L+(Math.min(Math.max(v,xlo),xhi)-xlo)/(xhi-xlo)*(W-L-R),Y=v=>T+(100-v)/100*(H-T-Bm);
-    const nmax=Math.max(...P.map(p=>p[3])),rad=n=>(2+6*Math.sqrt(n/nmax)).toFixed(1);
-    const xt=KxM.niceTicks(xlo,xhi,5).filter(v=>v>=xlo&&v<=xhi);
+    const nmax=Math.max(...P.map(p=>p[3])),rad=n=>((sm?1.1:1.4)+(sm?2.6:3.6)*Math.sqrt(n/nmax)).toFixed(2);
+    const step=(xhi-xlo)>500?200:100, xt=[];for(let v=Math.ceil(xlo/step)*step;v<=xhi;v+=step)xt.push(v);
     const lab=(t,x,y,a)=>`<text x="${x}" y="${y}" text-anchor="${a}" class="pq-q">${t}</text>`;
-    const rank=P.filter(p=>p[2]>me[2]).length+1;
-    quad=`<h3>Yaşıtları arasında: güç × ivme</h3>
-    <ul class="eb-how">
-      <li>${P.length} oyuncu: ${grp}, son 12 ayda en az 5 maç. Her nokta bir oyuncu; büyüklüğü son 12 aydaki maç sayısı.</li>
-      <li>Dikey: yaşıtlarına göre yüzdelik (±6 ay yaşıtlarının yüzde kaçından iyi). Yatay: son 6 ayda Elo değişimi. Kesik çizgiler grubun ortancası.</li>
-      <li><b style="color:var(--accent)">●</b> ${who}: %${me[1]}, 6 ayda <b class="${eloCls(me[2])}">${eloSg(me[2])}</b> (ivmede ${rank}./${P.length}).</li>
-    </ul>
-    <svg class="eb-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${grp} oyuncuları: yaşıtlarına göre yüzdelik ve 6 aylık Elo değişimi; ${who} vurgulu">
+    const rank=P.filter(p=>p[2]>me[2]).length+1, cx=X(me[2]), cy=Y(me[1]), left=cx>W*.62;
+    quad=`<h3>Yaşıtları arasında</h3>
+    <p class="sub">${P.length} oyuncu · ${grp} · son 12 ayda en az 5 maç. Yukarısı yaşıtlarına göre daha güçlü, sağı son 6 ayda daha çok yükselen.</p>
+    <div class="pq-kpis">
+      <div><b>%${me[1]}</b><span>yaşıtlarından iyi</span></div>
+      <div><b class="${eloCls(me[2])}">${eloSg(me[2])}</b><span>6 ayda Elo</span></div>
+      <div><b>${rank}.</b><span>ivmede / ${P.length}</span></div>
+    </div>
+    <svg class="eb-svg pq-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${grp} oyuncuları: yaşıtlarına göre yüzdelik ve 6 aylık Elo değişimi; ${who} vurgulu">
       <rect x="${X(mx)}" y="${T}" width="${W-R-X(mx)}" height="${Y(my)-T}" class="pq-hi"/>
       ${[0,25,50,75,100].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="eb-grid"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" class="eb-t">%${v}</text>`).join('')}
-      ${xt.map(v=>`<text x="${X(v)}" y="${H-Bm+16}" text-anchor="middle" class="eb-t">${eloSg(v)}</text>`).join('')}
+      ${xt.map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${H-Bm}" y2="${H-Bm+4}" class="eb-grid"/><text x="${X(v)}" y="${H-Bm+16}" text-anchor="middle" class="eb-t">${v?eloSg(v):'0'}</text>`).join('')}
       <line x1="${X(mx)}" x2="${X(mx)}" y1="${T}" y2="${H-Bm}" class="pq-med"/><line x1="${L}" x2="${W-R}" y1="${Y(my)}" y2="${Y(my)}" class="pq-med"/>
       ${P.filter(p=>p[0]!==id).map(p=>`<circle cx="${X(p[2]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="${rad(p[3])}" class="pq-d"/>`).join('')}
-      <circle cx="${X(me[2]).toFixed(1)}" cy="${Y(me[1]).toFixed(1)}" r="${(+rad(me[3])+2).toFixed(1)}" class="pq-me"><title>${who} · %${me[1]} · 6 ayda ${eloSg(me[2])} · ${me[3]} maç</title></circle>
-      ${lab('Zirvede istikrarlı',L+6,T+14,'start')}${lab('Zirvede ve yükselen',W-R-6,T+14,'end')}
+      ${lab('Zirvede istikrarlı',L,T-10,'start')}${lab('Zirvede ve yükselen',W-R,T-10,'end')}
       ${lab('Gelişiyor',L+6,H-Bm-8,'start')}${lab('Hızla yükselen',W-R-6,H-Bm-8,'end')}
-      <text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle" class="eb-t">son 6 ayda Elo değişimi →</text>
-    </svg>`;
+      <line x1="${L}" x2="${cx}" y1="${cy}" y2="${cy}" class="pq-cross"/><line x1="${cx}" x2="${cx}" y1="${cy}" y2="${H-Bm}" class="pq-cross"/>
+      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="11" class="pq-halo"/>
+      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" class="pq-me"><title>${who} · %${me[1]} · 6 ayda ${eloSg(me[2])} · ${me[3]} maç</title></circle>
+      <text x="${(left?cx-14:cx+14).toFixed(1)}" y="${(cy+4).toFixed(1)}" text-anchor="${left?'end':'start'}" class="pq-name">${fn}</text>
+      <text x="${(L+W-R)/2}" y="${H-6}" text-anchor="middle" class="eb-t">son 6 ayda Elo değişimi →</text>
+    </svg>
+    <div class="pq-leg"><span><i class="pq-k-me"></i>${who}</span><span><i class="pq-k-d"></i>diğer oyuncular · büyüklük = maç sayısı</span><span><i class="pq-k-m"></i>grup ortancası</span></div>`;
   }
   // Elo distribution, 100-point bins
   const elos=P.map(p=>p[4]), lo=Math.floor(Math.min(...elos)/100)*100, hi=Math.floor(Math.max(...elos)/100)*100;
   const bins=[];for(let b=lo;b<=hi;b+=100)bins.push([b,elos.filter(e=>e>=b&&e<b+100).length]);
   const mine=pr.adj_rating!=null?Math.round(pr.adj_rating):null, mb=mine==null?null:Math.floor(mine/100)*100;
-  const Hh=170,bw=(W-L-R)/bins.length,cmax=Math.max(...bins.map(b=>b[1]));
+  const Hh=sm?150:180,top=22,bw=(W-L-R)/bins.length,cmax=Math.max(...bins.map(b=>b[1]));
   const above=mine==null?0:elos.filter(e=>e>mine).length;
-  const dist=`<h3>Elo dağılımı</h3>
-    <ul class="eb-how"><li>${grp}, aynı ${P.length} oyuncu: en düşük ${I(Math.min(...elos))}, ortanca ${I(med(elos))}, en yüksek ${I(Math.max(...elos))}.${mine!=null?` ${who} ${I(mine)}: Elo'da ${above+1}. sıra (yaşa göre düzeltilmemiş).`:''}</li></ul>
-    <svg class="eb-svg" viewBox="0 0 ${W} ${Hh+30}" role="img" aria-label="${grp} Elo dağılımı">
-      ${bins.map(([b,n],i)=>{const h=n/cmax*(Hh-16),x=L+i*bw;return `<rect x="${(x+1).toFixed(1)}" y="${(Hh-h).toFixed(1)}" width="${Math.max(bw-2,1).toFixed(1)}" height="${h.toFixed(1)}" class="${b===mb?'pq-bme':'pq-b'}"><title>${b}–${b+99}: ${n} oyuncu</title></rect>${n&&bw>=18?`<text x="${(x+bw/2).toFixed(1)}" y="${(Hh-h-4).toFixed(1)}" text-anchor="middle" class="eb-t">${n}</text>`:''}${i%Math.ceil(bins.length/8)===0?`<text x="${(x+bw/2).toFixed(1)}" y="${Hh+16}" text-anchor="middle" class="eb-t">${b}</text>`:''}`;}).join('')}
+  const every=Math.ceil(bins.length/(sm?5:8));
+  const dist=`<h3 style="margin-top:22px">Elo dağılımı</h3>
+    <p class="sub">Aynı ${P.length} oyuncu, 100 puanlık aralıklar. En düşük ${I(Math.min(...elos))} · ortanca ${I(med(elos))} · en yüksek ${I(Math.max(...elos))}.${mine!=null?` ${who} ${I(mine)} ile Elo'da ${above+1}. (yaşa göre düzeltilmemiş).`:''}</p>
+    <svg class="eb-svg" viewBox="0 0 ${W} ${Hh+top+22}" role="img" aria-label="${grp} Elo dağılımı">
+      <line x1="${L}" x2="${W-R}" y1="${Hh+top}" y2="${Hh+top}" class="eb-grid"/>
+      ${bins.map(([b,n],i)=>{const h=n/cmax*Hh,x=L+i*bw,on=b===mb;return `<rect x="${(x+1).toFixed(1)}" y="${(Hh+top-h).toFixed(1)}" width="${Math.max(bw-2,1).toFixed(1)}" height="${h.toFixed(1)}" rx="2" class="${on?'pq-bme':'pq-b'}"><title>${b}–${b+99}: ${n} oyuncu</title></rect>${on?`<text x="${(x+bw/2).toFixed(1)}" y="${(Hh+top-h-6).toFixed(1)}" text-anchor="middle" class="pq-name">${fn}</text>`:''}${i%every===0?`<text x="${(x+bw/2).toFixed(1)}" y="${Hh+top+16}" text-anchor="middle" class="eb-t">${b}</text>`:''}`;}).join('')}
     </svg>`;
   el.innerHTML=`<div class="elo-sec">${quad}${dist}</div>`;
 }
