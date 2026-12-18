@@ -1067,10 +1067,13 @@ syncPalBtns();
       const all=JSON.parse((one('SELECT json FROM web_precomputed WHERE key=?',['fieldStrength'])||{json:'{}'}).json);
       return {top16:all[(+(q.ag||0))+'|'+(q.g||'')]||[]};
     },
-    // build_web_db.compute_peer_map (= serve.py /api/peer_map): [pid, pct, 6m change, 12m matches, Elo]
+    // build_web_db.compute_peer_map (= serve.py /api/peer_map): [pid, pct, 6m change, 12m matches, Elo],
+    // plus the public birth year from players (index 5) so the report can show one birth year.
     peer_map(q){
       const all=JSON.parse((one('SELECT json FROM web_precomputed WHERE key=?',['peerMap'])||{json:'{}'}).json);
-      return {points:all[(+(q.ag||0))+'|'+(q.g||'')]||[]};
+      const pts=all[(+(q.ag||0))+'|'+(q.g||'')]||[];
+      const by=new Map(Q('SELECT player_id,birth_year FROM players WHERE player_id IN (SELECT value FROM json_each(?))',[JSON.stringify(pts.map(p=>p[0]))]).map(r=>[r.player_id,r.birth_year]));
+      return {points:pts.map(p=>[...p,by.get(p[0])??null])};
     }
   };
 
@@ -1609,14 +1612,19 @@ async function eloBench(pr,all){
     </ul>
     ${svg}</div>`;
 }
-// "Yaşıtları arasında": Güç × ivme quadrant and Elo distribution of the player's age group and
-// gender (active, >= 5 completed matches in 12 months). Data: web_precomputed peerMap.
+// "Yaşıtları arasında": Güç × ivme quadrant and Elo distribution of players with the same public
+// birth year and gender in the player's age group, with >= 10 completed matches in 12 months
+// (the player is always shown). No birth year, or too few: the whole age group. Data: peerMap.
 async function eloPeers(pr){
   const el=document.getElementById('eloPeers'); if(!el||!pr||!pr.age_group||!pr.gender) return;
-  let P; try{ P=(await api('/peer_map'+qs({ag:pr.age_group,g:pr.gender}))).points; }catch(e){ return; }
-  if(!P||P.length<15||!document.getElementById('eloPeers')) return;
-  const I=v=>Math.round(v).toLocaleString('de-DE'), id=+eloRpt.id, me=P.find(p=>p[0]===id);
-  const who=esc(pr.name||'oyuncu'), grp=`${pr.age_group} yaş ${pr.gender==='Erkek'?'erkek':'kız'}`;
+  let A; try{ A=(await api('/peer_map'+qs({ag:pr.age_group,g:pr.gender}))).points; }catch(e){ return; }
+  if(!A||!document.getElementById('eloPeers')) return;
+  const id=+eloRpt.id, MINM=10, keep=p=>p[0]===id||p[3]>=MINM, gw=pr.gender==='Erkek'?'erkek':'kız';
+  let P=pr.birth_year?A.filter(p=>p[5]===pr.birth_year&&keep(p)):[], grp=`${pr.birth_year} doğumlu ${gw}`;
+  if(P.length<15){P=A.filter(keep);grp=`${pr.age_group} yaş ${gw}`;}
+  if(P.length<15) return;
+  const I=v=>Math.round(v).toLocaleString('de-DE'), me=P.find(p=>p[0]===id);
+  const who=esc(pr.name||'oyuncu');
   const med=a=>{const v=[...a].sort((x,y)=>x-y),n=v.length;return n%2?v[n>>1]:(v[n/2-1]+v[n/2])/2;};
   const q=(a,f)=>{const v=[...a].sort((x,y)=>x-y);return v[Math.floor((v.length-1)*f)];};
   const W=Math.max(300,Math.min(720,(el.clientWidth||640)-40)),sm=W<500,H=sm?344:414,L=40,R=12,T=26,Bm=40;
@@ -1631,7 +1639,7 @@ async function eloPeers(pr){
     const lab=(t,x,y,a)=>`<text x="${x}" y="${y}" text-anchor="${a}" class="pq-q">${t}</text>`;
     const rank=P.filter(p=>p[2]>me[2]).length+1, cx=X(me[2]), cy=Y(me[1]), left=cx>W*.62;
     quad=`<h3>Yaşıtları arasında</h3>
-    <p class="sub">${P.length} oyuncu · ${grp} · son 12 ayda en az 5 maç. Yukarısı yaşıtlarına göre daha güçlü, sağı son 6 ayda daha çok yükselen.</p>
+    <p class="sub">${P.length} oyuncu · ${grp} · son 12 ayda en az ${MINM} maç. Yukarısı yaşıtlarına göre daha güçlü, sağı son 6 ayda daha çok yükselen.</p>
     <div class="pq-kpis">
       <div><b>%${me[1]}</b><span>yaşıtlarından iyi</span></div>
       <div><b class="${eloCls(me[2])}">${eloSg(me[2])}</b><span>6 ayda Elo</span></div>

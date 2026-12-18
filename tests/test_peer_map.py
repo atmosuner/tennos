@@ -51,6 +51,8 @@ class PeerMap(unittest.TestCase):
         self.assertIn("['peerMap']", html)
         self.assertIn("if(r==='peer_map') return ep.peer_map(q);", html)
         self.assertIn("eloPeers(pr);", html)
+        self.assertIn("p[5]===pr.birth_year", html)  # same public birth year, never exact age
+        self.assertIn("MINM=10", html)
         self.assertIn('path == "/api/peer_map"', serve)
 
 

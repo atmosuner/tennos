@@ -152,13 +152,15 @@ nothing otherwise; tooltip = last match date), experience, club (abbreviation fr
 city (pin icon, title case, smaller, no border).
 
 **Elo raporu: Yaşıtları arasında** (`eloPeers`, below "En iyilerin yolu"). Two charts for the
-player's age group and gender (players active in 365 days with ≥5 completed matches; data
-`web_precomputed.peerMap` = serve.py `/api/peer_map`):
+players of the same (public) birth year and gender in the player's age group with ≥10 completed
+matches in 12 months; the player is always shown. Without a birth year, or with fewer than 15
+such players, the whole age group (≥10 matches) is used. Data `web_precomputed.peerMap`
+(players active in 365 days with ≥5 matches) = serve.py `/api/peer_map`, which appends
+`players.birth_year`:
 - *Güç × ivme* quadrant: y = yaşıtlarına göre yüzdelik (`adj_pct`), x = 6-month Elo change,
   dot size = completed matches in 12 months, dashed lines = group medians, top-right shaded.
   Neutral labels: Zirvede istikrarlı / Zirvede ve yükselen / Gelişiyor / Hızla yükselen.
   Exact age is never plotted (it would reveal birth dates); age enters only through `adj_pct`.
-  Players with fewer than 5 matches see only the distribution.
 - *Elo dağılımı*: 100-point bins of the same players' Elo, the player's bin in the accent colour.
 
 **Deneyim (player experience).** A profile header chip with one bar step per level ("Yerleşen")
