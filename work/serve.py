@@ -510,11 +510,12 @@ class Handler(BaseHTTPRequestHandler):
         return {
             "players": g("SELECT count(*) FROM players"),
             "ratedPlayers": g("SELECT count(*) FROM player_ratings"),
-            "activeRatedPlayers": g("SELECT count(*) FROM player_ratings"),
+            "activeRatedPlayers": g(f"SELECT count(*) FROM player_ratings WHERE {af}", (cutoff,)),
             "clubs": g("SELECT count(*) FROM clubs"),
             "tournaments": g("SELECT count(*) FROM tournaments"),
             "matches": g("SELECT count(*) FROM matches"),
             "completed": g("SELECT count(*) FROM matches WHERE result_type='completed'"),
+            "scored": g("SELECT count(*) FROM matches WHERE result_type IN ('completed','retirement')"),
             "byAgeGroup": ages,
         }
 

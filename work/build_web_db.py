@@ -90,11 +90,14 @@ def compute_stats(conn: sqlite3.Connection) -> dict:
     return {
         "players": scalar("SELECT count(*) FROM players"),
         "ratedPlayers": scalar("SELECT count(*) FROM player_ratings"),
-        "activeRatedPlayers": scalar("SELECT count(*) FROM player_ratings"),
+        # Rated players with a match in the last 6 months (same window as byAgeGender).
+        "activeRatedPlayers": scalar(f"SELECT count(*) FROM player_ratings WHERE {af}"),
         "clubs": scalar("SELECT count(*) FROM clubs"),
         "tournaments": scalar("SELECT count(*) FROM tournaments"),
         "matches": scalar("SELECT count(*) FROM matches"),
         "completed": scalar("SELECT count(*) FROM matches WHERE result_type='completed'"),
+        # Matches with a score: finished normally or by retirement (not walkover/bye).
+        "scored": scalar("SELECT count(*) FROM matches WHERE result_type IN ('completed','retirement')"),
         "byAgeGender": by_age_gender,
     }
 
